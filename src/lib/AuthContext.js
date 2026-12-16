@@ -1,13 +1,11 @@
 import { createContext, useContext, useEffect, useState } from 'react'
-import type { ReactNode } from 'react'
-import type { Session } from '@supabase/supabase-js'
 import { supabase } from './supabase'
 
-const Ctx = createContext<{ session: Session | null; loading: boolean }>({ session: null, loading: true })
+const Ctx = createContext({ session: null, loading: true })
 export const useAuth = () => useContext(Ctx)
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null)
+export function AuthProvider({ children }) {
+  const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -19,7 +17,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={{ session, loading }}>{children}</Ctx.Provider>
 }
 
-export const signIn = (provider: 'github' | 'discord') =>
+export const signIn = (provider) =>
   supabase.auth.signInWithOAuth({
     provider,
     options: { redirectTo: window.location.origin + import.meta.env.BASE_URL },
