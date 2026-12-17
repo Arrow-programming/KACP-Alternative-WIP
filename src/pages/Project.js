@@ -489,7 +489,7 @@ export default function Project() {
               </button>
             </div>
 
-            {currentUserId !== project.author_id ? (
+            {currentUserId === project.author_id ? (
               <form className="project-settings-form" onSubmit={saveSettings}>
                 <label htmlFor="project-settings-name">Project title</label>
                 <input
