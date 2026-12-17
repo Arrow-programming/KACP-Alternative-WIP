@@ -818,6 +818,13 @@ button {
     padding: 20px 17px 15px;
   }
 
+  .profile-wrapper {
+    display : flex;
+    flex-direction : column;
+    flex-wrap : no-wrap;
+    padding : 5vh 5vw;
+  }
+
   .profile-hero {
     align-items: flex-start;
     flex-wrap: wrap;
