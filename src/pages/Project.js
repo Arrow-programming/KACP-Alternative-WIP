@@ -677,8 +677,78 @@ export default function Project() {
           )}
           {projectTab === 'guidelines' && (
             <section className="project-tab-message">
-              <h2>Guidelines</h2>
-              <p>Keep programs respectful and safe. Give credit to the original creator when you make a spin-off.</p>
+              <h1>Guidelines</h1>
+              <h2>1. General Conduct</h2>
+
+              <h3>Treat other users respectfully.</h3>
+              __NAME__ is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
+              <ul>
+                <li>Do NOT use discriminatory or offensive language.</li>
+                <li>Do NOT attack a person because of their race, ethnicity, biological sex, gender identity, sexual orientation, religion, disability, or any other personal characteristic.</li>
+              </ul>
+
+              <h3>Phrase your criticism constructively.</h3>
+              Everyone on __NAME__ is learning. On a project, feel free to say something you like about it and offer suggestions, but don't be rude or condescending.
+              <ul>
+                <li>For example, instead of: "There are so many things wrong with your project: ..."</li>
+                <li>Try this: "Great work! [something you appreciate] I have a few suggestions though: ..."</li>
+              </ul>
+
+              <h3>Keep all language appropriate for all ages.</h3>
+              Do not use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on __NAME__, including but not limited to:
+              <ul>
+                <li>Usernames</li>
+                <li>Project titles</li>
+                <li>Program content</li>
+                <li>Comments</li>
+                <li>Forum posts</li>
+              </ul>
+
+              <h3>Keep personal information private.</h3>
+              Avoid sharing or requesting:
+              <ul>
+                <li>Real names</li>
+                <li>Phone numbers</li>
+                <li>Addresses</li>
+                <li>Hometowns</li>
+                <li>Any other details that may reveal details about you outside of __NAME__.</li>
+              </ul>
+
+              <h2>2. Discussion Guidelines</h2>
+
+              <h3>Don't post low-quality discussions.</h3>
+              This includes:
+              <ul>
+                <li>Repeated posts (spamming)</li>
+                <li>Vote soliciting</li>
+                <li>Rude, offensive, or inappropriate language (see 1. General Conduct § Keep all language appropriate for all ages)</li>
+                <li>Irrelevant comments</li>
+                <li>Follow-for-follow or follow-on-request</li>
+                <li>Any other details that may reveal details about you outside of __NAME__.</li>
+              </ul>
+
+              <h3>Don't post low-quality discussions.</h3>
+              This includes:
+              <ul>
+                <li>Repeated posts (spamming)</li>
+                <li>Vote soliciting</li>
+                <li>Rude, offensive, or inappropriate language (see 1. General Conduct § Keep all language appropriate for all ages)</li>
+                <li>Irrelevant comments</li>
+                <li>Follow-for-follow or follow-on-request</li>
+              </ul>
+
+              <h3>Advertising</h3>
+              Advertising is only permitted where it is explicitly allowed.
+              <ul>
+                <li>Do NOT post unsolicited advertisements on projects, profiles, or in forums.</li>
+                <li>You may advertise on a project or profile if its creator explicitly permits it.</li>
+                <li>The Show and Tell forum is specifically intended for sharing and promoting your own projects and creations.</li>
+              </ul>
+              When making a suggestion, you may link to an example project or tutorial if it is relevant to the discussion; this does not count as unsolicited advertising. Do not use these exceptions as an excuse to spam or repeatedly promote your content.
+
+              <h2>3. Project Guidelines</h2>
+
+              <h2>4. AI Content</h2>
             </section>
           )}
           {projectTab === 'spin-offs' && (
