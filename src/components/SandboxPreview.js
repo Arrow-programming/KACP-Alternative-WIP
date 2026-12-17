@@ -2,8 +2,24 @@ import { forwardRef, useImperativeHandle } from 'react'
 
 const MAX_THUMBNAIL_LENGTH = 300_000
 
+function addToHead(source, content) {
+  const headMatch = /<head\b[^>]*>/i.exec(source)
+  if (headMatch) {
+    const insertAt = headMatch.index + headMatch[0].length
+    return `${source.slice(0, insertAt)}${content}${source.slice(insertAt)}`
+  }
+
+  const htmlMatch = /<html\b[^>]*>/i.exec(source)
+  if (htmlMatch) {
+    const insertAt = htmlMatch.index + htmlMatch[0].length
+    return `${source.slice(0, insertAt)}<head>${content}</head>${source.slice(insertAt)}`
+  }
+
+  return `<!doctype html><html><head>${content}</head><body>${source}</body></html>`
+}
+
 const SandboxPreview = forwardRef(function SandboxPreview(
-  { html, css, js, captureEnabled = false },
+  { html, css, js, format, source, captureEnabled = false },
   ref,
 ) {
   const captureScript = `<script>
@@ -48,7 +64,8 @@ window.addEventListener('message', async event => {
 });
 </script>`
 
-  const doc = `<!doctype html><html><head><style>${css}</style></head>
+  const isSingleFile = format === 'single'
+  const doc = isSingleFile ? source : `<!doctype html><html><head><style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`
 
   useImperativeHandle(ref, () => ({
@@ -57,7 +74,9 @@ window.addEventListener('message', async event => {
       const { default: html2canvasSource } = await import('html2canvas/dist/html2canvas.min.js?raw')
       const safeHtml2canvasSource = html2canvasSource.replace(/<\/script/gi, '<\\/script')
       const base = `${window.location.origin}${import.meta.env.BASE_URL}`
-      const captureDocument = `<!doctype html><html><head><base href="${base}"><style>${css}</style>
+      const captureDocument = isSingleFile
+        ? addToHead(source, `<base href="${base}"><script>${safeHtml2canvasSource}</script>${captureScript}`)
+        : `<!doctype html><html><head><base href="${base}"><style>${css}</style>
 <script>${safeHtml2canvasSource}</script></head><body>${html}<script>${js}</script>${captureScript}</body></html>`
       const captureUrl = `data:text/html;charset=utf-8,${encodeURIComponent(captureDocument)}`
       if (captureUrl.length > 2_000_000) {
@@ -126,7 +145,7 @@ window.addEventListener('message', async event => {
         captureFrame.remove()
       }
     },
-  }), [captureEnabled, captureScript, css, html, js])
+  }), [captureEnabled, captureScript, css, html, isSingleFile, js, source])
 
   return (
     <iframe

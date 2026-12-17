@@ -323,6 +323,10 @@ button {
   background: var(--surface);
 }
 
+.source-grid-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .source-column {
   min-width: 0;
 }
@@ -941,6 +945,27 @@ button {
 .editor-code-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.editor-mode-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px 12px;
+  color: var(--ink);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.editor-mode-toggle input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--mint);
+}
+
+.editor-single-panel {
+  border-top: 1px solid var(--border);
 }
 
 .editor-language-panel {

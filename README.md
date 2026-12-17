@@ -2,6 +2,8 @@
 
 A community coding project built with React, JavaScript, and Vite.
 
+The project editor supports separate HTML, CSS, and JavaScript panes or a single HTML file containing all three.
+
 ## Development
 
 Install dependencies and start the local development server:
