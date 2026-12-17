@@ -1324,6 +1324,18 @@ button {
   font-size: 13px;
   font-weight: 700;
 }
+.project-action-right {
+  align-items: stretch;
+}
+
+.project-action-right .project-reload-action,
+.project-action-right .project-save-action {
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 14px;
+  box-sizing: border-box;
+}
 
 .profile-page {
   padding: 28px 0 80px;
@@ -1746,6 +1758,7 @@ button {
   .project-action-right {
     flex-wrap: wrap;
   }
+
 
   .code-content {
     height: 280px;
