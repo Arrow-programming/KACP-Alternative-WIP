@@ -14,10 +14,19 @@ function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles
 }
 
-export default function CodeEditor({ project, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, startSpinOff, openHelpRequests }) {
+export default function CodeEditor({ project, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, startSpinOff, spinning, setSpinning, openHelpRequests }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const [savingProject, setSavingProject] = useState(false);
+
+  function restartProgram() {
+    // When the restart button is clicked, run this
+    setPreviewVersion(version => version + 1)
+    // start spinning, then stop
+    setSpinning(true)
+    setTimeout(() => { setSpinning(false) }, 500)
+  }
+
   async function saveProgram(shouldSaveAsSpinOff = false) {
     if (!session) {
       setSaveProjectError('Sign in before saving this program.');
@@ -134,8 +143,10 @@ export default function CodeEditor({ project, editorTitle, setEditorTitle, edito
           <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
         )}
         <div className="project-action-right">
-          <button className="project-reload-action" onClick={() => setPreviewVersion(version => version + 1)}>
+          <button className="project-reload-action" onClick={restartProgram}>
             <svg
+              id="restart-icon"
+              className={spinning ? "spinning" : ""} // If it's spinning make it part of the class so the animation applies
               aria-hidden="true"
               viewBox="0 0 24 24"
               width="16"

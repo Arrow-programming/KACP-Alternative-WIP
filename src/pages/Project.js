@@ -104,6 +104,7 @@ export default function Project() {
   const [pendingVote, setPendingVote] = useState('')
   const [deletingCommentId, setDeletingCommentId] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
+  const [spinning, setSpinning] = useState(false)//For the restart icon spinning
   const discussionSectionRef = useRef(null)
   const previewRef = useRef(null)
   const currentUserId = session?.user.id ?? null
@@ -409,7 +410,7 @@ export default function Project() {
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} startSpinOff={startSpinOff} openHelpRequests={openHelpRequests} />
+      <CodeEditor project={project} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} startSpinOff={startSpinOff} spinning={spinning} setSpinning={setSpinning} openHelpRequests={openHelpRequests} />
 
       {project.is_published && shouldSaveAsSpinOff && (
         <p className="project-save-note">Your changes will be saved as a new public spin-off. The original program stays unchanged.</p>
