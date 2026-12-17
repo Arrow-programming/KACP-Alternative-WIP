@@ -410,7 +410,7 @@ export default function Project() {
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} startSpinOff={startSpinOff} spinning={spinning} setSpinning={setSpinning} openHelpRequests={openHelpRequests} />
+      <CodeEditor project={project} setProject={setProject} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} startSpinOff={startSpinOff} spinning={spinning} setSpinning={setSpinning} openHelpRequests={openHelpRequests} />
 
       {project.is_published && shouldSaveAsSpinOff && (
         <p className="project-save-note">Your changes will be saved as a new public spin-off. The original program stays unchanged.</p>

@@ -14,7 +14,7 @@ function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles
 }
 
-export default function CodeEditor({ project, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, startSpinOff, spinning, setSpinning, openHelpRequests }) {
+export default function CodeEditor({ project, setProject, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, startSpinOff, spinning, setSpinning, openHelpRequests }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const [savingProject, setSavingProject] = useState(false);
@@ -166,7 +166,7 @@ export default function CodeEditor({ project, editorTitle, setEditorTitle, edito
               Spin-off
             </button>
           )}
-          <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={saveProgram}>
+          <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={() => saveProgram()}>
             {savingProject ? 'Saving…' : 'Save'}
           </button>
         </div>
