@@ -9,6 +9,7 @@ export default function Home() {
   const [error, setError] = useState('')
 
   const [search, setSearch] = useState('')
+  const [searchType, setSearchType] = useState('project');
   const [sort, setSort] = useState('newest')
 
 
@@ -33,7 +34,10 @@ export default function Home() {
       if (!term) return true
       const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
       const author = (profile?.username || 'Member').toLowerCase()
-      return (project.title || '').toLowerCase().includes(term) || author.includes(term)
+      if (searchType === 'project') {
+        return (project.title || '').toLowerCase().includes(term)
+      }
+      return author.includes(term)
     })
     .sort((a, b) => {
       if (sort === 'oldest') return new Date(a.created_at) - new Date(b.created_at)
@@ -50,11 +54,19 @@ export default function Home() {
           <div className="project-controls">
             <input
               type="search"
-              placeholder="Search programs"
+              placeholder={"Search " + searchType + "s"}
               aria-label="Search programs"
               value={search}
               onChange={event => setSearch(event.target.value)}
             />
+            <select 
+              aria-label="Search type"
+              value={searchType}
+              onChange={event => setSearchType(event.target.value)}
+            >
+              <option value="project">Project</option>
+              <option value="author">Author</option>  
+            </select>
             <select
               aria-label="Sort programs"
               value={sort}
