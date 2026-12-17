@@ -59,34 +59,10 @@ function isProjectRecord(value) {
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string'
 }
 
-function toSingleHtml(code) {
-  if (code.format === 'single') return code.source
-  return `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-${code.css}
-  </style>
-</head>
-<body>
-${code.html}
-<script>
-${code.js}
-</script>
-</body>
-</html>`
-}
-
 export default function Project() {
   const { id } = useParams()
   const { session, loading: authLoading } = useAuth()
   const [project, setProject] = useState(null)
-  const [editorProjectId, setEditorProjectId] = useState('')
-  const [editedSource, setEditedSource] = useState('')
-  const [editorTitle, setEditorTitle] = useState('')
-  const [saveProjectError, setSaveProjectError] = useState('')
-  const [saveProjectStatus, setSaveProjectStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [discussionTab, setDiscussionTab] = useState('questions')
@@ -102,9 +78,7 @@ export default function Project() {
   const [submittingComment, setSubmittingComment] = useState(false)
   const [pendingVote, setPendingVote] = useState('')
   const [deletingCommentId, setDeletingCommentId] = useState('')
-  const [previewVersion, setPreviewVersion] = useState(0)
   const discussionSectionRef = useRef(null)
-  const previewRef = useRef(null)
   const currentUserId = session?.user.id ?? null
   const projectId = project?.id
   const canDiscuss = Boolean(project?.is_published)
@@ -118,8 +92,6 @@ export default function Project() {
   const discussionError = discussionActionError || discussionLoadError
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator)
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : ''
-  const editorReady = Boolean(project && editorProjectId === project.id)
-  const liveCode = { format: 'single', source: editedSource }
 
   useEffect(() => {
     if (authLoading) return
@@ -145,9 +117,6 @@ export default function Project() {
         setError('This project doesn’t exist or isn’t available to you.')
       } else {
         setProject(data)
-        setEditorProjectId(data.id)
-        setEditedSource(toSingleHtml(data.code))
-        setEditorTitle(data.author_id === session?.user.id ? data.title : `Spin-off of "${data.title}"`)
       }
       setLoading(false)
     }
@@ -399,10 +368,7 @@ export default function Project() {
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} setProject={setProject} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} openHelpRequests={openHelpRequests} />
-
-      {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
-      {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
+      <CodeEditor project={project} setProject={setProject} currentUserId={currentUserId} openHelpRequests={openHelpRequests} />
 
       {project.is_published && (
         <section className="project-lower-section">

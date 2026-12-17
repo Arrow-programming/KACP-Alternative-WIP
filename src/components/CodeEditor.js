@@ -14,11 +14,38 @@ function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles
 }
 
-export default function CodeEditor({ project, setProject, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, openHelpRequests }) {
+function toSingleHtml(code) {
+  if (code.format === 'single') return code.source
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+${code.css}
+  </style>
+</head>
+<body>
+${code.html}
+<script>
+${code.js}
+</script>
+</body>
+</html>`
+}
+
+export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests }) {
   const [spinning, setSpinning] = useState(false); // For the restart icon spinning
   const { session } = useAuth();
   const navigate = useNavigate();
   const [savingProject, setSavingProject] = useState(false);
+  const [editedSource, setEditedSource] = useState(toSingleHtml(project?.code));
+  const liveCode = { format: 'single', source: editedSource }
+  const editorReady = Boolean(project);
+  const [editorTitle, setEditorTitle] = useState(project?.title || "New Project");
+  const previewRef = useRef(null);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [saveProjectError, setSaveProjectError] = useState('')
+  const [saveProjectStatus, setSaveProjectStatus] = useState('')
 
   function restartProgram() {
     // When the restart button is clicked, run this
@@ -50,9 +77,10 @@ export default function CodeEditor({ project, setProject, editorTitle, setEditor
 
       if (shouldSaveAsSpinOff) {
         setSaveProjectError('')
-        setSaveProjectStatus('Your changes will be saved as a new public spin-off.')
+        setSaveProjectStatus('Your changes have been saved as a new public spin-off.')
 
         title = `Spin-off of "${project.title}"`;
+        setEditorTitle(title);
         const { data, error: insertError } = await supabase.from('projects')
           .insert({
             author_id: session.user.id,
@@ -178,6 +206,9 @@ export default function CodeEditor({ project, setProject, editorTitle, setEditor
           )}
         </div>
       </div>
+
+      {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
+      {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
     </div>
   );
 }
