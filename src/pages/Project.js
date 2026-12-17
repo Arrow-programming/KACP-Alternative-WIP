@@ -9,8 +9,7 @@ import { supabase } from '../lib/supabase'
 const discussionTabs = [
   { id: 'questions', label: 'Questions' },
   { id: 'help', label: 'Help Requests' },
-  { id: 'tips', label: 'Tips' },
-  { id: 'thanks', label: 'Thanks' },
+  { id: 'tips_thanks', label: 'Tips & Thanks' },
 ]
 
 const codeLanguages = ['html', 'css', 'js']
@@ -107,11 +106,14 @@ export default function Project() {
     if (!projectId || !canDiscuss) return
     let active = true
 
-    supabase.from('project_comments')
+    let query = supabase.from('project_comments')
       .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
       .eq('project_id', projectId)
-      .eq('category', discussionTab)
-      .order('created_at', { ascending: true })
+    query = discussionTab === 'tips_thanks'
+      ? query.in('category', ['tips', 'thanks'])
+      : query.eq('category', discussionTab)
+
+    query.order('created_at', { ascending: true })
       .then(({ data, error: queryError }) => {
         if (!active) return
         setDiscussionData({
@@ -184,7 +186,7 @@ export default function Project() {
         project_id: project.id,
         author_id: session.user.id,
         parent_id: replyTo?.id ?? null,
-        category: discussionTab,
+        category: replyTo?.category ?? (discussionTab === 'tips_thanks' ? 'tips' : discussionTab),
         body,
       })
 
