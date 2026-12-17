@@ -1027,7 +1027,6 @@ button {
     padding: 0 17px;
   }
 
-<<<<<<< HEAD
   .discussion-heading {
     padding: 20px 17px 15px;
   }
@@ -1038,7 +1037,8 @@ button {
     flex-wrap : no-wrap;
     box-sizing : border-box;
     width : 100vw;
-=======
+  }
+  
   .comment-thread {
     grid-template-columns: 48px minmax(0, 1fr);
     gap: 12px;
@@ -1069,7 +1069,6 @@ button {
 
   .comment-actions {
     gap: 12px;
->>>>>>> 5ead763be26bda7ae49faa33c76f65c55f6fdcb4
   }
 
   .profile-hero {
