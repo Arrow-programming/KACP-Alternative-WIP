@@ -320,6 +320,46 @@ button {
   margin: 0;
   font-size: 24px;
 }
+.project-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.project-controls input,
+.project-controls select {
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+.project-controls input {
+  width: 220px;
+}
+
+.project-controls input:focus,
+.project-controls select:focus {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(139, 187, 146, .2);
+}
+
+@media (max-width: 520px) {
+  .project-controls {
+    width: 100%;
+  }
+
+  .project-controls input {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+
 
 .project-grid {
   display: grid;
