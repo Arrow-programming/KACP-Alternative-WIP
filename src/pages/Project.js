@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import CommentThread from '../components/CommentThread'
+import RoleBadges from '../components/RoleBadges'
 import SandboxPreview from '../components/SandboxPreview'
 import { signIn, useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -8,8 +9,7 @@ import { supabase } from '../lib/supabase'
 const discussionTabs = [
   { id: 'questions', label: 'Questions' },
   { id: 'help', label: 'Help Requests' },
-  { id: 'tips', label: 'Tips' },
-  { id: 'thanks', label: 'Thanks' },
+  { id: 'tips_thanks', label: 'Tips & Thanks' },
 ]
 
 const codeLanguages = ['html', 'css', 'js']
@@ -82,7 +82,7 @@ export default function Project() {
       }
 
       const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,code,profiles(id,username)')
+        .select('id,title,author_id,is_published,code,profiles(id,username,project_moderators(role))')
         .eq('id', id)
         .maybeSingle()
 
@@ -106,11 +106,14 @@ export default function Project() {
     if (!projectId || !canDiscuss) return
     let active = true
 
-    supabase.from('project_comments')
-      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username),project_comment_votes(value)')
+    let query = supabase.from('project_comments')
+      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
       .eq('project_id', projectId)
-      .eq('category', discussionTab)
-      .order('created_at', { ascending: true })
+    query = discussionTab === 'tips_thanks'
+      ? query.in('category', ['tips', 'thanks'])
+      : query.eq('category', discussionTab)
+
+    query.order('created_at', { ascending: true })
       .then(({ data, error: queryError }) => {
         if (!active) return
         setDiscussionData({
@@ -183,7 +186,7 @@ export default function Project() {
         project_id: project.id,
         author_id: session.user.id,
         parent_id: replyTo?.id ?? null,
-        category: discussionTab,
+        category: replyTo?.category ?? (discussionTab === 'tips_thanks' ? 'tips' : discussionTab),
         body,
       })
 
@@ -294,6 +297,7 @@ export default function Project() {
           <h1>{project.title}</h1>
           <Link className="project-byline" to={`/profile/${project.author_id}`}>
             {getProfile(project.profiles)?.username || 'Member'}
+            <RoleBadges roles={getProfile(project.profiles)?.project_moderators} />
           </Link>
         </div>
       </section>
@@ -349,7 +353,10 @@ export default function Project() {
               ? <form className="comment-composer" onSubmit={submitComment}>
                   {replyTo && (
                     <div className="reply-context">
-                      <span>Replying to {getProfile(replyTo.profiles)?.username || 'Member'}</span>
+                      <span>
+                        Replying to {getProfile(replyTo.profiles)?.username || 'Member'}
+                        <RoleBadges roles={getProfile(replyTo.profiles)?.project_moderators} />
+                      </span>
                       <button type="button" onClick={() => setReplyTo(null)}>Cancel</button>
                     </div>
                   )}

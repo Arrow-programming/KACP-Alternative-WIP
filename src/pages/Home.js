@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import RoleBadges from '../components/RoleBadges'
 import { supabase } from '../lib/supabase'
 
 export default function Home() {
@@ -9,7 +10,7 @@ export default function Home() {
 
   useEffect(() => {
     supabase.from('projects')
-      .select('id,title,created_at,thumbnail:code->>thumbnail,profiles(id,username)')
+      .select('id,title,created_at,thumbnail:code->>thumbnail,profiles(id,username,project_moderators(role))')
       .eq('is_published', true)
       .order('created_at', { ascending: false }).limit(50)
       .then(({ data, error: queryError }) => {
@@ -50,7 +51,10 @@ export default function Home() {
                 <div className="project-card-details">
                   <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
                   {profile?.id
-                    ? <Link className="project-card-author" to={`/profile/${profile.id}`}>{username}</Link>
+                    ? <Link className="project-card-author" to={`/profile/${profile.id}`}>
+                        {username}
+                        <RoleBadges roles={profile.project_moderators} />
+                      </Link>
                     : <span className="project-card-author">{username}</span>}
                 </div>
               </article>
