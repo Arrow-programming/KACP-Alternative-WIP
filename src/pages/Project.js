@@ -103,7 +103,6 @@ export default function Project() {
   const [pendingVote, setPendingVote] = useState('')
   const [deletingCommentId, setDeletingCommentId] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
-  const [spinning, setSpinning] = useState(false)//For the restart icon spinning
   const discussionSectionRef = useRef(null)
   const previewRef = useRef(null)
   const currentUserId = session?.user.id ?? null
@@ -400,7 +399,7 @@ export default function Project() {
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} setProject={setProject} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} spinning={spinning} setSpinning={setSpinning} openHelpRequests={openHelpRequests} />
+      <CodeEditor project={project} setProject={setProject} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} openHelpRequests={openHelpRequests} />
 
       {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
       {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}

@@ -14,7 +14,8 @@ function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles
 }
 
-export default function CodeEditor({ project, setProject, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, spinning, setSpinning, openHelpRequests }) {
+export default function CodeEditor({ project, setProject, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, openHelpRequests }) {
+  const [spinning, setSpinning] = useState(false); // For the restart icon spinning
   const { session } = useAuth();
   const navigate = useNavigate();
   const [savingProject, setSavingProject] = useState(false);
