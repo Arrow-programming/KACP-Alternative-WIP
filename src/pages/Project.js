@@ -81,6 +81,7 @@ export default function Project() {
   const [previewVersion, setPreviewVersion] = useState(0)
   const [spinning, setSpinning] = useState(false)//For the restart icon spinning
   const [settingOpen, setSettingOpen] = useState(false)
+  const [settingTitle, setSettingTitle] = useState('')
   const [settingPublished, setSettingPublished] = useState(false)
   const [settingSaving, setSettingSaving] = useState(false)
   const [settingError, setSettingError] = useState('')
@@ -350,6 +351,7 @@ export default function Project() {
   }
 
   function openSettings() {
+    setSettingTitle(project.title)
     setSettingPublished(project.is_published)
     setSettingError('')
     setSettingOpen(true)
@@ -362,12 +364,12 @@ export default function Project() {
   async function saveSettings(event) {
     event.preventDefault()
 
-
     if (!session || currentUserId !== project.author_id) {
       setSettingError('Only the project owner can change these settings.')
       return
     }
 
+    const title = settingTitle.trim() || project.title
     setSettingSaving(true)
     setSettingError('')
 
@@ -383,20 +385,12 @@ export default function Project() {
       if (!data) throw new Error('The project settings could not be saved.')
 
       setProject(current => ({ ...current, title: data.title, is_published: data.is_published }))
-      setEditorTitle(data.title)
       setSettingOpen(false)
     } catch (saveError) {
       setSettingError(saveError instanceof Error ? saveError.message : String(saveError))
     } finally {
       setSettingSaving(false)
     }
-  }
-
-  function startSpinOff() {
-    setIsSpinningOff(true)
-    if (editorTitle === project.title) setEditorTitle(`Spin-off of "${project.title}"`)
-    setSaveProjectError('')
-    setSaveProjectStatus('Your changes will be saved as a new public spin-off.')
   }
 
   const threads = buildThreads(comments)
@@ -463,10 +457,16 @@ export default function Project() {
               </button>
             </div>
 
-            {currentUserId === project.author_id ? (
+            {currentUserId !== project.author_id ? (
               <form className="project-settings-form" onSubmit={saveSettings}>
                 <label htmlFor="project-settings-name">Project title</label>
-                
+                <input
+                  id="project-settings-name"
+                  type="text"
+                  value={settingTitle}
+                  onChange={event => setSettingTitle(event.target.value)}
+                  disabled={settingSaving}
+                />
 
                 <label className="project-settings-visibility">
                   <span>

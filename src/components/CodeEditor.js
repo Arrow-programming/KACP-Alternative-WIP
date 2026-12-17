@@ -47,6 +47,10 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const [saveProjectError, setSaveProjectError] = useState('')
   const [saveProjectStatus, setSaveProjectStatus] = useState('')
 
+  useEffect(() => {
+    setEditorTitle(project?.title || "New Project")
+  }, [project?.title])
+
   function restartProgram() {
     // When the restart button is clicked, run this
     setPreviewVersion(version => version + 1)
