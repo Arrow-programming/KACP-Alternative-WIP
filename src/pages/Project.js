@@ -7,6 +7,7 @@ import MentionTextarea from '../components/MentionTextarea'
 import ProfileAvatar from '../components/ProfileAvatar'
 import RoleBadges from '../components/RoleBadges'
 import SandboxPreview from '../components/SandboxPreview'
+import CodeEditor from '../components/CodeEditor'
 import { signIn, useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 
@@ -79,14 +80,12 @@ ${code.js}
 
 export default function Project() {
   const { id } = useParams()
-  const navigate = useNavigate()
   const { session, loading: authLoading } = useAuth()
   const [project, setProject] = useState(null)
   const [editorProjectId, setEditorProjectId] = useState('')
   const [editedSource, setEditedSource] = useState('')
   const [editorTitle, setEditorTitle] = useState('')
   const [isSpinningOff, setIsSpinningOff] = useState(false)
-  const [savingProject, setSavingProject] = useState(false)
   const [saveProjectError, setSaveProjectError] = useState('')
   const [saveProjectStatus, setSaveProjectStatus] = useState('')
   const [loading, setLoading] = useState(true)
@@ -368,75 +367,11 @@ export default function Project() {
     })
   }
 
-  function restartProgram() {
-    //When the restart button is clicked, run this
-    setPreviewVersion(version => version + 1)
-    //start spinning, then stop
-    setSpinning(true)
-    setTimeout(() => {setSpinning(false)}, 500)
-  }
-
   function startSpinOff() {
     setIsSpinningOff(true)
     if (editorTitle === project.title) setEditorTitle(`Spin-off of "${project.title}"`)
     setSaveProjectError('')
     setSaveProjectStatus('Your changes will be saved as a new public spin-off.')
-  }
-
-  async function saveProgram() {
-    if (!session) {
-      setSaveProjectError('Sign in before saving this program.')
-      return
-    }
-    if (!editorReady) {
-      setSaveProjectError('The program editor is still loading.')
-      return
-    }
-
-    setSavingProject(true)
-    setSaveProjectError('')
-    setSaveProjectStatus('')
-
-    try {
-      const thumbnail = await previewRef.current?.captureThumbnail()
-      if (!thumbnail) throw new Error('Could not capture the program preview.')
-      const title = editorTitle.trim() || project.title
-      const code = { ...liveCode, thumbnail }
-
-      if (shouldSaveAsSpinOff) {
-        const { data, error: insertError } = await supabase.from('projects')
-          .insert({
-            author_id: session.user.id,
-            parent_project_id: project.id,
-            title,
-            code,
-            is_published: true,
-          })
-          .select('id')
-          .single()
-
-        if (insertError) throw new Error(insertError.message)
-        navigate(`/project/${data.id}`)
-        return
-      }
-
-      const { data, error: updateError } = await supabase.from('projects')
-        .update({ title, code, is_published: true })
-        .eq('id', project.id)
-        .eq('author_id', session.user.id)
-        .select('id')
-        .maybeSingle()
-
-      if (updateError) throw new Error(updateError.message)
-      if (!data) throw new Error('The program was not saved. You may not have permission to edit it.')
-
-      setProject(current => ({ ...current, title, code }))
-      setSaveProjectStatus('Saved and public.')
-    } catch (saveError) {
-      setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError))
-    } finally {
-      setSavingProject(false)
-    }
   }
 
   const threads = buildThreads(comments)
@@ -552,7 +487,12 @@ export default function Project() {
             Restart
           </button>
           {project.is_published && (
-            <button className="project-reload-action" disabled={!editorReady} onClick={startSpinOff}>
+            <button className="project-reload-action" disabled={!editorReady} onClick={
+              () => {
+                startSpinOff()
+                saveProgram()
+              }
+            }>
               Spin-off
             </button>
           )}

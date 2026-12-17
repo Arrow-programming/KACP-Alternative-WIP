@@ -1,0 +1,176 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import CodeMirror from '@uiw/react-codemirror'
+import { html as htmlLang } from '@codemirror/lang-html'
+import CommentThread from './CommentThread'
+import MentionTextarea from './MentionTextarea'
+import ProfileAvatar from './ProfileAvatar'
+import RoleBadges from './RoleBadges'
+import SandboxPreview from './SandboxPreview'
+import { signIn, useAuth } from '../lib/AuthContext'
+import { supabase } from '../lib/supabase'
+
+function getProfile(profiles) {
+  return Array.isArray(profiles) ? profiles[0] : profiles
+}
+
+export default function CodeEditor({ project, setProject, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, startSpinOff, spinning, setSpinning, openHelpRequests }) {
+  const { session } = useAuth();
+  const navigate = useNavigate();
+  const [savingProject, setSavingProject] = useState(false);
+
+  function restartProgram() {
+    // When the restart button is clicked, run this
+    setPreviewVersion(version => version + 1)
+    // start spinning, then stop
+    setSpinning(true)
+    setTimeout(() => { setSpinning(false) }, 500)
+  }
+
+  async function saveProgram(shouldSaveAsSpinOff = false) {
+    if (!session) {
+      setSaveProjectError('Sign in before saving this program.');
+      return;
+    }
+    if (!editorReady) {
+      setSaveProjectError('The program editor is still loading.');
+      return;
+    }
+
+    setSavingProject(true);
+    setSaveProjectError('');
+    setSaveProjectStatus('');
+
+    try {
+      const thumbnail = await previewRef.current?.captureThumbnail();
+      if (!thumbnail) throw new Error('Could not capture the program preview.');
+      const title = editorTitle.trim() || project.title;
+      const code = { ...liveCode, thumbnail };
+
+      if (shouldSaveAsSpinOff) {
+        const { data, error: insertError } = await supabase.from('projects')
+          .insert({
+            author_id: session.user.id,
+            parent_project_id: project.id,
+            title,
+            code,
+            is_published: true,
+          })
+          .select('id')
+          .single();
+
+        if (insertError) throw new Error(insertError.message);
+        navigate(`/project/${data.id}`);
+        return;
+      }
+
+      const { data, error: updateError } = await supabase.from('projects')
+        .update({ title, code, is_published: true })
+        .eq('id', project.id)
+        .eq('author_id', session.user.id)
+        .select('id')
+        .maybeSingle()
+
+      if (updateError) throw new Error(updateError.message)
+      if (!data) throw new Error('The program was not saved. You may not have permission to edit it.')
+
+      setProject(current => ({ ...current, title, code }))
+      setSaveProjectStatus('Saved and public.')
+    } catch (saveError) {
+      setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError))
+    } finally {
+      setSavingProject(false)
+    }
+  }
+
+  return (
+    <div>
+      <Link className="back-link" to="/">Browse</Link>
+      <section className="project-heading">
+        <div>
+          {project && !project.is_published && <span className="draft-badge" title="This project is a draft and not yet published.">Draft</span>}
+          <h1>{project?.title}</h1>
+          <Link className="project-byline" to={`/profile/${project?.author_id}`}>
+            {getProfile(project?.profiles)?.username || 'Member'}
+            <RoleBadges roles={getProfile(project?.profiles)?.project_moderators} />
+          </Link>
+        </div>
+      </section>
+
+      <section className="project-workspace" aria-label="Program">
+        <section className="workspace-panel project-editor-panel" aria-label="HTML editor">
+          <div className="panel-heading">
+            <label className="panel-title" htmlFor="project-editor-title">HTML</label>
+            <input
+              id="project-editor-title"
+              className="project-editor-title"
+              aria-label="Saved program title"
+              value={editorTitle}
+              disabled={!editorReady}
+              onChange={event => setEditorTitle(event.target.value)}
+            />
+          </div>
+          <CodeMirror
+            value={editedSource}
+            height="55vh"
+            extensions={[htmlLang()]}
+            editable={editorReady}
+            onChange={value => {
+              setEditedSource(value)
+              setSaveProjectError('')
+              setSaveProjectStatus('')
+            }}
+          />
+        </section>
+
+        <section className="workspace-panel preview-panel" aria-label="Preview">
+          <div className="panel-heading">
+            <div className="panel-title">Preview</div>
+          </div>
+          <div className="preview-frame">
+            <SandboxPreview
+              key={previewVersion}
+              ref={previewRef}
+              {...liveCode}
+              captureEnabled
+            />
+          </div>
+        </section>
+      </section>
+
+      <div className="project-action-bar">
+        {project.is_published && currentUserId === project.author_id && (
+          <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
+        )}
+        <div className="project-action-right">
+          <button className="project-reload-action" onClick={restartProgram}>
+            <svg
+              id="restart-icon"
+              className={spinning ? "spinning" : ""} // If it's spinning make it part of the class so the animation applies
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <path d="M3 3v5h5M3.05 13A9 9 0 0 0 18 19.36L21 16m0 5v-5h-5m4.95-5A9 9 0 0 0 6 4.64L3 8" />
+            </svg>
+            Restart
+          </button>
+          {project.is_published && (
+            <button className="project-reload-action" disabled={!editorReady} onClick={startSpinOff}>
+              Spin-off
+            </button>
+          )}
+          <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={() => saveProgram()}>
+            {savingProject ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
