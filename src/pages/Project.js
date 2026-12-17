@@ -89,7 +89,7 @@ export default function Project() {
   const [saveProjectStatus, setSaveProjectStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [discussionTab, setDiscussionTab] = useState('questions')
+  const [discussionTab, setDiscussionTab] = useState('tips_thanks')
   const [projectTab, setProjectTab] = useState('about')
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' })
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' })
