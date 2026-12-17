@@ -702,9 +702,38 @@ button {
 
 .project-settings-actions {
   display: flex;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 8px;
   margin-top: 4px;
+}
+
+.project-settings-actions .button-primary {
+  margin-top: 0;
+}
+
+.project-delete-button {
+  margin-right: auto;
+  max-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--dark-error);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dark-error);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+
+
+.project-delete-button:hover:not(:disabled) {
+  background: #fff1f0;
+}
+
+.project-delete-button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
 }
 
 .project-reload-action:disabled {
@@ -1780,6 +1809,7 @@ button {
   color: #59667a;
   font-size: 13px;
   font-weight: 700;
+  max-height: 40px;
 }
 
 .button-secondary:hover {

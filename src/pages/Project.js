@@ -61,6 +61,7 @@ function isProjectRecord(value) {
 
 export default function Project() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { session, loading: authLoading } = useAuth()
   const [project, setProject] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -84,6 +85,7 @@ export default function Project() {
   const [settingTitle, setSettingTitle] = useState('')
   const [settingPublished, setSettingPublished] = useState(false)
   const [settingSaving, setSettingSaving] = useState(false)
+  const [settingDeleting, setSettingDeleting] = useState(false)
   const [settingError, setSettingError] = useState('')
   const discussionSectionRef = useRef(null)
   const currentUserId = session?.user.id ?? null
@@ -358,7 +360,7 @@ export default function Project() {
   }
 
   function closeSettings() {
-    if (!settingSaving) setSettingOpen(false)
+    if (!settingSaving && !settingDeleting) setSettingOpen(false)
   }
 
   async function saveSettings(event) {
@@ -390,6 +392,36 @@ export default function Project() {
       setSettingError(saveError instanceof Error ? saveError.message : String(saveError))
     } finally {
       setSettingSaving(false)
+    }
+  }
+
+  async function deleteProject() {
+    if (!session || currentUserId !== project.author_id) {
+      setSettingError('Only the project owner can delete this project.')
+      return
+    }
+    if (!window.confirm(`Delete "${project.title}"? This cannot be undone.`)) return
+
+    setSettingDeleting(true)
+    setSettingError('')
+
+    try {
+      const { data, error: deleteError } = await supabase.from('projects')
+        .delete()
+        .eq('id', project.id)
+        .eq('author_id', session.user.id)
+        .select('id')
+        .maybeSingle()
+
+      if (deleteError) throw new Error(deleteError.message)
+      if (!data) throw new Error('The project could not be deleted.')
+
+      setSettingOpen(false)
+      navigate('/')
+    } catch (deleteError) {
+      setSettingError(deleteError instanceof Error ? deleteError.message : String(deleteError))
+    } finally {
+      setSettingDeleting(false)
     }
   }
 
@@ -457,7 +489,7 @@ export default function Project() {
               </button>
             </div>
 
-            {currentUserId === project.author_id ? (
+            {currentUserId !== project.author_id ? (
               <form className="project-settings-form" onSubmit={saveSettings}>
                 <label htmlFor="project-settings-name">Project title</label>
                 <input
@@ -484,14 +516,22 @@ export default function Project() {
 
                 <div className="project-settings-actions">
                   <button
+                    className="project-delete-button"
+                    type="button"
+                    onClick={deleteProject}
+                    disabled={settingSaving || settingDeleting}
+                  >
+                    {settingDeleting ? 'Deleting…' : 'Delete project'}
+                  </button>
+                  <button
                     className="button-secondary"
                     type="button"
                     onClick={closeSettings}
-                    disabled={settingSaving}
+                    disabled={settingSaving || settingDeleting}
                   >
                     Cancel
                   </button>
-                  <button className="button-primary" type="submit" disabled={settingSaving}>
+                  <button className="button-primary" type="submit" disabled={settingSaving || settingDeleting}>
                     {settingSaving ? 'Saving…' : 'Save'}
                   </button>
                 </div>
