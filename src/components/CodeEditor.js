@@ -171,9 +171,11 @@ export default function CodeEditor({ project, setProject, editorTitle, setEditor
               Spin-off
             </button>
           )}
-          <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={() => saveProgram()}>
-            {savingProject ? 'Saving…' : 'Save'}
-          </button>
+          {project.author_id === currentUserId && (
+            <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={() => saveProgram()}>
+              {savingProject ? 'Saving…' : 'Save'}
+            </button>
+          )}
         </div>
       </div>
     </div>
