@@ -18,9 +18,44 @@ function Nav() {
     ? location.state?.backgroundLocation ??
       { ...location, pathname: '/', search: '', hash: '', state: null }
     : location
+  const [profileStatus, setProfileStatus] = useState({ userId: null, username: '', error: '' })
+  const profileStatusForUser = profileStatus.userId === userId ? profileStatus : null
+  const communityUsername = profileStatusForUser?.username
+    ? `${profileStatusForUser.username[0].toUpperCase()}${profileStatusForUser.username.slice(1)}`
+    : 'Account'
   const [unreadStatus, setUnreadStatus] = useState({ userId: null, count: 0, error: '' })
   const unreadCount = unreadStatus.userId === userId ? unreadStatus.count : 0
   const notificationError = unreadStatus.userId === userId ? unreadStatus.error : ''
+
+  useEffect(() => {
+    let active = true
+    if (!userId) return () => { active = false }
+
+    supabase.from('profiles')
+      .select('username')
+      .eq('id', userId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (active) {
+          setProfileStatus({
+            userId,
+            username: data?.username ?? '',
+            error: error?.message ?? '',
+          })
+        }
+      })
+      .catch(error => {
+        if (active) {
+          setProfileStatus({
+            userId,
+            username: '',
+            error: error instanceof Error ? error.message : String(error),
+          })
+        }
+      })
+
+    return () => { active = false }
+  }, [userId])
 
   useEffect(() => {
     let active = true
@@ -63,17 +98,15 @@ function Nav() {
         <Link className="nav-create" to="/new">New</Link>
         {session
           ? <details className="nav-account">
-              <summary aria-label="Open account menu">
+              <summary
+                aria-label="Open account menu"
+                title={profileStatusForUser?.error || undefined}
+              >
                 <ProfileAvatar
                   avatarUrl={session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture}
                   size="small"
                 />
-                <span>
-                  {session.user.user_metadata?.preferred_username ||
-                    session.user.user_metadata?.user_name ||
-                    session.user.user_metadata?.name ||
-                    'Account'}
-                </span>
+                <span>{communityUsername}</span>
                 {userId && unreadCount > 0 && <span className="nav-unread-dot" aria-hidden="true" />}
                 <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></svg>
               </summary>

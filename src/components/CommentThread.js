@@ -34,6 +34,7 @@ function getProfile(profiles) {
 export default function CommentThread({
   comment,
   level = 0,
+  rootComment = comment,
   isModerator,
   pendingVoteId,
   deletingCommentId,
@@ -68,7 +69,7 @@ export default function CommentThread({
         </header>
         <p className="comment-body"><MentionText body={comment.body} /></p>
         <div className="comment-actions">
-          {level < 5 && <button className="comment-action" onClick={() => onReply(comment)}>Comment</button>}
+          {level < 5 && <button className="comment-action" onClick={() => onReply(rootComment)}>Comment</button>}
           {comment.replies?.length > 0 && (
             <span className="comment-reply-count">
               {comment.replies.length} {comment.replies.length === 1 ? 'comment' : 'comments'}
@@ -112,6 +113,7 @@ export default function CommentThread({
                 key={reply.id}
                 comment={reply}
                 level={level + 1}
+                rootComment={rootComment}
                 isModerator={isModerator}
                 pendingVoteId={pendingVoteId}
                 deletingCommentId={deletingCommentId}

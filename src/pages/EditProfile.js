@@ -72,8 +72,8 @@ export default function EditProfile() {
     event.preventDefault()
     if (!session) return
 
-    const username = profile.username.trim().toLowerCase()
-    if (!/^[a-z0-9_]{3,24}$/.test(username)) {
+    const username = profile.username.trim()
+    if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
       setError('Username must be 3–24 characters and use only letters, numbers, or underscores.')
       setSaved(false)
       return
@@ -83,25 +83,38 @@ export default function EditProfile() {
     setError('')
     setSaved(false)
     try {
-      const { data, error: updateError } = await supabase.from('profiles')
-        .update({
-          username,
-          bio: profile.bio.trim(),
-          avatar_url: profile.avatar_url,
-        })
-        .eq('id', session.user.id)
+      const usernamePattern = username.replace(/[\\%_]/g, '\\$&')
+      const { data: matches, error: checkError } = await supabase.from('profiles')
         .select('id')
-        .single()
+        .ilike('username', usernamePattern)
+        .neq('id', session.user.id)
+        .limit(1)
 
-      if (updateError) {
-        setError(updateError.code === '23505'
-          ? 'That username is already taken.'
-          : `Couldn’t save your profile: ${updateError.message}`)
-      } else if (!data) {
-        setError('Profile not updated.')
+      if (checkError) {
+        setError(`Couldn’t check username availability: ${checkError.message}`)
+      } else if (matches?.length) {
+        setError('That username is already taken.')
       } else {
-        setProfile(current => ({ ...current, username }))
-        setSaved(true)
+        const { data, error: updateError } = await supabase.from('profiles')
+          .update({
+            username,
+            bio: profile.bio.trim(),
+            avatar_url: profile.avatar_url,
+          })
+          .eq('id', session.user.id)
+          .select('id')
+          .single()
+
+        if (updateError) {
+          setError(updateError.code === '23505'
+            ? 'That username is already taken.'
+            : `Couldn’t save your profile: ${updateError.message}`)
+        } else if (!data) {
+          setError('Profile not updated.')
+        } else {
+          setProfile(current => ({ ...current, username }))
+          setSaved(true)
+        }
       }
     } catch (saveError) {
       setError(`Couldn’t save your profile: ${saveError instanceof Error ? saveError.message : String(saveError)}`)

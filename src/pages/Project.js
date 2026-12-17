@@ -26,9 +26,15 @@ function buildThreads(comments) {
   const roots = []
 
   for (const comment of threads) {
-    const parent = comment.parent_id ? byId.get(comment.parent_id) : null
-    if (parent) parent.replies.push(comment)
-    else roots.push(comment)
+    let root = comment
+    const visited = new Set()
+    while (root.parent_id && byId.has(root.parent_id) && !visited.has(root.id)) {
+      visited.add(root.id)
+      root = byId.get(root.parent_id)
+    }
+
+    if (root.id === comment.id) roots.push(comment)
+    else root.replies.push(comment)
   }
 
   return roots

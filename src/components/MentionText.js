@@ -12,7 +12,7 @@ function MentionLink({ username }) {
     let active = true
     supabase.from('profiles')
       .select('id,username,avatar_url,bio')
-      .eq('username', username.toLowerCase())
+      .ilike('username', username.replace(/[\\%_]/g, '\\$&'))
       .maybeSingle()
       .then(({ data, error: queryError }) => {
         if (!active) return
