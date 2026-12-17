@@ -105,6 +105,7 @@ export default function Project() {
   const [pendingVote, setPendingVote] = useState('')
   const [deletingCommentId, setDeletingCommentId] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
+  const [spinning, setSpinning] = useState(false)//For the restart icon spinning
   const discussionSectionRef = useRef(null)
   const previewRef = useRef(null)
   const currentUserId = session?.user.id ?? null
@@ -367,6 +368,14 @@ export default function Project() {
     })
   }
 
+  function restartProgram() {
+    //When the restart button is clicked, run this
+    setPreviewVersion(version => version + 1)
+    //start spinning, then stop
+    setSpinning(true)
+    setTimeout(() => {setSpinning(false)}, 500)
+  }
+
   function startSpinOff() {
     setIsSpinningOff(true)
     if (editorTitle === project.title) setEditorTitle(`Spin-off of "${project.title}"`)
@@ -524,8 +533,10 @@ export default function Project() {
           <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
         )}
         <div className="project-action-right">
-          <button className="project-reload-action" onClick={() => setPreviewVersion(version => version + 1)}>
+          <button className="project-reload-action" onClick={restartProgram}>
             <svg
+              id="restart-icon"
+              class={spinning?"spinning":""}//If it's spinning make it part of the class so the animation applies
               aria-hidden="true"
               viewBox="0 0 24 24"
               width="16"
