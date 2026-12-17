@@ -85,7 +85,6 @@ export default function Project() {
   const [editorProjectId, setEditorProjectId] = useState('')
   const [editedSource, setEditedSource] = useState('')
   const [editorTitle, setEditorTitle] = useState('')
-  const [isSpinningOff, setIsSpinningOff] = useState(false)
   const [saveProjectError, setSaveProjectError] = useState('')
   const [saveProjectStatus, setSaveProjectStatus] = useState('')
   const [loading, setLoading] = useState(true)
@@ -121,7 +120,6 @@ export default function Project() {
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator)
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : ''
   const editorReady = Boolean(project && editorProjectId === project.id)
-  const shouldSaveAsSpinOff = Boolean(project && (isSpinningOff || currentUserId !== project.author_id))
   const liveCode = { format: 'single', source: editedSource }
 
   useEffect(() => {
@@ -151,7 +149,6 @@ export default function Project() {
         setEditorProjectId(data.id)
         setEditedSource(toSingleHtml(data.code))
         setEditorTitle(data.author_id === session?.user.id ? data.title : `Spin-off of "${data.title}"`)
-        setIsSpinningOff(data.author_id !== session?.user.id)
       }
       setLoading(false)
     }
@@ -367,13 +364,6 @@ export default function Project() {
     })
   }
 
-  function startSpinOff() {
-    setIsSpinningOff(true)
-    if (editorTitle === project.title) setEditorTitle(`Spin-off of "${project.title}"`)
-    setSaveProjectError('')
-    setSaveProjectStatus('Your changes will be saved as a new public spin-off.')
-  }
-
   const threads = buildThreads(comments)
   const sortedThreads = [...threads].sort((left, right) => {
     const leftTime = new Date(left.created_at).getTime()
@@ -410,11 +400,8 @@ export default function Project() {
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} setProject={setProject} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} startSpinOff={startSpinOff} spinning={spinning} setSpinning={setSpinning} openHelpRequests={openHelpRequests} />
+      <CodeEditor project={project} setProject={setProject} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} spinning={spinning} setSpinning={setSpinning} openHelpRequests={openHelpRequests} />
 
-      {project.is_published && shouldSaveAsSpinOff && (
-        <p className="project-save-note">Your changes will be saved as a new public spin-off. The original program stays unchanged.</p>
-      )}
       {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
       {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
 

@@ -14,7 +14,7 @@ function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles
 }
 
-export default function CodeEditor({ project, setProject, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, startSpinOff, spinning, setSpinning, openHelpRequests }) {
+export default function CodeEditor({ project, setProject, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, spinning, setSpinning, openHelpRequests }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const [savingProject, setSavingProject] = useState(false);
@@ -44,10 +44,14 @@ export default function CodeEditor({ project, setProject, editorTitle, setEditor
     try {
       const thumbnail = await previewRef.current?.captureThumbnail();
       if (!thumbnail) throw new Error('Could not capture the program preview.');
-      const title = editorTitle.trim() || project.title;
+      let title = editorTitle.trim() || project.title;
       const code = { ...liveCode, thumbnail };
 
       if (shouldSaveAsSpinOff) {
+        setSaveProjectError('')
+        setSaveProjectStatus('Your changes will be saved as a new public spin-off.')
+
+        title = `Spin-off of "${project.title}"`;
         const { data, error: insertError } = await supabase.from('projects')
           .insert({
             author_id: session.user.id,
@@ -75,7 +79,7 @@ export default function CodeEditor({ project, setProject, editorTitle, setEditor
       if (!data) throw new Error('The program was not saved. You may not have permission to edit it.')
 
       setProject(current => ({ ...current, title, code }))
-      setSaveProjectStatus('Saved and public.')
+      setSaveProjectStatus('Saved!')
     } catch (saveError) {
       setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError))
     } finally {
@@ -162,12 +166,7 @@ export default function CodeEditor({ project, setProject, editorTitle, setEditor
             Restart
           </button>
           {project.is_published && (
-            <button className="project-reload-action" disabled={!editorReady} onClick={
-              () => {
-                startSpinOff()
-                saveProgram(true)
-              }
-            }>
+            <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
               Spin-off
             </button>
           )}
