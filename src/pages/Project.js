@@ -105,6 +105,10 @@ export default function Project() {
   const [deletingCommentId, setDeletingCommentId] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
   const [spinning, setSpinning] = useState(false)//For the restart icon spinning
+  const [settingOpen, setSettingOpen] = useState(false)
+  const [settingPublished, setSettingPublished] = useState(false)
+  const [settingSaving, setSettingSaving] = useState(false)
+  const [settingError, setSettingError] = useState('')
   const discussionSectionRef = useRef(null)
   const previewRef = useRef(null)
   const currentUserId = session?.user.id ?? null
@@ -123,6 +127,17 @@ export default function Project() {
   const editorReady = Boolean(project && editorProjectId === project.id)
   const shouldSaveAsSpinOff = Boolean(project && (isSpinningOff || currentUserId !== project.author_id))
   const liveCode = { format: 'single', source: editedSource }
+
+  useEffect(() => {
+    if (!settingOpen) return
+
+    function handleEscape(event) {
+      if (event.key === 'Escape' && !settingSaving) setSettingOpen(false)
+    }
+
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [settingOpen, settingSaving])
 
   useEffect(() => {
     if (authLoading) return
@@ -367,6 +382,49 @@ export default function Project() {
     })
   }
 
+  function openSettings() {
+    setSettingPublished(project.is_published)
+    setSettingError('')
+    setSettingOpen(true)
+  }
+
+  function closeSettings() {
+    if (!settingSaving) setSettingOpen(false)
+  }
+
+  async function saveSettings(event) {
+    event.preventDefault()
+
+
+    if (!session || currentUserId !== project.author_id) {
+      setSettingError('Only the project owner can change these settings.')
+      return
+    }
+
+    setSettingSaving(true)
+    setSettingError('')
+
+    try {
+      const { data, error: updateError } = await supabase.from('projects')
+        .update({ title, is_published: settingPublished })
+        .eq('id', project.id)
+        .eq('author_id', session.user.id)
+        .select('id,title,is_published')
+        .maybeSingle()
+
+      if (updateError) throw new Error(updateError.message)
+      if (!data) throw new Error('The project settings could not be saved.')
+
+      setProject(current => ({ ...current, title: data.title, is_published: data.is_published }))
+      setEditorTitle(data.title)
+      setSettingOpen(false)
+    } catch (saveError) {
+      setSettingError(saveError instanceof Error ? saveError.message : String(saveError))
+    } finally {
+      setSettingSaving(false)
+    }
+  }
+
   function startSpinOff() {
     setIsSpinningOff(true)
     if (editorTitle === project.title) setEditorTitle(`Spin-off of "${project.title}"`)
@@ -410,7 +468,82 @@ export default function Project() {
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} setProject={setProject} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} startSpinOff={startSpinOff} spinning={spinning} setSpinning={setSpinning} openHelpRequests={openHelpRequests} />
+      {settingOpen && (
+        <div
+          className="project-settings-backdrop"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) closeSettings()
+          }}
+        >
+          <section
+            className="project-settings-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-settings-title"
+          >
+            <div className="project-settings-heading">
+              <h2 id="project-settings-title">Project settings</h2>
+              <button
+                className="discrete-btn project-settings-close"
+                type="button"
+                aria-label="Close settings"
+                onClick={closeSettings}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+
+            {currentUserId !== project.author_id ? (
+              <form className="project-settings-form" onSubmit={saveSettings}>
+                <label htmlFor="project-settings-name">Project title</label>
+                
+
+                <label className="project-settings-visibility">
+                  <span>
+                    <strong>Published</strong>
+                    <small>Allow other users to view this project.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settingPublished}
+                    onChange={event => setSettingPublished(event.target.checked)}
+                  />
+                </label>
+
+                {settingError && <p className="project-settings-error" role="alert">{settingError}</p>}
+
+                <div className="project-settings-actions">
+                  <button
+                    className="button-secondary"
+                    type="button"
+                    onClick={closeSettings}
+                    disabled={settingSaving}
+                  >
+                    Cancel
+                  </button>
+                  <button className="button-primary" type="submit" disabled={settingSaving}>
+                    {settingSaving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="project-settings-form">
+                <p>Only the project owner can change project settings.</p>
+                <div className="project-settings-actions">
+                  <button className="button-secondary" type="button" onClick={closeSettings}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      <CodeEditor project={project} setProject={setProject} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} startSpinOff={startSpinOff} spinning={spinning} setSpinning={setSpinning} openHelpRequests={openHelpRequests} openSettings={openSettings}/>
 
       {project.is_published && shouldSaveAsSpinOff && (
         <p className="project-save-note">Your changes will be saved as a new public spin-off. The original program stays unchanged.</p>
