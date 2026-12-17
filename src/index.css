@@ -36,7 +36,7 @@ a {
 }
 
 a {
-  color: inherit;
+  color: default;
   text-decoration: none;
 }
 
@@ -55,6 +55,10 @@ button {
   padding: 0 max(6vw, 24px);
   border-bottom: 1px solid rgba(220, 232, 224, .85);
   background: rgba(255, 255, 255, .8);
+}
+
+.site-header a {
+  color: inherit;
 }
 
 .brand {
@@ -307,6 +311,10 @@ button {
 
 .project-card-details {
   padding: 13px 15px 15px;
+}
+
+.project-card a {
+  color: inherit;
 }
 
 .project-card h2 {
