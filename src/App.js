@@ -9,6 +9,7 @@ import Project from './pages/Project'
 import Profile from './pages/Profile'
 import EditProfile from './pages/EditProfile'
 import Notifications from './pages/Notifications'
+import DarkModeBtn from './components/DarkMode'
 
 function Nav() {
   const { session } = useAuth()
@@ -143,9 +144,10 @@ function Nav() {
               </div>
             </details>
           : <>
-            <button className="nav-auth" onClick={() => signIn('github')}>GitHub</button>
+            <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
             <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
           </>}
+        <DarkModeBtn></DarkModeBtn>  
       </nav>
     </header>
   )
