@@ -15,10 +15,44 @@
   --mint: #8BBB92;
   --border: #dce8e0;
   --surface: #fff;
+
+  /* For dark mode */
+  --dark-bg: #0e1714;
+  --dark-surface: #17231f;
+  --dark-surface-hover: #1d2c27;
+  --dark-surface-code: #111b18;
+  --dark-border: #2c4038;
+
+  --dark-ink: #e7f0ec;
+  --dark-muted: #a6b7b0;
+  --dark-subtle: #7e928a;
+
+  --dark-primary: #63c48a;
+  --dark-primary-hover: #7ed69f;
+  --dark-primary-text: #0b1a14;
+  --dark-mint-glow: rgba(139, 187, 146, 0.14);
+
+  --dark-link: #79a8ff;
+  --dark-error: #ff8a80;
+  --dark-warning: #e6b45c;
+  --dark-success: #63c48a;
+}
+
+:root.dark {
+  --bg: var(--dark-bg);
+  --surface: var(--dark-surface);
+  --border: var(--dark-border);
+  --ink: var(--dark-ink);
+  --muted: var(--dark-muted);
+  --primary: var(--dark-primary);
+  --primary-hover: var(--dark-primary-hover);
+  --surface-hover: var(--dark-surface-hover);
 }
 
 * {
   box-sizing: border-box;
+  /* transition for dark mode */
+  transition: .3s ease;
 }
 
 body {
@@ -234,6 +268,19 @@ button {
   background: none;
   color: #5b6678;
   font-weight: 600;
+}
+
+.nav-auth.dark-mode {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2rem;
+}
+
+.nav-auth.dark-mode:hover {
+  color: var(--primary)
 }
 
 .home-page,
@@ -1324,6 +1371,18 @@ button {
   font-size: 13px;
   font-weight: 700;
 }
+.project-action-right {
+  align-items: stretch;
+}
+
+.project-action-right .project-reload-action,
+.project-action-right .project-save-action {
+  height: 40px;
+  min-height: 40px;
+  margin: 0;
+  padding: 8px 14px;
+  box-sizing: border-box;
+}
 
 .profile-page {
   padding: 28px 0 80px;
@@ -1757,6 +1816,7 @@ button {
     flex-wrap: wrap;
   }
 
+
   .code-content {
     height: 280px;
   }
@@ -1971,4 +2031,171 @@ button {
     padding: 9px 11px;
     font-size: 12px;
   }
+}
+
+/* There were a lot of css I'd have to override to make the dark-mode so at the bottom here is all the different properties that are only overidden if the user wants dark mode. At the top, you can adjust the colors as needed and can just ignore all of this completely. - Classic Noah */
+
+:root.dark {
+  color-scheme: dark;
+  color: var(--dark-ink);
+  background: var(--dark-bg);
+}
+
+:root.dark body {
+  color: var(--dark-ink);
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(99, 196, 138, .09), transparent 34rem),
+    var(--dark-bg);
+}
+
+:root.dark .site-header {
+  border-bottom-color: var(--dark-border);
+  background: rgba(23, 35, 31, .88);
+}
+
+:root.dark .site-nav,
+:root.dark .nav-auth {
+  color: var(--dark-muted);
+}
+
+:root.dark .site-nav .nav-create,
+:root.dark .button-primary {
+  background: var(--dark-primary);
+  color: var(--dark-primary-text);
+}
+
+:root.dark .site-nav .nav-create:hover,
+:root.dark .button-primary:hover {
+  background: var(--dark-primary-hover);
+  color: var(--dark-primary-text);
+}
+
+:root.dark .project-card,
+:root.dark .workspace-panel,
+:root.dark .source-grid,
+:root.dark .discussion-section,
+:root.dark .profile-hero,
+:root.dark .profile-form-card,
+:root.dark .editor-code-panel,
+:root.dark .editor-preview-panel {
+  background: var(--dark-surface);
+  border-color: var(--dark-border);
+}
+
+:root.dark .project-card-preview {
+  background: linear-gradient(135deg, #1d2c27, #263a31);
+}
+
+:root.dark .project-card:hover,
+:root.dark .workspace-panel {
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+}
+
+:root.dark .state-error,
+:root.dark .discussion-error,
+:root.dark .profile-form-error,
+:root.dark .editor-save-error,
+:root.dark .comment-delete {
+  color: var(--dark-error);
+}
+
+:root.dark .role-badge-admin {
+  background: #193b2a;
+  color: #8cdda9;
+}
+
+:root.dark .role-badge-moderator {
+  background: #1d304b;
+  color: #9abaff;
+}
+
+:root.dark .draft-badge {
+  color: var(--dark-warning);
+}
+
+:root.dark .panel-title,
+:root.dark .profile-field,
+:root.dark .avatar-field legend {
+  color: var(--dark-ink);
+}
+
+:root.dark .code-content {
+  background: var(--dark-surface-code);
+  color: #d3e0da;
+}
+
+:root.dark .discussion-tab {
+  color: var(--dark-subtle);
+}
+
+:root.dark .discussion-tab.is-active {
+  color: var(--dark-primary);
+}
+
+:root.dark .comment-composer textarea,
+:root.dark .profile-field input,
+:root.dark .profile-field textarea,
+:root.dark .editor-title-input {
+  border-color: var(--dark-border);
+  background: var(--dark-surface-code);
+  color: var(--dark-ink);
+}
+
+:root.dark .comment-composer textarea::placeholder,
+:root.dark .profile-field input::placeholder,
+:root.dark .profile-field textarea::placeholder,
+:root.dark .editor-title-input::placeholder {
+  color: var(--dark-subtle);
+}
+
+:root.dark .comment-thread {
+  border-top-color: var(--dark-border);
+}
+
+:root.dark .comment-thread > .profile-avatar-comment {
+  border-color: var(--dark-border);
+  background-color: var(--dark-surface) !important;
+}
+
+:root.dark .comment-header a,
+:root.dark .comment-body {
+  color: var(--dark-ink);
+}
+
+:root.dark .comment-header time,
+:root.dark .comment-vote,
+:root.dark .comment-vote-total {
+  color: var(--dark-muted);
+}
+
+:root.dark .comment-body a,
+:root.dark .comment-vote:hover,
+:root.dark .comment-vote.is-selected,
+:root.dark .comment-reply-count {
+  color: var(--dark-link);
+}
+
+:root.dark .profile-field small {
+  color: var(--dark-subtle);
+}
+
+:root.dark .avatar-option,
+:root.dark .button-secondary {
+  border-color: var(--dark-border);
+  background: var(--dark-surface-code);
+  color: var(--dark-muted);
+}
+
+:root.dark .avatar-option:hover,
+:root.dark .button-secondary:hover {
+  border-color: var(--dark-primary);
+  background: var(--dark-surface-hover);
+  color: var(--dark-primary);
+}
+
+:root.dark .avatar-option.is-selected {
+  border-color: var(--dark-primary);
+  background: #1b3829;
+  color: var(--dark-primary);
+  box-shadow: 0 0 0 2px rgba(99, 196, 138, .16);
 }
