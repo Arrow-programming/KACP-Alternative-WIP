@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
+import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 
@@ -26,7 +27,7 @@ export default function Profile() {
         }
 
         const { data, error: profileError } = await supabase.from('profiles')
-          .select('id,username,bio,avatar_url')
+          .select('id,username,bio,avatar_url,project_moderators(role)')
           .eq('id', id)
           .maybeSingle()
 
@@ -90,7 +91,10 @@ export default function Profile() {
       <section className="profile-hero">
         <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
         <div className="profile-details">
-          <h1>{profile.username || 'New creator'}</h1>
+          <h1>
+            {profile.username || 'New creator'}
+            <RoleBadges roles={profile.project_moderators} />
+          </h1>
           {profile.bio && <p className="profile-bio">{profile.bio}</p>}
         </div>
         {session?.user.id === profile.id &&

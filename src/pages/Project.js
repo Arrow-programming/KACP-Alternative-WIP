@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import CommentThread from '../components/CommentThread'
+import RoleBadges from '../components/RoleBadges'
 import SandboxPreview from '../components/SandboxPreview'
 import { signIn, useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -82,7 +83,7 @@ export default function Project() {
       }
 
       const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,code,profiles(id,username)')
+        .select('id,title,author_id,is_published,code,profiles(id,username,project_moderators(role))')
         .eq('id', id)
         .maybeSingle()
 
@@ -107,7 +108,7 @@ export default function Project() {
     let active = true
 
     supabase.from('project_comments')
-      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url),project_comment_votes(value)')
+      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
       .eq('project_id', projectId)
       .eq('category', discussionTab)
       .order('created_at', { ascending: true })
@@ -294,6 +295,7 @@ export default function Project() {
           <h1>{project.title}</h1>
           <Link className="project-byline" to={`/profile/${project.author_id}`}>
             {getProfile(project.profiles)?.username || 'Member'}
+            <RoleBadges roles={getProfile(project.profiles)?.project_moderators} />
           </Link>
         </div>
       </section>
@@ -349,7 +351,10 @@ export default function Project() {
               ? <form className="comment-composer" onSubmit={submitComment}>
                   {replyTo && (
                     <div className="reply-context">
-                      <span>Replying to {getProfile(replyTo.profiles)?.username || 'Member'}</span>
+                      <span>
+                        Replying to {getProfile(replyTo.profiles)?.username || 'Member'}
+                        <RoleBadges roles={getProfile(replyTo.profiles)?.project_moderators} />
+                      </span>
                       <button type="button" onClick={() => setReplyTo(null)}>Cancel</button>
                     </div>
                   )}

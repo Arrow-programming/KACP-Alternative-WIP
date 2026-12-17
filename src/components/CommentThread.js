@@ -1,4 +1,5 @@
 import ProfileAvatar from './ProfileAvatar'
+import RoleBadges from './RoleBadges'
 import { Link } from 'react-router-dom'
 
 function formatTimeAgo(value) {
@@ -58,7 +59,10 @@ export default function CommentThread({
       <ProfileAvatar avatarUrl={profile?.avatar_url} size="comment" />
       <div className="comment-main">
         <header className="comment-header">
-          <Link to={`/profile/${comment.author_id}`}>{profile?.username || 'Member'}</Link>
+          <Link to={`/profile/${comment.author_id}`}>
+            {profile?.username || 'Member'}
+            <RoleBadges roles={profile?.project_moderators} />
+          </Link>
           <time dateTime={comment.created_at}>{formatTimeAgo(comment.created_at)}</time>
         </header>
         <p className="comment-body">{renderCommentBody(comment.body)}</p>

@@ -15,12 +15,14 @@ Create a production build with `npm run build`, preview it with `npm run preview
 
 ## Discussions
 
-Run `supabase/migrations/20261217000000_create_project_discussions.sql` in the Supabase SQL Editor.
+Run any unapplied SQL files in `supabase/migrations` in timestamp order in the Supabase SQL Editor. Role assignments are read-only to the app.
 
-Add moderators by inserting their Auth user IDs into `public.project_moderators` from the SQL Editor:
+For adding badges (side not for Arrow). Find your account's user ID under Supabase Authentication > Users, then replace the placeholder below to give yourself both badges (not typical):
 
 ```sql
-insert into public.project_moderators (user_id)
-values ('AUTH_USER_UUID')
-on conflict do nothing;
+insert into public.project_moderators (user_id, role)
+values
+  ('YOUR_AUTH_USER_UUID', 'admin'),
+  ('YOUR_AUTH_USER_UUID', 'moderator')
+on conflict (user_id, role) do nothing;
 ```
