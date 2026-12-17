@@ -47,3 +47,21 @@ When making a suggestion, you may link to an example project or tutorial if it i
 # 3. Project Guidelines
 
 # 4. AI Content
+AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it.
+Things AI SHOULD do
+- Explain code, functions, and programming concepts.
+- Help users understand and fix errors in their code.
+- Suggest improvements to existing code.
+- Help brainstorm project ideas and features.
+- Teach users new programming techniques.
+- Help users understand unfamiliar code.
+- Provide examples that users can learn from.
+- Help users optimize code and improve performance.
+
+Things AI SHOULDN'T do
+- Generate entire projects for users to publish as their own work.
+- Replace the user's effort in learning and understanding code.
+- Complete assignments or challenges without user involvement.
+- Generate mass quantities of low-effort content.
+- Cheat in contests where other users are working hard for what they have
+- Cheat in contests or competitions by using AI to do work that participants are expected to complete themselves.
