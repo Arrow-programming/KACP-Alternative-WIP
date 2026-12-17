@@ -1,4 +1,6 @@
 import ProfileAvatar from './ProfileAvatar'
+import MentionText from './MentionText'
+import MentionTextarea from './MentionTextarea'
 import RoleBadges from './RoleBadges'
 import { Link } from 'react-router-dom'
 
@@ -25,14 +27,6 @@ function formatTimeAgo(value) {
   return 'just now'
 }
 
-function renderCommentBody(body) {
-  return body.split(/(https?:\/\/[^\s]+)/g).map((part, index) => (
-    /^https?:\/\//i.test(part)
-      ? <a href={part} key={index} rel="noreferrer" target="_blank">{part}</a>
-      : part
-  ))
-}
-
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles
 }
@@ -43,7 +37,14 @@ export default function CommentThread({
   isModerator,
   pendingVoteId,
   deletingCommentId,
+  replyToId,
+  replyText,
+  replyAvatarUrl,
+  submittingReply,
   onReply,
+  onReplyTextChange,
+  onReplySubmit,
+  onReplyCancel,
   onVote,
   onDelete,
 }) {
@@ -65,7 +66,7 @@ export default function CommentThread({
           </Link>
           <time dateTime={comment.created_at}>{formatTimeAgo(comment.created_at)}</time>
         </header>
-        <p className="comment-body">{renderCommentBody(comment.body)}</p>
+        <p className="comment-body"><MentionText body={comment.body} /></p>
         <div className="comment-actions">
           {level < 5 && <button className="comment-action" onClick={() => onReply(comment)}>Comment</button>}
           {comment.replies?.length > 0 && (
@@ -104,7 +105,7 @@ export default function CommentThread({
             </button>
           )}
         </div>
-        {comment.replies?.length > 0 && (
+        {(comment.replies?.length > 0 || replyToId === comment.id) && (
           <div className="comment-replies">
             {comment.replies.map(reply => (
               <CommentThread
@@ -114,11 +115,42 @@ export default function CommentThread({
                 isModerator={isModerator}
                 pendingVoteId={pendingVoteId}
                 deletingCommentId={deletingCommentId}
+                replyToId={replyToId}
+                replyText={replyText}
+                replyAvatarUrl={replyAvatarUrl}
+                submittingReply={submittingReply}
                 onReply={onReply}
+                onReplyTextChange={onReplyTextChange}
+                onReplySubmit={onReplySubmit}
+                onReplyCancel={onReplyCancel}
                 onVote={onVote}
                 onDelete={onDelete}
               />
             ))}
+            {replyToId === comment.id && (
+              <form className="thread-reply-composer" onSubmit={onReplySubmit}>
+                <ProfileAvatar avatarUrl={replyAvatarUrl} size="comment" />
+                <div className="thread-reply-composer-main">
+                  <label htmlFor={`reply-${comment.id}`}>Comment</label>
+                  <MentionTextarea
+                    aria-label="Write a comment"
+                    id={`reply-${comment.id}`}
+                    maxLength={5000}
+                    onChange={onReplyTextChange}
+                    placeholder="Post a comment…"
+                    required
+                    rows={3}
+                    value={replyText}
+                  />
+                  <div className="thread-reply-actions">
+                    <button className="button-primary" disabled={submittingReply} type="submit">
+                      {submittingReply ? 'Posting…' : 'Comment'}
+                    </button>
+                    <button className="reply-cancel" onClick={onReplyCancel} type="button">Cancel</button>
+                  </div>
+                </div>
+              </form>
+            )}
           </div>
         )}
       </div>

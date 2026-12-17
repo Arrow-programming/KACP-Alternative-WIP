@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import CommentThread from '../components/CommentThread'
+import MentionTextarea from '../components/MentionTextarea'
+import ProfileAvatar from '../components/ProfileAvatar'
 import RoleBadges from '../components/RoleBadges'
 import SandboxPreview from '../components/SandboxPreview'
 import { signIn, useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 
 const discussionTabs = [
-  { id: 'questions', label: 'Questions' },
   { id: 'help', label: 'Help Requests' },
-  { id: 'tips_thanks', label: 'Tips & Thanks' },
+  { id: 'questions', label: 'Questions' },
+  { id: 'tips_thanks', label: 'Comments' },
 ]
 
 const codeLanguages = ['html', 'css', 'js']
@@ -51,6 +53,7 @@ export default function Project() {
   const [error, setError] = useState('')
   const [discussionTab, setDiscussionTab] = useState('questions')
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' })
+  const [commentSort, setCommentSort] = useState('recent')
   const [commentText, setCommentText] = useState('')
   const [replyTo, setReplyTo] = useState(null)
   const [discussionActionError, setDiscussionActionError] = useState('')
@@ -62,6 +65,7 @@ export default function Project() {
   const currentUserId = session?.user.id ?? null
   const projectId = project?.id
   const canDiscuss = Boolean(project?.is_published)
+  const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId)
   const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`
   const hasDiscussionData = discussionData.key === discussionKey
   const comments = hasDiscussionData ? discussionData.comments : []
@@ -272,6 +276,22 @@ export default function Project() {
   }
 
   const threads = buildThreads(comments)
+  const sortedThreads = [...threads].sort((left, right) => {
+    const leftTime = new Date(left.created_at).getTime()
+    const rightTime = new Date(right.created_at).getTime()
+    if (commentSort === 'top') {
+      const voteDifference = (right.upvotes - right.downvotes) - (left.upvotes - left.downvotes)
+      return voteDifference || rightTime - leftTime
+    }
+    if (commentSort === 'trending') {
+      const trendScore = comment => {
+        const ageHours = Math.max(0, (Date.now() - new Date(comment.created_at).getTime()) / 3600000)
+        return (comment.upvotes - comment.downvotes + 1) / Math.pow(ageHours + 2, 0.6)
+      }
+      return trendScore(right) - trendScore(left) || rightTime - leftTime
+    }
+    return rightTime - leftTime
+  })
 
   if (loading) {
     return <main className="project-page"><p className="state-message">Loading project…</p></main>
@@ -343,6 +363,7 @@ export default function Project() {
                 key={tab.id}
                 onClick={() => {
                   setDiscussionTab(tab.id)
+                  setCommentSort('recent')
                   setReplyTo(null)
                   setCommentText('')
                   setDiscussionActionError('')
@@ -359,43 +380,80 @@ export default function Project() {
             {discussionError && <p className="discussion-error" role="alert">{discussionError}</p>}
             {moderatorError && <p className="discussion-error" role="alert">Moderator check failed: {moderatorError}</p>}
             {session
-              ? <form className="comment-composer" onSubmit={submitComment}>
-                  {replyTo && (
-                    <div className="reply-context">
-                      <span>
-                        Replying to {getProfile(replyTo.profiles)?.username || 'Member'}
-                        <RoleBadges roles={getProfile(replyTo.profiles)?.project_moderators} />
-                      </span>
-                      <button type="button" onClick={() => setReplyTo(null)}>Cancel</button>
+              ? replyTo
+                ? null
+                : (discussionTab !== 'help' || canStartHelpRequest)
+                ? <form className="comment-composer" onSubmit={submitComment}>
+                    <ProfileAvatar
+                      avatarUrl={session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture}
+                      size="comment"
+                    />
+                    <div className="comment-composer-main">
+                      <label className="comment-composer-label" htmlFor="project-comment-input">
+                        {discussionTab === 'questions'
+                          ? 'Ask a question'
+                          : discussionTab === 'help'
+                            ? 'Request help'
+                            : 'Add a comment'}
+                      </label>
+                      <MentionTextarea
+                        aria-label={discussionTab === 'questions' ? 'Ask a question' : 'Write a comment'}
+                        id="project-comment-input"
+                        maxLength={5000}
+                        onChange={setCommentText}
+                        placeholder={discussionTab === 'questions'
+                          ? 'Ask a question…'
+                          : discussionTab === 'help'
+                            ? 'Describe what you need help with…'
+                            : 'Write a comment…'}
+                        required
+                        rows={3}
+                        value={commentText}
+                      />
+                      <button className="button-primary" disabled={submittingComment} type="submit">
+                        {submittingComment ? 'Posting…' : 'Post'}
+                      </button>
                     </div>
-                  )}
-                  <textarea
-                    aria-label={replyTo ? 'Write a reply' : 'Write a comment'}
-                    maxLength={5000}
-                    onChange={event => setCommentText(event.target.value)}
-                    placeholder={replyTo ? 'Reply…' : 'Comment…'}
-                    required
-                    rows={3}
-                    value={commentText}
-                  />
-                  <button className="button-primary" disabled={submittingComment} type="submit">
-                    {submittingComment ? 'Posting…' : 'Post'}
-                  </button>
-                </form>
+                  </form>
+                : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
               : <button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in</button>}
+            {!discussionLoadError && !commentsLoading && threads.length > 0 && (
+              <div className="comments-toolbar">
+                <label htmlFor="comment-sort">Sort by:</label>
+                <select
+                  id="comment-sort"
+                  onChange={event => setCommentSort(event.target.value)}
+                  value={commentSort}
+                >
+                  <option value="trending">Trending</option>
+                  <option value="top">Top Voted</option>
+                  <option value="recent">Recent</option>
+                </select>
+              </div>
+            )}
             {!discussionLoadError && (commentsLoading
               ? <p className="comments-status">Loading…</p>
               : threads.length === 0
                 ? <p className="comments-status">No comments.</p>
                 : <div className="comment-list">
-                    {threads.map(comment => (
+                    {sortedThreads.map(comment => (
                       <CommentThread
                         key={comment.id}
                         comment={comment}
                         isModerator={isModerator}
                         pendingVoteId={pendingVote}
                         deletingCommentId={deletingCommentId}
+                        replyToId={replyTo?.id}
+                        replyText={commentText}
+                        replyAvatarUrl={session?.user.user_metadata?.avatar_url || session?.user.user_metadata?.picture}
+                        submittingReply={submittingComment}
                         onReply={replyToComment}
+                        onReplyTextChange={setCommentText}
+                        onReplySubmit={submitComment}
+                        onReplyCancel={() => {
+                          setReplyTo(null)
+                          setCommentText('')
+                        }}
                         onVote={voteOnComment}
                         onDelete={deleteComment}
                       />
