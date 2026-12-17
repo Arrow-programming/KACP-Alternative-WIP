@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import CodeMirror from '@uiw/react-codemirror'
+import { html as htmlLang } from '@codemirror/lang-html'
 import CommentThread from '../components/CommentThread'
 import MentionTextarea from '../components/MentionTextarea'
 import ProfileAvatar from '../components/ProfileAvatar'
@@ -14,7 +16,12 @@ const discussionTabs = [
   { id: 'tips_thanks', label: 'Comments' },
 ]
 
-const codeLanguages = ['html', 'css', 'js']
+const projectTabs = [
+  { id: 'about', label: 'About' },
+  { id: 'documentation', label: 'Documentation' },
+  { id: 'spin-offs', label: 'Spin-offs' },
+  { id: 'guidelines', label: 'Guidelines' },
+]
 
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles
@@ -51,14 +58,43 @@ function isProjectRecord(value) {
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string'
 }
 
+function toSingleHtml(code) {
+  if (code.format === 'single') return code.source
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+${code.css}
+  </style>
+</head>
+<body>
+${code.html}
+<script>
+${code.js}
+</script>
+</body>
+</html>`
+}
+
 export default function Project() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { session, loading: authLoading } = useAuth()
   const [project, setProject] = useState(null)
+  const [editorProjectId, setEditorProjectId] = useState('')
+  const [editedSource, setEditedSource] = useState('')
+  const [editorTitle, setEditorTitle] = useState('')
+  const [isSpinningOff, setIsSpinningOff] = useState(false)
+  const [savingProject, setSavingProject] = useState(false)
+  const [saveProjectError, setSaveProjectError] = useState('')
+  const [saveProjectStatus, setSaveProjectStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [discussionTab, setDiscussionTab] = useState('questions')
+  const [projectTab, setProjectTab] = useState('about')
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' })
+  const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' })
   const [commentSort, setCommentSort] = useState('recent')
   const [commentText, setCommentText] = useState('')
   const [replyTo, setReplyTo] = useState(null)
@@ -68,18 +104,25 @@ export default function Project() {
   const [submittingComment, setSubmittingComment] = useState(false)
   const [pendingVote, setPendingVote] = useState('')
   const [deletingCommentId, setDeletingCommentId] = useState('')
+  const [previewVersion, setPreviewVersion] = useState(0)
+  const discussionSectionRef = useRef(null)
+  const previewRef = useRef(null)
   const currentUserId = session?.user.id ?? null
   const projectId = project?.id
   const canDiscuss = Boolean(project?.is_published)
   const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId)
   const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`
   const hasDiscussionData = discussionData.key === discussionKey
+  const hasSpinOffData = spinOffData.key === projectId
   const comments = hasDiscussionData ? discussionData.comments : []
   const commentsLoading = Boolean(projectId && canDiscuss && !hasDiscussionData)
   const discussionLoadError = hasDiscussionData ? discussionData.error : ''
   const discussionError = discussionActionError || discussionLoadError
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator)
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : ''
+  const editorReady = Boolean(project && editorProjectId === project.id)
+  const shouldSaveAsSpinOff = Boolean(project && (isSpinningOff || currentUserId !== project.author_id))
+  const liveCode = { format: 'single', source: editedSource }
 
   useEffect(() => {
     if (authLoading) return
@@ -105,6 +148,10 @@ export default function Project() {
         setError('This project doesn’t exist or isn’t available to you.')
       } else {
         setProject(data)
+        setEditorProjectId(data.id)
+        setEditedSource(toSingleHtml(data.code))
+        setEditorTitle(data.author_id === session?.user.id ? data.title : `Spin-off of "${data.title}"`)
+        setIsSpinningOff(data.author_id !== session?.user.id)
       }
       setLoading(false)
     }
@@ -112,6 +159,35 @@ export default function Project() {
     void loadProject()
     return () => { active = false }
   }, [authLoading, id, session?.user.id])
+
+  useEffect(() => {
+    if (!projectId || projectTab !== 'spin-offs') return
+    let active = true
+
+    supabase.from('projects')
+      .select('id,title,author_id,created_at,thumbnail:code->>thumbnail,profiles(username)')
+      .eq('parent_project_id', projectId)
+      .eq('is_published', true)
+      .order('created_at', { ascending: false })
+      .then(({ data, error: queryError }) => {
+        if (!active) return
+        setSpinOffData({
+          key: projectId,
+          projects: queryError ? [] : data ?? [],
+          error: queryError?.message ?? '',
+        })
+      })
+      .catch(loadError => {
+        if (!active) return
+        setSpinOffData({
+          key: projectId,
+          projects: [],
+          error: loadError instanceof Error ? loadError.message : String(loadError),
+        })
+      })
+
+    return () => { active = false }
+  }, [projectId, projectTab])
 
   useEffect(() => {
     if (!projectId || !canDiscuss) return
@@ -281,6 +357,79 @@ export default function Project() {
     setCommentText('')
   }
 
+  function openHelpRequests() {
+    setDiscussionTab('help')
+    setReplyTo(null)
+    setCommentText('')
+    setDiscussionActionError('')
+    window.requestAnimationFrame(() => {
+      discussionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    })
+  }
+
+  function startSpinOff() {
+    setIsSpinningOff(true)
+    if (editorTitle === project.title) setEditorTitle(`Spin-off of "${project.title}"`)
+    setSaveProjectError('')
+    setSaveProjectStatus('Your changes will be saved as a new public spin-off.')
+  }
+
+  async function saveProgram() {
+    if (!session) {
+      setSaveProjectError('Sign in before saving this program.')
+      return
+    }
+    if (!editorReady) {
+      setSaveProjectError('The program editor is still loading.')
+      return
+    }
+
+    setSavingProject(true)
+    setSaveProjectError('')
+    setSaveProjectStatus('')
+
+    try {
+      const thumbnail = await previewRef.current?.captureThumbnail()
+      if (!thumbnail) throw new Error('Could not capture the program preview.')
+      const title = editorTitle.trim() || project.title
+      const code = { ...liveCode, thumbnail }
+
+      if (shouldSaveAsSpinOff) {
+        const { data, error: insertError } = await supabase.from('projects')
+          .insert({
+            author_id: session.user.id,
+            parent_project_id: project.id,
+            title,
+            code,
+            is_published: true,
+          })
+          .select('id')
+          .single()
+
+        if (insertError) throw new Error(insertError.message)
+        navigate(`/project/${data.id}`)
+        return
+      }
+
+      const { data, error: updateError } = await supabase.from('projects')
+        .update({ title, code, is_published: true })
+        .eq('id', project.id)
+        .eq('author_id', session.user.id)
+        .select('id')
+        .maybeSingle()
+
+      if (updateError) throw new Error(updateError.message)
+      if (!data) throw new Error('The program was not saved. You may not have permission to edit it.')
+
+      setProject(current => ({ ...current, title, code }))
+      setSaveProjectStatus('Saved and public.')
+    } catch (saveError) {
+      setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError))
+    } finally {
+      setSavingProject(false)
+    }
+  }
+
   const threads = buildThreads(comments)
   const sortedThreads = [...threads].sort((left, right) => {
     const leftTime = new Date(left.created_at).getTime()
@@ -330,37 +479,90 @@ export default function Project() {
       </section>
 
       <section className="project-workspace" aria-label="Program">
-        <div className="workspace-panel preview-panel">
+        <section className="workspace-panel project-editor-panel" aria-label="HTML editor">
+          <div className="panel-heading">
+            <label className="panel-title" htmlFor="project-editor-title">HTML</label>
+            <input
+              id="project-editor-title"
+              className="project-editor-title"
+              aria-label="Saved program title"
+              value={editorTitle}
+              disabled={!editorReady}
+              onChange={event => setEditorTitle(event.target.value)}
+            />
+          </div>
+          <CodeMirror
+            value={editedSource}
+            height="55vh"
+            extensions={[htmlLang()]}
+            editable={editorReady}
+            onChange={value => {
+              setEditedSource(value)
+              setSaveProjectError('')
+              setSaveProjectStatus('')
+            }}
+          />
+        </section>
+
+        <section className="workspace-panel preview-panel" aria-label="Preview">
           <div className="panel-heading">
             <div className="panel-title">Preview</div>
           </div>
           <div className="preview-frame">
-            <SandboxPreview {...project.code} />
+            <SandboxPreview
+              key={previewVersion}
+              ref={previewRef}
+              {...liveCode}
+              captureEnabled
+            />
           </div>
-        </div>
-
-        <div
-          className={`source-grid${project.code.format === 'single' ? ' source-grid-single' : ''}`}
-          aria-label={project.code.format === 'single' ? 'HTML source' : 'HTML, CSS, and JavaScript'}
-        >
-          {project.code.format === 'single'
-            ? <section className="source-column">
-                <h2 className="source-label">HTML</h2>
-                <pre className="code-content"><code>{project.code.source}</code></pre>
-              </section>
-            : codeLanguages.map(language => (
-                <section className="source-column" key={language}>
-                  <h2 className="source-label">{language.toUpperCase()}</h2>
-                  <pre className="code-content">
-                    <code>{project.code[language]}</code>
-                  </pre>
-                </section>
-              ))}
-        </div>
+        </section>
       </section>
 
+      <div className="project-action-bar">
+        {project.is_published && currentUserId === project.author_id && (
+          <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
+        )}
+        <div className="project-action-right">
+          <button className="project-reload-action" onClick={() => setPreviewVersion(version => version + 1)}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M5.5 9A7 7 0 0 1 18 6l2 2M4 16l2 2a7 7 0 0 0 12.5-3" /></svg>
+            Restart
+          </button>
+          {project.is_published && (
+            <button className="project-reload-action" disabled={!editorReady} onClick={startSpinOff}>
+              Spin-off
+            </button>
+          )}
+          <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={saveProgram}>
+            {savingProject ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </div>
+      {project.is_published && shouldSaveAsSpinOff && (
+        <p className="project-save-note">Your changes will be saved as a new public spin-off. The original program stays unchanged.</p>
+      )}
+      {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
+      {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
+
       {project.is_published && (
-        <section className="discussion-section">
+        <section className="project-lower-section">
+          <div className="project-main-tabs" role="tablist" aria-label="Program information">
+            {projectTabs.map(tab => (
+              <button
+                className={`project-main-tab${projectTab === tab.id ? ' is-active' : ''}`}
+                id={`project-tab-${tab.id}`}
+                key={tab.id}
+                onClick={() => setProjectTab(tab.id)}
+                role="tab"
+                aria-selected={projectTab === tab.id}
+                aria-controls="project-tab-content"
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <div id="project-tab-content" role="tabpanel" aria-labelledby={`project-tab-${projectTab}`}>
+          {projectTab === 'about' && <section className="discussion-section" ref={discussionSectionRef}>
           <div className="discussion-tabs" role="tablist" aria-label="Project discussions">
             {discussionTabs.map(tab => (
               <button
@@ -465,6 +667,59 @@ export default function Project() {
                       />
                     ))}
                   </div>)}
+          </div>
+          </section>}
+          {projectTab === 'documentation' && (
+            <section className="project-tab-message">
+              <h2>Documentation</h2>
+              <p>No documentation has been added for this program yet.</p>
+            </section>
+          )}
+          {projectTab === 'guidelines' && (
+            <section className="project-tab-message">
+              <h2>Guidelines</h2>
+              <p>Keep programs respectful and safe. Give credit to the original creator when you make a spin-off.</p>
+            </section>
+          )}
+          {projectTab === 'spin-offs' && (
+            <section className="project-spin-offs">
+              <div className="spin-offs-intro">
+                <p>If you save a spin-off of this project, you will see it here (as well as in your My Projects list).</p>
+                {session && <Link className="button-secondary" to={`/profile/${session.user.id}`}>Browse My Projects</Link>}
+              </div>
+              <div className="spin-offs-heading">
+                <h2>All Spin-offs</h2>
+                <span>Recent</span>
+              </div>
+              {!hasSpinOffData && <p className="state-message">Loading spin-offs…</p>}
+              {hasSpinOffData && spinOffData.error && (
+                <p className="state-message state-error" role="alert">{spinOffData.error}</p>
+              )}
+              {hasSpinOffData && !spinOffData.error && spinOffData.projects.length === 0 && (
+                <p className="state-message">No spin-offs yet.</p>
+              )}
+              {hasSpinOffData && !spinOffData.error && spinOffData.projects.length > 0 && (
+                <div className="project-grid">
+                  {spinOffData.projects.map(spinOff => {
+                    const author = getProfile(spinOff.profiles)
+                    return (
+                      <article className="project-card" key={spinOff.id}>
+                        <Link className="project-card-preview" to={`/project/${spinOff.id}`} aria-label={spinOff.title}>
+                          {spinOff.thumbnail && <img src={spinOff.thumbnail} alt="" loading="lazy" />}
+                        </Link>
+                        <div className="project-card-details">
+                          <h3><Link to={`/project/${spinOff.id}`}>{spinOff.title}</Link></h3>
+                          <Link className="project-card-author" to={`/profile/${spinOff.author_id}`}>
+                            {author?.username || 'Member'}
+                          </Link>
+                        </div>
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </section>
+          )}
           </div>
         </section>
       )}
