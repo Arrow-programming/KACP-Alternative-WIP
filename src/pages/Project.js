@@ -726,6 +726,14 @@ export default function Project() {
                 <li>Any other details that may reveal details about you outside of __NAME__.</li>
               </ul>
 
+              <h3>Stay away from divisive and inflammatory topics.</h3>
+              Debating politics, religion, or other inflammatory topics only serves to divide the community, disrespecting its purpose which is to provide a welcoming environment for all programmers to flourish. As such:
+              <ul>
+                <li>Do not post projects, discussions, or any other content that may create heated debates about inflammatory topics.</li>
+                <li>If you encounter an inflammatory post, don't engage with it; simply flag it and move on.</li>
+              </ul>
+              Religious expression is allowed on __NAME__; just remember to be respectful about it.
+
               <h2>2. Discussion Guidelines</h2>
 
               <h3>Don't post low-quality discussions.</h3>
@@ -737,16 +745,6 @@ export default function Project() {
                 <li>Irrelevant comments</li>
                 <li>Follow-for-follow or follow-on-request</li>
                 <li>Any other details that may reveal details about you outside of __NAME__.</li>
-              </ul>
-
-              <h3>Don't post low-quality discussions.</h3>
-              This includes:
-              <ul>
-                <li>Repeated posts (spamming)</li>
-                <li>Vote soliciting</li>
-                <li>Rude, offensive, or inappropriate language (see 1. General Conduct § Keep all language appropriate for all ages)</li>
-                <li>Irrelevant comments</li>
-                <li>Follow-for-follow or follow-on-request</li>
               </ul>
 
               <h3>Advertising</h3>
