@@ -14,10 +14,38 @@ function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles
 }
 
-export default function CodeEditor({ project, setProject, editorTitle, setEditorTitle, editorReady, currentUserId, editedSource, setEditedSource, previewRef, previewVersion, setPreviewVersion, liveCode, setSaveProjectError, setSaveProjectStatus, startSpinOff, spinning, setSpinning, openHelpRequests, openSettings }) {
+function toSingleHtml(code) {
+  if (code.format === 'single') return code.source
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+${code.css}
+  </style>
+</head>
+<body>
+${code.html}
+<script>
+${code.js}
+</script>
+</body>
+</html>`
+}
+
+export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
+  const [spinning, setSpinning] = useState(false); // For the restart icon spinning
   const { session } = useAuth();
   const navigate = useNavigate();
   const [savingProject, setSavingProject] = useState(false);
+  const [editedSource, setEditedSource] = useState(toSingleHtml(project?.code));
+  const liveCode = { format: 'single', source: editedSource }
+  const editorReady = Boolean(project);
+  const [editorTitle, setEditorTitle] = useState(project?.title || "New Project");
+  const previewRef = useRef(null);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [saveProjectError, setSaveProjectError] = useState('')
+  const [saveProjectStatus, setSaveProjectStatus] = useState('')
 
   function restartProgram() {
     // When the restart button is clicked, run this
@@ -44,10 +72,15 @@ export default function CodeEditor({ project, setProject, editorTitle, setEditor
     try {
       const thumbnail = await previewRef.current?.captureThumbnail();
       if (!thumbnail) throw new Error('Could not capture the program preview.');
-      const title = editorTitle.trim() || project.title;
+      let title = editorTitle.trim() || project.title;
       const code = { ...liveCode, thumbnail };
 
       if (shouldSaveAsSpinOff) {
+        setSaveProjectError('')
+        setSaveProjectStatus('Your changes have been saved as a new public spin-off.')
+
+        title = `Spin-off of "${project.title}"`;
+        setEditorTitle(title);
         const { data, error: insertError } = await supabase.from('projects')
           .insert({
             author_id: session.user.id,
@@ -75,7 +108,7 @@ export default function CodeEditor({ project, setProject, editorTitle, setEditor
       if (!data) throw new Error('The program was not saved. You may not have permission to edit it.')
 
       setProject(current => ({ ...current, title, code }))
-      setSaveProjectStatus('Saved and public.')
+      setSaveProjectStatus('Saved!')
     } catch (saveError) {
       setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError))
     } finally {
@@ -214,15 +247,20 @@ export default function CodeEditor({ project, setProject, editorTitle, setEditor
             Restart
           </button>
           {project.is_published && (
-            <button className="project-reload-action" disabled={!editorReady} onClick={startSpinOff}>
+            <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
               Spin-off
             </button>
           )}
-          <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={() => saveProgram()}>
-            {savingProject ? 'Saving…' : 'Save'}
-          </button>
+          {project.author_id === currentUserId && (
+            <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={() => saveProgram()}>
+              {savingProject ? 'Saving…' : 'Save'}
+            </button>
+          )}
         </div>
       </div>
+
+      {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
+      {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
     </div>
   );
 }
