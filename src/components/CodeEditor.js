@@ -162,7 +162,12 @@ export default function CodeEditor({ project, setProject, editorTitle, setEditor
             Restart
           </button>
           {project.is_published && (
-            <button className="project-reload-action" disabled={!editorReady} onClick={startSpinOff}>
+            <button className="project-reload-action" disabled={!editorReady} onClick={
+              () => {
+                startSpinOff()
+                saveProgram(true)
+              }
+            }>
               Spin-off
             </button>
           )}
