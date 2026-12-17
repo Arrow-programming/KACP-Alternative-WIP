@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import CommentThread from '../components/CommentThread'
 import SandboxPreview from '../components/SandboxPreview'
-import { useAuth } from '../lib/AuthContext'
+import { signIn, useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 
 const discussionTabs = [
   { id: 'questions', label: 'Questions' },
-  { id: 'help', label: 'Help' },
+  { id: 'help', label: 'Help Requests' },
   { id: 'tips', label: 'Tips' },
   { id: 'thanks', label: 'Thanks' },
 ]
@@ -15,6 +16,20 @@ const codeLanguages = ['html', 'css', 'js']
 
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles
+}
+
+function buildThreads(comments) {
+  const threads = comments.map(comment => ({ ...comment, replies: [] }))
+  const byId = new Map(threads.map(comment => [comment.id, comment]))
+  const roots = []
+
+  for (const comment of threads) {
+    const parent = comment.parent_id ? byId.get(comment.parent_id) : null
+    if (parent) parent.replies.push(comment)
+    else roots.push(comment)
+  }
+
+  return roots
 }
 
 function isProjectRecord(value) {
@@ -34,6 +49,26 @@ export default function Project() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [discussionTab, setDiscussionTab] = useState('questions')
+  const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' })
+  const [commentText, setCommentText] = useState('')
+  const [replyTo, setReplyTo] = useState(null)
+  const [discussionActionError, setDiscussionActionError] = useState('')
+  const [discussionRefresh, setDiscussionRefresh] = useState(0)
+  const [moderatorCheck, setModeratorCheck] = useState({ userId: null, isModerator: false, error: '' })
+  const [submittingComment, setSubmittingComment] = useState(false)
+  const [pendingVote, setPendingVote] = useState('')
+  const [deletingCommentId, setDeletingCommentId] = useState('')
+  const currentUserId = session?.user.id ?? null
+  const projectId = project?.id
+  const canDiscuss = Boolean(project?.is_published)
+  const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`
+  const hasDiscussionData = discussionData.key === discussionKey
+  const comments = hasDiscussionData ? discussionData.comments : []
+  const commentsLoading = Boolean(projectId && canDiscuss && !hasDiscussionData)
+  const discussionLoadError = hasDiscussionData ? discussionData.error : ''
+  const discussionError = discussionActionError || discussionLoadError
+  const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator)
+  const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : ''
 
   useEffect(() => {
     if (authLoading) return
@@ -66,6 +101,173 @@ export default function Project() {
     void loadProject()
     return () => { active = false }
   }, [authLoading, id, session?.user.id])
+
+  useEffect(() => {
+    if (!projectId || !canDiscuss) return
+    let active = true
+
+    supabase.from('project_comments')
+      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username),project_comment_votes(value)')
+      .eq('project_id', projectId)
+      .eq('category', discussionTab)
+      .order('created_at', { ascending: true })
+      .then(({ data, error: queryError }) => {
+        if (!active) return
+        setDiscussionData({
+          key: discussionKey,
+          comments: queryError ? [] : data ?? [],
+          error: queryError?.message ?? '',
+        })
+      })
+      .catch(loadError => {
+        if (!active) return
+        setDiscussionData({
+          key: discussionKey,
+          comments: [],
+          error: loadError instanceof Error ? loadError.message : String(loadError),
+        })
+      })
+
+    return () => { active = false }
+  }, [projectId, canDiscuss, discussionTab, discussionRefresh, discussionKey])
+
+  useEffect(() => {
+    if (!currentUserId) return
+    let active = true
+
+    supabase.rpc('is_project_moderator')
+      .then(({ data, error: queryError }) => {
+        if (!active) return
+        setModeratorCheck({
+          userId: currentUserId,
+          isModerator: data === true,
+          error: queryError?.message ?? '',
+        })
+      })
+      .catch(checkError => {
+        if (active) {
+          setModeratorCheck({
+            userId: currentUserId,
+            isModerator: false,
+            error: checkError instanceof Error ? checkError.message : String(checkError),
+          })
+        }
+      })
+
+    return () => { active = false }
+  }, [currentUserId])
+
+  async function startDiscussionSignIn() {
+    try {
+      const { error: signInError } = await signIn('github')
+      if (signInError) setDiscussionActionError(signInError.message)
+    } catch (signInError) {
+      setDiscussionActionError(signInError instanceof Error ? signInError.message : String(signInError))
+    }
+  }
+
+  async function submitComment(event) {
+    event.preventDefault()
+    if (!session) {
+      await startDiscussionSignIn()
+      return
+    }
+
+    const body = commentText.trim()
+    if (!body) return
+    setSubmittingComment(true)
+    setDiscussionActionError('')
+
+    try {
+      const { error: insertError } = await supabase.from('project_comments').insert({
+        project_id: project.id,
+        author_id: session.user.id,
+        parent_id: replyTo?.id ?? null,
+        category: discussionTab,
+        body,
+      })
+
+      if (insertError) {
+        setDiscussionActionError(insertError.message)
+      } else {
+        setCommentText('')
+        setReplyTo(null)
+        setDiscussionRefresh(version => version + 1)
+      }
+    } catch (insertError) {
+      setDiscussionActionError(insertError instanceof Error ? insertError.message : String(insertError))
+    } finally {
+      setSubmittingComment(false)
+    }
+  }
+
+  async function voteOnComment(comment, value) {
+    if (!session) {
+      await startDiscussionSignIn()
+      return
+    }
+
+    setPendingVote(comment.id)
+    setDiscussionActionError('')
+    const currentVote = comment.project_comment_votes?.[0]?.value
+
+    try {
+      const result = currentVote === value
+        ? await supabase.from('project_comment_votes')
+            .delete()
+            .eq('comment_id', comment.id)
+            .eq('user_id', session.user.id)
+        : await supabase.from('project_comment_votes')
+            .upsert(
+              { comment_id: comment.id, user_id: session.user.id, value },
+              { onConflict: 'comment_id,user_id' },
+            )
+
+      if (result.error) {
+        setDiscussionActionError(result.error.message)
+      } else {
+        setDiscussionRefresh(version => version + 1)
+      }
+    } catch (voteError) {
+      setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError))
+    } finally {
+      setPendingVote('')
+    }
+  }
+
+  async function deleteComment(comment) {
+    if (!isModerator) return
+    if (!window.confirm('Delete this comment and its replies?')) return
+
+    setDeletingCommentId(comment.id)
+    setDiscussionActionError('')
+    try {
+      const { error: deleteError } = await supabase.from('project_comments')
+        .delete()
+        .eq('id', comment.id)
+
+      if (deleteError) {
+        setDiscussionActionError(deleteError.message)
+      } else {
+        setDiscussionRefresh(version => version + 1)
+      }
+    } catch (deleteError) {
+      setDiscussionActionError(deleteError instanceof Error ? deleteError.message : String(deleteError))
+    } finally {
+      setDeletingCommentId('')
+    }
+  }
+
+  function replyToComment(comment) {
+    if (!session) {
+      void startDiscussionSignIn()
+      return
+    }
+    setReplyTo(comment)
+    setCommentText('')
+  }
+
+  const threads = buildThreads(comments)
 
   if (loading) {
     return <main className="project-page"><p className="state-message">Loading project…</p></main>
@@ -118,29 +320,74 @@ export default function Project() {
         </div>
       </section>
 
-      <section className="discussion-section">
-        <div className="discussion-heading">
-          <h2>Posts</h2>
-        </div>
-        <div className="discussion-tabs" role="tablist" aria-label="Posts">
-          {discussionTabs.map(tab => (
-            <button
-              className={`discussion-tab${discussionTab === tab.id ? ' is-active' : ''}`}
-              id={`discussion-tab-${tab.id}`}
-              key={tab.id}
-              onClick={() => setDiscussionTab(tab.id)}
-              role="tab"
-              aria-selected={discussionTab === tab.id}
-              aria-controls="discussion-content"
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        <div className="discussion-empty" id="discussion-content" role="tabpanel" aria-labelledby={`discussion-tab-${discussionTab}`}>
-          <p>No posts.</p>
-        </div>
-      </section>
+      {project.is_published && (
+        <section className="discussion-section">
+          <div className="discussion-tabs" role="tablist" aria-label="Project discussions">
+            {discussionTabs.map(tab => (
+              <button
+                className={`discussion-tab${discussionTab === tab.id ? ' is-active' : ''}`}
+                id={`discussion-tab-${tab.id}`}
+                key={tab.id}
+                onClick={() => {
+                  setDiscussionTab(tab.id)
+                  setReplyTo(null)
+                  setCommentText('')
+                  setDiscussionActionError('')
+                }}
+                role="tab"
+                aria-selected={discussionTab === tab.id}
+                aria-controls="discussion-content"
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+          <div className="discussion-content" id="discussion-content" role="tabpanel" aria-labelledby={`discussion-tab-${discussionTab}`}>
+            {discussionError && <p className="discussion-error" role="alert">{discussionError}</p>}
+            {moderatorError && <p className="discussion-error" role="alert">Moderator check failed: {moderatorError}</p>}
+            {session
+              ? <form className="comment-composer" onSubmit={submitComment}>
+                  {replyTo && (
+                    <div className="reply-context">
+                      <span>Replying to {getProfile(replyTo.profiles)?.username || 'Member'}</span>
+                      <button type="button" onClick={() => setReplyTo(null)}>Cancel</button>
+                    </div>
+                  )}
+                  <textarea
+                    aria-label={replyTo ? 'Write a reply' : 'Write a comment'}
+                    maxLength={5000}
+                    onChange={event => setCommentText(event.target.value)}
+                    placeholder={replyTo ? 'Reply…' : 'Comment…'}
+                    required
+                    rows={3}
+                    value={commentText}
+                  />
+                  <button className="button-primary" disabled={submittingComment} type="submit">
+                    {submittingComment ? 'Posting…' : 'Post'}
+                  </button>
+                </form>
+              : <button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in</button>}
+            {!discussionLoadError && (commentsLoading
+              ? <p className="comments-status">Loading…</p>
+              : threads.length === 0
+                ? <p className="comments-status">No comments.</p>
+                : <div className="comment-list">
+                    {threads.map(comment => (
+                      <CommentThread
+                        key={comment.id}
+                        comment={comment}
+                        isModerator={isModerator}
+                        pendingVoteId={pendingVote}
+                        deletingCommentId={deletingCommentId}
+                        onReply={replyToComment}
+                        onVote={voteOnComment}
+                        onDelete={deleteComment}
+                      />
+                    ))}
+                  </div>)}
+          </div>
+        </section>
+      )}
     </main>
   )
 }

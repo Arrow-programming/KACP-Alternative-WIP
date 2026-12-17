@@ -99,7 +99,8 @@ button {
 }
 
 .home-page,
-.project-page {
+.project-page,
+.profile-page {
   width: min(1120px, calc(100% - 48px));
   margin: 0 auto;
 }
@@ -116,16 +117,14 @@ button {
   letter-spacing: -1.8px;
 }
 
-.section-heading,
-.discussion-heading {
+.section-heading {
   display: flex;
   align-items: end;
   justify-content: space-between;
   gap: 20px;
 }
 
-.section-heading h2,
-.discussion-heading h2 {
+.section-heading h2 {
   margin: 0;
   font-family: 'Segoe UI', Arial, sans-serif;
   font-size: 25px;
@@ -324,26 +323,16 @@ button {
 }
 
 .discussion-section {
-  margin-top: 36px;
+  margin-top: 28px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 13px;
   background: var(--surface);
 }
-
-.discussion-heading {
-  padding: 16px 18px;
-  align-items: center;
-}
-
-.discussion-heading h2 {
-  font-size: 16px;
-}
-
 .discussion-tabs {
   display: flex;
-  gap: 26px;
-  padding: 0 24px;
+  gap: 24px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--border);
   overflow-x: auto;
 }
@@ -364,14 +353,163 @@ button {
   color: var(--primary);
 }
 
-.discussion-empty {
+.discussion-content {
+  padding: 18px 20px;
+}
+
+.comment-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.comment-composer textarea {
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  outline: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.comment-composer textarea:focus {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(139, 187, 146, .2);
+}
+
+.comment-composer .button-primary {
+  margin: 0;
+}
+
+.reply-context {
   display: flex;
-  min-height: 80px;
+  grid-column: 1 / -1;
   align-items: center;
-  justify-content: center;
-  padding: 16px;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.reply-context button,
+.comment-action,
+.comment-signin {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.comment-signin {
+  margin-bottom: 18px;
+}
+
+.discussion-error {
+  margin: 0 0 14px;
+  color: #b42318;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.comments-status {
+  margin: 16px 0 0;
   color: var(--muted);
   font-size: 13px;
+}
+
+.comment-list {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.comment-thread {
+  min-width: 0;
+  margin-left: calc(var(--thread-level) * 14px);
+  padding: 12px 0 0 12px;
+  border-left: 2px solid var(--border);
+}
+
+.comment-header {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.comment-header a {
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.comment-header a:hover {
+  color: var(--primary);
+}
+
+.comment-header time {
+  color: #8995a5;
+  font-size: 11px;
+}
+
+.comment-body {
+  margin: 8px 0 10px;
+  color: #39465a;
+  font-size: 14px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.comment-vote {
+  display: inline-grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1;
+}
+
+.comment-vote:hover,
+.comment-vote.is-selected {
+  border-color: var(--mint);
+  background: #edf5ef;
+  color: var(--primary);
+}
+
+.comment-vote:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+
+.comment-score {
+  min-width: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.comment-delete {
+  color: #b42318;
 }
 
 .project-error {
@@ -797,7 +935,8 @@ button {
   }
 
   .home-page,
-  .project-page {
+  .project-page,
+  .profile-page {
     width: min(100% - 32px, 600px);
   }
 
@@ -822,7 +961,8 @@ button {
     display : flex;
     flex-direction : column;
     flex-wrap : no-wrap;
-    padding : 5vh 5vw;
+    box-sizing : border-box;
+    width : 100vw;
   }
 
   .profile-hero {
@@ -871,6 +1011,14 @@ button {
     height: 220px;
   }
 
+  .comment-composer {
+    grid-template-columns: 1fr;
+  }
+
+  .comment-composer .button-primary {
+    justify-self: start;
+  }
+
   .editor-code-panel .cm-editor {
     min-height: 220px;
     max-height: 320px;
@@ -887,7 +1035,7 @@ button {
   }
 
   .home-page,
-  .project-page {
+  .project-page, .profile-page {
     width: calc(100% - 24px);
   }
 
