@@ -107,7 +107,7 @@ export default function Project() {
     let active = true
 
     supabase.from('project_comments')
-      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username),project_comment_votes(value)')
+      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url),project_comment_votes(value)')
       .eq('project_id', projectId)
       .eq('category', discussionTab)
       .order('created_at', { ascending: true })
