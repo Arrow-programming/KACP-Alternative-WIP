@@ -79,7 +79,6 @@ export default function Profile() {
   if (error || !profile) {
     return (
       <main className="profile-page">
-        <Link className="back-link" to="/">Browse</Link>
         <p className="state-message state-error" role="alert">{error || 'This profile could not be found.'}</p>
       </main>
     )
@@ -87,7 +86,6 @@ export default function Profile() {
 
   return (
     <main className="profile-page">
-      <Link className="back-link" to="/">Browse</Link>
       <section className="profile-wrapper">
         <section className="profile-hero">
           <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
