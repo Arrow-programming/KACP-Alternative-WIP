@@ -39,6 +39,7 @@ function isProjectRecord(value) {
   if (typeof project.author_id !== 'string' || typeof project.is_published !== 'boolean') return false
   if (!project.code || typeof project.code !== 'object') return false
   const code = project.code
+  if (code.format === 'single') return typeof code.source === 'string'
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string'
 }
 
@@ -312,15 +313,23 @@ export default function Project() {
           </div>
         </div>
 
-        <div className="source-grid" aria-label="HTML, CSS, and JavaScript">
-          {codeLanguages.map(language => (
-            <section className="source-column" key={language}>
-              <h2 className="source-label">{language.toUpperCase()}</h2>
-              <pre className="code-content">
-                <code>{project.code[language]}</code>
-              </pre>
-            </section>
-          ))}
+        <div
+          className={`source-grid${project.code.format === 'single' ? ' source-grid-single' : ''}`}
+          aria-label={project.code.format === 'single' ? 'HTML source' : 'HTML, CSS, and JavaScript'}
+        >
+          {project.code.format === 'single'
+            ? <section className="source-column">
+                <h2 className="source-label">HTML</h2>
+                <pre className="code-content"><code>{project.code.source}</code></pre>
+              </section>
+            : codeLanguages.map(language => (
+                <section className="source-column" key={language}>
+                  <h2 className="source-label">{language.toUpperCase()}</h2>
+                  <pre className="code-content">
+                    <code>{project.code[language]}</code>
+                  </pre>
+                </section>
+              ))}
         </div>
       </section>
 

@@ -6,13 +6,17 @@ const roleLabels = {
 export default function RoleBadges({ roles }) {
   if (!Array.isArray(roles) || roles.length === 0) return null
 
+  const role = roles.some(({ role }) => role === 'admin')
+    ? 'admin'
+    : roles.some(({ role }) => role === 'moderator') ? 'moderator' : null
+
+  if (!role) return null
+
   return (
     <span className="role-badges">
-      {roles.map(({ role }) => roleLabels[role] && (
-        <span className={`role-badge role-badge-${role}`} key={role}>
-          {roleLabels[role]}
-        </span>
-      ))}
+      <span className={`role-badge role-badge-${role}`}>
+        {roleLabels[role]}
+      </span>
     </span>
   )
 }
