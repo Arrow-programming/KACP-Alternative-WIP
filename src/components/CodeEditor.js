@@ -179,6 +179,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
         {project.is_published && currentUserId === project.author_id && (
           <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
         )}
+
+        {currentUserId === project.author_id && (
         <button className="project-reload-action" onClick={openSettings}>
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -228,9 +230,9 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
             "/>
             <circle cx="12" cy="12" r="3.5" />
           </svg>
-
-
         </button>
+        )}
+        
         <div className="project-action-right">
           <button className="project-reload-action" onClick={restartProgram}>
             <svg
