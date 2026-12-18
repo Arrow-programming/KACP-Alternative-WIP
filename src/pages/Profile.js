@@ -228,7 +228,7 @@ export default function Profile() {
                     <div className="project-card-title-row">
                       <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
                       <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
-                        {project.vote_count ?? 0}
+                        {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
                       </span>
                     </div>
                     <div className="project-card-meta" aria-label="Program stats">

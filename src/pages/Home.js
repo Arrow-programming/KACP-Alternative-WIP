@@ -142,7 +142,7 @@ export default function Home() {
                           </Link>
                         : <span className="project-card-author">{username}</span>}
                       <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
-                        {project.vote_count ?? 0} Votes
+                        {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
                       </span>
                     </div>
                   </div>
