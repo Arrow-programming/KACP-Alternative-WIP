@@ -1,16 +1,19 @@
-import leafBlue from '../assets/Avatars/Leaves/leafBlue.png'
-import leafRed from '../assets/Avatars/Leaves/leafRed.png'
-import leafYellow from '../assets/Avatars/Leaves/leafYellow.png'
-import leafGreen from '../assets/Avatars/Leaves/leafGreen.png'
-import leafPurple from '../assets/Avatars/Leaves/leafPurple.png'
+onst modules = import.meta.glob(
+  '../assets/Avatars/Leaves/*.{png,PNG,jpg,jpeg,webp,svg}',
+  { eager: true, import: 'default' }
+)
 
-export const avatarPresets = [
-  { id: 'leafBlue',   label: 'Blue Leaf',   src: leafBlue },
-  { id: 'leafRed',    label: 'Red Leaf',    src: leafRed },
-  { id: 'leafYellow', label: 'Yellow Leaf', src: leafYellow },
-  { id: 'leafGreen',  label: 'Green Leaf',  src: leafGreen },
-  { id: 'leafPurple', label: 'Purple Leaf', src: leafPurple },
-]
+const colors = ['Blue', 'Red', 'Yellow', 'Green', 'Purple']
+
+export const avatarPresets = colors
+  .map((color) => {
+    const id = `leaf${color}`
+    const entry = Object.entries(modules).find(([path]) =>
+      path.split('/').pop().toLowerCase().startsWith(id.toLowerCase() + '.')
+    )
+    return entry ? { id, label: `${color} Leaf`, src: entry[1] } : null
+  })
+  .filter(Boolean)
 
 export const avatarOptions = avatarPresets.map(({ id, label }) => ({
   id,
