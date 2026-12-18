@@ -4,6 +4,7 @@ import ProfileAvatar from '../components/ProfileAvatar'
 import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+<<<<<<< HEAD
 import pencil from '../assets/pencil.png';
 
 
@@ -29,6 +30,9 @@ function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscrib
   );
 }
 
+=======
+import Nav from '../components/Nav'
+>>>>>>> a7111d6 (refactor nav as a component, fix self-upvoting, incomplete signin)
 
 export default function Profile() {
   const { id } = useParams()
@@ -213,6 +217,7 @@ export default function Profile() {
         : 'No programs.';
 
   return (
+<<<<<<< HEAD
     <main className="profile-page">
       <section className="profile-wrapper">
         <section className="profile-hero">
@@ -314,4 +319,46 @@ export default function Profile() {
       </section>
     </main>
   );
+=======
+    <>
+      <Nav />
+      <main className="profile-page">
+        <Link className="back-link" to="/">Browse</Link>
+        <section className="profile-wrapper">
+          <section className="profile-hero">
+            <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
+            <div className="profile-details">
+              <h1>
+              {profile.username || 'New creator'}
+              <RoleBadges roles={profile.project_moderators} />
+            </h1>
+              {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+            </div>
+            {session?.user.id === profile.id &&
+              <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
+          </section>
+          <section className="profile-projects">
+            <div className="section-heading">
+              <h2>Programs</h2>
+            </div>
+            {projects.length === 0
+              ? <p className="state-message">No programs.</p>
+              : <div className="project-grid">
+                {projects.map(project => (
+                  <article className="project-card" key={project.id}>
+                    <Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
+                      {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
+                    </Link>
+                    <div className="project-card-details">
+                      <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
+                    </div>
+                  </article>
+                ))}
+              </div>}
+          </section>
+        </section>
+      </main>
+    </>
+  )
+>>>>>>> a7111d6 (refactor nav as a component, fix self-upvoting, incomplete signin)
 }
