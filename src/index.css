@@ -1309,6 +1309,11 @@ button {
   color: #b42318;
 }
 
+.comment-action:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+
 .comment-replies {
   display: grid;
   gap: 0;

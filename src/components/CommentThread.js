@@ -96,15 +96,23 @@ export default function CommentThread({
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3.5 5 8.5 15L20.5 5h-17Z" /></svg>
             <span>Downvote</span>
           </button>
-          {isModerator && (
-            <button
-              className="comment-action comment-delete"
-              disabled={deletingCommentId === comment.id}
-              onClick={() => onDelete(comment)}
-            >
-              {deletingCommentId === comment.id ? 'Deleting…' : 'Delete'}
-            </button>
-          )}
+          <button
+            className="comment-action"
+            disabled
+            title="Editing comments is not available yet"
+            type="button"
+          >
+            Edit
+          </button>
+          <button
+            className="comment-action comment-delete"
+            disabled={!isModerator || deletingCommentId === comment.id}
+            title={!isModerator ? 'Only moderators can delete comments' : 'Delete comment'}
+            onClick={() => onDelete(comment)}
+            type="button"
+          >
+            {deletingCommentId === comment.id ? 'Deleting…' : 'Delete'}
+          </button>
         </div>
         {(comment.replies?.length > 0 || replyToId === comment.id) && (
           <div className="comment-replies">
