@@ -285,6 +285,34 @@
   text-decoration: underline;
 }
 
+.comment-edit-form {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.comment-edit-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+}
+
+.comment-edit-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.comment-edit-actions .button-primary {
+  margin-top: 0;
+}
 .mention-text {
   color: #285dff;
   font-weight: 600;
@@ -371,18 +399,20 @@
 }
 
 .comment-reply-count {
+  padding: 0;
+  border: 0;
+  background: transparent;
   color: #356dff;
   font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
 }
 
 .comment-delete {
   color: #b42318;
 }
 
-.comment-action:disabled {
-  cursor: not-allowed;
-  opacity: .45;
-}
+
 
 .comment-replies {
   display: grid;
