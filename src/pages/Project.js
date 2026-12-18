@@ -92,7 +92,8 @@ export default function Project() {
   const projectId = project?.id
   // const votes = project?.votes ?? []; (contains users that )
   // const vote_count = votes.length || 0;
-  const [voted, setVoted] = useState(false);
+  const [votedProjectId, setVotedProjectId] = useState(null)
+  const voted = Boolean(currentUserId && projectId && votedProjectId === projectId)
   const canDiscuss = Boolean(project?.is_published)
   const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId)
   const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`
@@ -128,7 +129,7 @@ export default function Project() {
       }
 
       const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,code,profiles(id,username,project_moderators(role))')
+        .select('id,title,author_id,is_published,vote_count,code,profiles(id,username,project_moderators(role))')
         .eq('id', id)
         .maybeSingle()
 
@@ -235,6 +236,20 @@ export default function Project() {
     return () => { active = false }
   }, [currentUserId])
 
+  useEffect(() => {
+    if (!projectId || !currentUserId) return
+    let active = true
+    supabase.from('project_votes')
+      .select('project_id')
+      .eq('project_id', projectId)
+      .eq('user_id', currentUserId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setVotedProjectId(data ? projectId : null)
+      })
+    return () => { active = false }
+  }, [projectId, currentUserId])
+
   async function startDiscussionSignIn() {
     try {
       const { error: signInError } = await signIn('github')
@@ -245,11 +260,27 @@ export default function Project() {
   }
 
   async function voteUpProject () {
+    if (!project) return
+    if (!session) {
+      await startDiscussionSignIn()
+      return
+    }
+    if (voted) return
 
-    /// @ARROW you can use this function or change it
+    // Optimistic: the button locks right away, then we confirm with the database
+    setVotedProjectId(project.id)
+    const { error: voteError } = await supabase.from('project_votes')
+      .insert({ project_id: project.id, user_id: session.user.id })
 
-    console.log("Voted up");
-    setVoted(true);
+    // 23505 = already voted (primary key), so the vote is there either way
+    if (voteError && voteError.code !== '23505') {
+      setVotedProjectId(null)
+      setDiscussionActionError(voteError.message)
+      return
+    }
+    if (!voteError) {
+      setProject(current => current && ({ ...current, vote_count: (current.vote_count ?? 0) + 1 }))
+    }
   }
 
   async function submitComment(event) {
@@ -585,7 +616,7 @@ export default function Project() {
       {project.is_published && (
         <section className="project-lower-section">
           <div className="project-visitor-actions">
-            <VoteUpButton userId={currentUserId} project={project} voted={voted} vote_count={0}/>
+            <VoteUpButton userId={currentUserId} project={project} voted={voted} vote_count={project.vote_count ?? 0}/>
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (
