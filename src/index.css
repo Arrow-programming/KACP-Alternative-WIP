@@ -1570,7 +1570,6 @@ button {
 
 .button-primary {
   margin-top: 12px;
-  font-size: 13px;
   font-weight: 700;
 }
 .project-action-right {
@@ -2234,7 +2233,6 @@ button {
   .editor-actions .button-secondary,
   .editor-actions .button-primary {
     padding: 9px 11px;
-    font-size: 12px;
   }
 }
 

@@ -165,7 +165,7 @@ function SaveButton({ userId, project, savingProject, editorReady, saveProgram }
   const disabled = savingProject || !editorReady;
 
   return (
-    <button className="project-reload-action" disabled={disabled} onClick={() => saveProgram()}>
+    <button className="button-primary project-save-action" disabled={disabled} onClick={() => saveProgram()}>
       {savingProject ? 'Saving…' : 'Save'}
     </button>
   );
