@@ -379,6 +379,10 @@
   color: #356dff;
 }
 
+.comment-vote:disabled {
+  color: rgba(255, 255, 255, 0.3);
+}
+
 .comment-vote svg {
   width: 21px;
   height: 21px;
