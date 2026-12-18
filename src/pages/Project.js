@@ -245,7 +245,10 @@ export default function Project() {
   }
 
   async function voteUpProject () {
-    console.log("Test");
+
+    /// @ARROW you can use this function or change it
+
+    console.log("Voted up");
     setVoted(true);
   }
 
@@ -466,6 +469,21 @@ export default function Project() {
     )
   }
 
+  function VoteUpButton ({userId, project, voted, vote_count}) {
+    const isAuthor = userId === project.author_id;
+    return (
+      <button 
+        className='button-primary' 
+        disabled={voted || isAuthor} 
+        onClick={voteUpProject}>
+        {
+          isAuthor && "Votes • " + vote_count || 
+          (!voted ? "Vote Up" : "Voted Up!") + " • " + vote_count
+        }
+      </button>
+    );
+  }
+
   return (
     <main className="project-page">
       {settingOpen && (
@@ -562,12 +580,7 @@ export default function Project() {
       {project.is_published && (
         <section className="project-lower-section">
           <div className="project-visitor-actions">
-            <button 
-              className='button-primary' 
-              disabled={voted} 
-              onClick={voteUpProject}>
-              {(!voted ? "Vote Up" : "Voted Up!") + " • " + 0}
-            </button>
+            <VoteUpButton userId={currentUserId} project={project} voted={voted} vote_count={0}/>
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (
@@ -796,6 +809,28 @@ export default function Project() {
               Left blank for now. It is undecided whether this site will have tutorials as a native feature.
 
               <h2 id="5ai">5. AI Content</h2>
+              AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it. 
+              
+              Things AI CAN do
+              <ul>
+                <li>Explain code, functions, and programming concepts.</li>
+                <li>Help users understand and fix errors in their code.</li>
+                <li>Suggest improvements to existing code.</li>
+                <li>Help brainstorm project ideas and features.</li>
+                <li>Teach users new programming techniques.</li>
+                <li>Help users understand unfamiliar code.</li>
+                <li>Provide examples that users can learn from.</li>
+                <li>Help users optimize code and improve performance.</li>
+              </ul>
+              Things AI SHOULDN'T do
+              <ul>
+                <li>Generate entire projects for users to publish as their own work.</li>
+                <li>Replace the user's effort in learning and understanding code.</li>
+                <li>Complete assignments or challenges without user involvement.</li>
+                <li>Generate mass quantities of low-effort content.</li>
+                <li>Cheat in contests where other users are working hard for what they have</li>
+                <li>Cheat in contests or competitions by using AI to do work that participants are expected to complete themselves.</li>
+              </ul>
             </section>
           )}
           {projectTab === 'spin-offs' && (
