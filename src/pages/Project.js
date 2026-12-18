@@ -298,16 +298,21 @@ export default function Project() {
     const currentVote = comment.project_comment_votes?.[0]?.value
 
     try {
-      const result = currentVote === value
-        ? await supabase.from('project_comment_votes')
-            .delete()
-            .eq('comment_id', comment.id)
-            .eq('user_id', session.user.id)
-        : await supabase.from('project_comment_votes')
-            .upsert(
-              { comment_id: comment.id, user_id: session.user.id, value },
-              { onConflict: 'comment_id,user_id' },
-            )
+      let result
+      if (currentVote === value) {
+        result = await supabase.from('project_comment_votes')
+          .delete()
+          .eq('comment_id', comment.id)
+          .eq('user_id', session.user.id)
+      } else if (currentVote === 1 || currentVote === -1) {
+        result = await supabase.from('project_comment_votes')
+          .update({ value })
+          .eq('comment_id', comment.id)
+          .eq('user_id', session.user.id)
+      } else {
+        result = await supabase.from('project_comment_votes')
+          .insert({ comment_id: comment.id, user_id: session.user.id, value })
+      }
 
       if (result.error) {
         setDiscussionActionError(result.error.message)
