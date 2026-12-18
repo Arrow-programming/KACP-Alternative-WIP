@@ -45,6 +45,7 @@ Advertising is only permitted where it is explicitly allowed.
 When making a suggestion, you may link to an example project or tutorial if it is relevant to the discussion; this does not count as unsolicited advertising. Do not use these exceptions as an excuse to spam or repeatedly promote your content.
 
 # 3. Project Guidelines
+_Add content here_
 
 # 4. AI Content
 AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it.
