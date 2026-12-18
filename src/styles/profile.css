@@ -1,0 +1,260 @@
+.profile-page {
+  padding: 28px 0 80px;
+}
+
+.profile-hero {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--bigger-radius);
+  background: var(--surface);
+  box-shadow: 0 0 10px var(--shadow);
+}
+
+.profile-details {
+  min-width: 0;
+}
+
+.profile-details h1,
+.profile-form-heading h1 {
+  margin: 0;
+  color: var(--ink);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: clamp(26px, 4vw, 36px);
+  letter-spacing: -1px;
+  overflow-wrap: anywhere;
+}
+
+.profile-bio {
+  max-width: 650px;
+  margin: 9px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.profile-edit-link {
+  margin-left: auto;
+  flex: 0 0 auto;
+}
+
+.profile-projects {
+  margin-top: 36px;
+}
+
+.profile-projects .state-message {
+  padding-left: 0;
+}
+
+.profile-avatar {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.profile-avatar svg {
+  width: 75%;
+  height: 75%;
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-avatar-large {
+  width: 104px;
+  height: 104px;
+}
+
+.profile-avatar-large svg {
+  width: 78%;
+  height: 78%;
+  stroke-width: 2;
+}
+
+.profile-form-card {
+  width: min(680px, 100%);
+  margin: 8px auto 0;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: 0 8px 30px rgba(34, 57, 91, .04);
+}
+
+.profile-form-heading {
+  margin-bottom: 27px;
+}
+
+.profile-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 21px;
+  color: #39465a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.profile-field input,
+.profile-field textarea {
+  width: 100%;
+  padding: 12px 13px;
+  border: 1px solid #dfe5ee;
+  border-radius: 9px;
+  outline: none;
+  background: #fcfdff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.profile-field input:focus,
+.profile-field textarea:focus {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(139, 187, 146, .2);
+}
+
+.profile-field small {
+  color: #8995a5;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.bio-count {
+  align-self: flex-end;
+  margin-top: -3px;
+}
+
+.avatar-field {
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+
+.avatar-field legend {
+  margin-bottom: 12px;
+  color: #39465a;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.avatar-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.avatar-option {
+  display: flex;
+  min-width: 78px;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+  color: #657187;
+  font-size: 11px;
+}
+
+.avatar-option:hover {
+  border-color: var(--mint);
+  background: #f4f8f5;
+}
+
+.avatar-option.is-selected {
+  border-color: var(--primary);
+  background: #edf5ef;
+  color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(42, 131, 95, .12);
+}
+
+.avatar-option .profile-avatar {
+  width: 42px;
+  height: 42px;
+}
+
+.profile-form-message {
+  margin: 12px 0;
+  font-size: 13px;
+}
+
+.profile-form-error {
+  color: #b42318;
+}
+
+.profile-form-success {
+  color: var(--primary);
+}
+
+.profile-form-actions,
+.profile-signin-actions {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-top: 20px;
+}
+
+.profile-form-actions .button-primary,
+.profile-signin-actions .button-primary {
+  margin-top: 0;
+}
+
+.profile-form-actions button:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+.button-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #fff;
+  color: #59667a;
+  font-size: 13px;
+  font-weight: 700;
+  max-height: 40px;
+  box-shadow: 0 0 10px var(--shadow);
+}
+
+.button-secondary:hover {
+  border-color: var(--mint);
+  background: #f4f8f5;
+  color: var(--primary);
+}
+
+.profile-signin {
+  margin-top: 50px;
+}
+
+.profile-signin h1 {
+  margin: 0;
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 25px;
+}
+
