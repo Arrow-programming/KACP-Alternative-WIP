@@ -18,7 +18,9 @@ export default function Home() {
   const [error, setError] = useState('');
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
-
+  const [search, setSearch] = useState('');
+  const [searchType, setSearchType] = useState('project');
+  const [category, setCategory] = useState('all');
 
   useEffect(() => {
     supabase.from('projects')
