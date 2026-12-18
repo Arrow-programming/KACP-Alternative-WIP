@@ -275,7 +275,6 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   return (
     <div>
-      <Link className="back-link" to="/">Browse</Link>
       <section className="project-heading">
         <div>
           {!project.newly_made && !project.is_published && <span className="unpublished-badge" title="This project is not visible to the public. Go to the settings to publish it!">Unpublished</span>}
