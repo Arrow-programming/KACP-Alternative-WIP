@@ -7,6 +7,7 @@ import MentionTextarea from '../components/MentionTextarea'
 import ProfileAvatar from '../components/ProfileAvatar'
 import RoleBadges from '../components/RoleBadges'
 import SandboxPreview from '../components/SandboxPreview'
+import CodeEditor from '../components/CodeEditor'
 import { signIn, useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 
@@ -58,40 +59,14 @@ function isProjectRecord(value) {
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string'
 }
 
-function toSingleHtml(code) {
-  if (code.format === 'single') return code.source
-  return `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-${code.css}
-  </style>
-</head>
-<body>
-${code.html}
-<script>
-${code.js}
-</script>
-</body>
-</html>`
-}
-
 export default function Project() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { session, loading: authLoading } = useAuth()
   const [project, setProject] = useState(null)
-  const [editorProjectId, setEditorProjectId] = useState('')
-  const [editedSource, setEditedSource] = useState('')
-  const [editorTitle, setEditorTitle] = useState('')
-  const [isSpinningOff, setIsSpinningOff] = useState(false)
-  const [savingProject, setSavingProject] = useState(false)
-  const [saveProjectError, setSaveProjectError] = useState('')
-  const [saveProjectStatus, setSaveProjectStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [discussionTab, setDiscussionTab] = useState('questions')
+  const [discussionTab, setDiscussionTab] = useState('tips_thanks')
   const [projectTab, setProjectTab] = useState('about')
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' })
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' })
@@ -105,8 +80,14 @@ export default function Project() {
   const [pendingVote, setPendingVote] = useState('')
   const [deletingCommentId, setDeletingCommentId] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
+  const [spinning, setSpinning] = useState(false)//For the restart icon spinning
+  const [settingOpen, setSettingOpen] = useState(false)
+  const [settingTitle, setSettingTitle] = useState('')
+  const [settingPublished, setSettingPublished] = useState(false)
+  const [settingSaving, setSettingSaving] = useState(false)
+  const [settingDeleting, setSettingDeleting] = useState(false)
+  const [settingError, setSettingError] = useState('')
   const discussionSectionRef = useRef(null)
-  const previewRef = useRef(null)
   const currentUserId = session?.user.id ?? null
   const projectId = project?.id
   const canDiscuss = Boolean(project?.is_published)
@@ -120,9 +101,17 @@ export default function Project() {
   const discussionError = discussionActionError || discussionLoadError
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator)
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : ''
-  const editorReady = Boolean(project && editorProjectId === project.id)
-  const shouldSaveAsSpinOff = Boolean(project && (isSpinningOff || currentUserId !== project.author_id))
-  const liveCode = { format: 'single', source: editedSource }
+
+  useEffect(() => {
+    if (!settingOpen) return
+
+    function handleEscape(event) {
+      if (event.key === 'Escape' && !settingSaving) setSettingOpen(false)
+    }
+
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [settingOpen, settingSaving])
 
   useEffect(() => {
     if (authLoading) return
@@ -148,10 +137,6 @@ export default function Project() {
         setError('This project doesn’t exist or isn’t available to you.')
       } else {
         setProject(data)
-        setEditorProjectId(data.id)
-        setEditedSource(toSingleHtml(data.code))
-        setEditorTitle(data.author_id === session?.user.id ? data.title : `Spin-off of "${data.title}"`)
-        setIsSpinningOff(data.author_id !== session?.user.id)
       }
       setLoading(false)
     }
@@ -367,66 +352,76 @@ export default function Project() {
     })
   }
 
-  function startSpinOff() {
-    setIsSpinningOff(true)
-    if (editorTitle === project.title) setEditorTitle(`Spin-off of "${project.title}"`)
-    setSaveProjectError('')
-    setSaveProjectStatus('Your changes will be saved as a new public spin-off.')
+  function openSettings() {
+    setSettingTitle(project.title)
+    setSettingPublished(project.is_published)
+    setSettingError('')
+    setSettingOpen(true)
   }
 
-  async function saveProgram() {
-    if (!session) {
-      setSaveProjectError('Sign in before saving this program.')
-      return
-    }
-    if (!editorReady) {
-      setSaveProjectError('The program editor is still loading.')
+  function closeSettings() {
+    if (!settingSaving && !settingDeleting) setSettingOpen(false)
+  }
+
+  async function saveSettings(event) {
+    event.preventDefault()
+
+    if (!session || currentUserId !== project.author_id) {
+      setSettingError('Only the project owner can change these settings.')
       return
     }
 
-    setSavingProject(true)
-    setSaveProjectError('')
-    setSaveProjectStatus('')
+    const title = settingTitle.trim() || project.title
+    setSettingSaving(true)
+    setSettingError('')
 
     try {
-      const thumbnail = await previewRef.current?.captureThumbnail()
-      if (!thumbnail) throw new Error('Could not capture the program preview.')
-      const title = editorTitle.trim() || project.title
-      const code = { ...liveCode, thumbnail }
-
-      if (shouldSaveAsSpinOff) {
-        const { data, error: insertError } = await supabase.from('projects')
-          .insert({
-            author_id: session.user.id,
-            parent_project_id: project.id,
-            title,
-            code,
-            is_published: true,
-          })
-          .select('id')
-          .single()
-
-        if (insertError) throw new Error(insertError.message)
-        navigate(`/project/${data.id}`)
-        return
-      }
-
       const { data, error: updateError } = await supabase.from('projects')
-        .update({ title, code, is_published: true })
+        .update({ title, is_published: settingPublished })
+        .eq('id', project.id)
+        .eq('author_id', session.user.id)
+        .select('id,title,is_published')
+        .maybeSingle()
+
+      if (updateError) throw new Error(updateError.message)
+      if (!data) throw new Error('The project settings could not be saved.')
+
+      setProject(current => ({ ...current, title: data.title, is_published: data.is_published }))
+      setSettingOpen(false)
+    } catch (saveError) {
+      setSettingError(saveError instanceof Error ? saveError.message : String(saveError))
+    } finally {
+      setSettingSaving(false)
+    }
+  }
+
+  async function deleteProject() {
+    if (!session || currentUserId !== project.author_id) {
+      setSettingError('Only the project owner can delete this project.')
+      return
+    }
+    if (!window.confirm(`Delete "${project.title}"? This cannot be undone.`)) return
+
+    setSettingDeleting(true)
+    setSettingError('')
+
+    try {
+      const { data, error: deleteError } = await supabase.from('projects')
+        .delete()
         .eq('id', project.id)
         .eq('author_id', session.user.id)
         .select('id')
         .maybeSingle()
 
-      if (updateError) throw new Error(updateError.message)
-      if (!data) throw new Error('The program was not saved. You may not have permission to edit it.')
+      if (deleteError) throw new Error(deleteError.message)
+      if (!data) throw new Error('The project could not be deleted.')
 
-      setProject(current => ({ ...current, title, code }))
-      setSaveProjectStatus('Saved and public.')
-    } catch (saveError) {
-      setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError))
+      setSettingOpen(false)
+      navigate('/')
+    } catch (deleteError) {
+      setSettingError(deleteError instanceof Error ? deleteError.message : String(deleteError))
     } finally {
-      setSavingProject(false)
+      setSettingDeleting(false)
     }
   }
 
@@ -466,96 +461,97 @@ export default function Project() {
 
   return (
     <main className="project-page">
-      <Link className="back-link" to="/">Browse</Link>
-      <section className="project-heading">
-        <div>
-          {!project.is_published && <span className="draft-badge">Draft</span>}
-          <h1>{project.title}</h1>
-          <Link className="project-byline" to={`/profile/${project.author_id}`}>
-            {getProfile(project.profiles)?.username || 'Member'}
-            <RoleBadges roles={getProfile(project.profiles)?.project_moderators} />
-          </Link>
+      {settingOpen && (
+        <div
+          className="project-settings-backdrop"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) closeSettings()
+          }}
+        >
+          <section
+            className="project-settings-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-settings-title"
+          >
+            <div className="project-settings-heading">
+              <h2 id="project-settings-title">Project settings</h2>
+              <button
+                className="discrete-btn project-settings-close"
+                type="button"
+                aria-label="Close settings"
+                onClick={closeSettings}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+
+            {currentUserId === project.author_id ? (
+              <form className="project-settings-form" onSubmit={saveSettings}>
+                <label htmlFor="project-settings-name">Project title</label>
+                <input
+                  id="project-settings-name"
+                  type="text"
+                  value={settingTitle}
+                  onChange={event => setSettingTitle(event.target.value)}
+                  disabled={settingSaving}
+                />
+
+                <label className="project-settings-visibility">
+                  <span>
+                    <strong>Published</strong>
+                    <small>Allow other users to view this project.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settingPublished}
+                    onChange={event => setSettingPublished(event.target.checked)}
+                  />
+                </label>
+
+                {settingError && <p className="project-settings-error" role="alert">{settingError}</p>}
+
+                <div className="project-settings-actions">
+                  <button
+                    className="project-delete-button"
+                    type="button"
+                    onClick={deleteProject}
+                    disabled={settingSaving || settingDeleting}
+                  >
+                    {settingDeleting ? 'Deleting…' : 'Delete project'}
+                  </button>
+                  <button
+                    className="button-secondary"
+                    type="button"
+                    onClick={closeSettings}
+                    disabled={settingSaving || settingDeleting}
+                  >
+                    Cancel
+                  </button>
+                  <button className="button-primary" type="submit" disabled={settingSaving || settingDeleting}>
+                    {settingSaving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="project-settings-form">
+                <p>Only the project owner can change project settings.</p>
+                <div className="project-settings-actions">
+                  <button className="button-secondary" type="button" onClick={closeSettings}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
         </div>
-      </section>
-
-      <section className="project-workspace" aria-label="Program">
-        <section className="workspace-panel project-editor-panel" aria-label="HTML editor">
-          <div className="panel-heading">
-            <label className="panel-title" htmlFor="project-editor-title">HTML</label>
-            <input
-              id="project-editor-title"
-              className="project-editor-title"
-              aria-label="Saved program title"
-              value={editorTitle}
-              disabled={!editorReady}
-              onChange={event => setEditorTitle(event.target.value)}
-            />
-          </div>
-          <CodeMirror
-            value={editedSource}
-            height="55vh"
-            extensions={[htmlLang()]}
-            editable={editorReady}
-            onChange={value => {
-              setEditedSource(value)
-              setSaveProjectError('')
-              setSaveProjectStatus('')
-            }}
-          />
-        </section>
-
-        <section className="workspace-panel preview-panel" aria-label="Preview">
-          <div className="panel-heading">
-            <div className="panel-title">Preview</div>
-          </div>
-          <div className="preview-frame">
-            <SandboxPreview
-              key={previewVersion}
-              ref={previewRef}
-              {...liveCode}
-              captureEnabled
-            />
-          </div>
-        </section>
-      </section>
-
-      <div className="project-action-bar">
-        {project.is_published && currentUserId === project.author_id && (
-          <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
-        )}
-        <div className="project-action-right">
-          <button className="project-reload-action" onClick={() => setPreviewVersion(version => version + 1)}>
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 3v5h5M3.05 13A9 9 0 0 0 18 19.36L21 16m0 5v-5h-5m4.95-5A9 9 0 0 0 6 4.64L3 8" />
-            </svg>
-            Restart
-          </button>
-          {project.is_published && (
-            <button className="project-reload-action" disabled={!editorReady} onClick={startSpinOff}>
-              Spin-off
-            </button>
-          )}
-          <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={saveProgram}>
-            {savingProject ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </div>
-      {project.is_published && shouldSaveAsSpinOff && (
-        <p className="project-save-note">Your changes will be saved as a new public spin-off. The original program stays unchanged.</p>
       )}
-      {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
-      {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
 
+      <CodeEditor project={project} setProject={setProject} currentUserId={currentUserId} openHelpRequests={openHelpRequests} openSettings={openSettings}/>
+      
       {project.is_published && (
         <section className="project-lower-section">
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
@@ -689,8 +685,102 @@ export default function Project() {
           )}
           {projectTab === 'guidelines' && (
             <section className="project-tab-message">
-              <h2>Guidelines</h2>
-              <p>Keep programs respectful and safe. Give credit to the original creator when you make a spin-off.</p>
+              <h1>Guidelines</h1>
+              <h2 id="1gc">1. General Conduct</h2>
+
+              <h3 id="1gc-respectful">Treat other users respectfully.</h3>
+              __NAME__ is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
+              <ul>
+                <li>Do <strong>not</strong> use discriminatory or offensive language.</li>
+                <li>Do <strong>not</strong> attack a person because of their race, ethnicity, biological sex, gender identity, sexual orientation, religion, disability, or any other personal characteristic.</li>
+              </ul>
+
+              <h3 id="1gc-constructive">Phrase your criticism constructively.</h3>
+              Everyone on __NAME__ is learning. On a project, feel free to say something you like about it and offer suggestions, but do <strong>not</strong> be rude or condescending.
+              <ul>
+                <li>For example, instead of: "There are so many things wrong with your project: ..."</li>
+                <li>Try this: "Great work! [something you appreciate] I have a few suggestions though: ..."</li>
+              </ul>
+
+              <h3 id="1gc-appropriate">Keep all language appropriate for all ages.</h3>
+              Do <strong>not</strong> use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on __NAME__, including but not limited to:
+              <ul>
+                <li>Usernames</li>
+                <li>Project titles</li>
+                <li>Program content</li>
+                <li>Comments</li>
+                <li>Forum posts</li>
+              </ul>
+
+              <h3 id="1gc-private">Keep personal information private.</h3>
+              Avoid sharing or requesting:
+              <ul>
+                <li>Real names</li>
+                <li>Phone numbers</li>
+                <li>Addresses</li>
+                <li>Hometowns</li>
+                <li>Any other details that may reveal details about you outside of __NAME__.</li>
+              </ul>
+
+              <h3 id="1gc-divisive">Stay away from divisive and inflammatory topics.</h3>
+              Debating politics, religion, or other inflammatory topics only serves to divide the community, disrespecting its purpose which is to provide a welcoming environment for all programmers to flourish. As such:
+              <ul>
+                <li>Do <strong>not</strong> post projects, discussions, or any other content that may create heated debates about inflammatory topics.</li>
+                <li>If you encounter an inflammatory post, do <strong>not</strong> engage with it; simply flag it and move on.</li>
+              </ul>
+              Religious expression is allowed on __NAME__; just remember to be respectful about it.
+
+              <h2 id="2dg">2. Discussion Guidelines</h2>
+
+              <h3 id="2dg-respectful">Keep all discussions respectful.</h3>
+              All discussions must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).
+
+              <h3 id="2dg-low-quality">Do not post low-quality discussions.</h3>
+              This includes:
+              <ul>
+                <li>Repeated posts (spamming)</li>
+                <li>Vote soliciting</li>
+                <li>Rude, offensive, or inappropriate language (see <a href="#1gc-appropriate">1. General Conduct § Keep all language appropriate for all ages</a>)</li>
+                <li>Irrelevant comments</li>
+                <li>Follow-for-follow or follow-on-request</li>
+                <li>Content that violates the AI Content guidelines (see <a href="#5ai">5. AI Content</a>)</li>
+              </ul>
+
+              <h3 id="2dg-advertising">Advertising</h3>
+              Advertising is only permitted where it is explicitly allowed.
+              <ul>
+                <li>Do <strong>not</strong> post unsolicited advertisements on projects, profiles, or in forums.</li>
+                <li>You may advertise on a project or profile if its creator explicitly permits it.</li>
+                <li>The Show and Tell forum is specifically intended for sharing and promoting your own projects and creations.</li>
+              </ul>
+              When making a suggestion, you may link to an example project or tutorial if it is relevant to the discussion; this does not count as unsolicited advertising. Do not use these exceptions as an excuse to spam or repeatedly promote your content.
+
+              <h2 id="3pg">3. Project Guidelines</h2>
+
+              <h3 id="3pg-respectful">Keep all projects respectful.</h3>
+              All projects must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).
+
+              <h3 id="3pg-plagiarism">Do not post plagiarized content.</h3>
+              Plagiarism is the act of misrepresenting someone else's work as your own. This includes:
+              <ul>
+                <li>Copying code from another project without proper attribution</li>
+                <li>Copying code from a community-made tutorial in this site without proper attribution</li>
+                <li>Copying code from a third-party source without proper attribution or without accordance with its license</li>
+                <li>Using AI-generated content without proper attribution (see <a href="#5ai">5. AI Content</a>)</li>
+              </ul>
+              This site has a dedicated feature ("Spin-offs") for creating new projects based on existing ones. If you want to build on someone else's project, use the spin-off feature instead of copying their code.
+
+              <h3 id="3pg-copyright">Do not post content that violates copyright.</h3>
+              Copyright infringement is the act of using someone else's copyrighted material without permission. Copyright violation can <strong>have legal consequences</strong>. This includes:
+              <ul>
+                <li>Using images, music, or other media from another source without proper attribution or without accordance with its license</li>
+                <li>Creating derivative works based on copyrighted material without proper attribution or without accordance with its license</li>
+              </ul>
+
+              <h2 id="4tg">4. Tutorial Guidelines</h2>
+              Left blank for now. It is undecided whether this site will have tutorials as a native feature.
+
+              <h2 id="5ai">5. AI Content</h2>
             </section>
           )}
           {projectTab === 'spin-offs' && (

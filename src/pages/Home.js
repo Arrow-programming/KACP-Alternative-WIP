@@ -8,6 +8,11 @@ export default function Home() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
+  const [search, setSearch] = useState('')
+  const [searchType, setSearchType] = useState('project');
+  const [sort, setSort] = useState('newest')
+
+
   useEffect(() => {
     supabase.from('projects')
       .select('id,title,created_at,thumbnail:code->>thumbnail,profiles(id,username,project_moderators(role))')
@@ -23,19 +28,70 @@ export default function Home() {
       })
   }, [])
 
+  const term = search.trim().toLowerCase()
+  const visibleProj = projects
+    .filter(project => {
+      if (!term) return true
+      const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
+      const author = (profile?.username || 'Member').toLowerCase()
+      if (searchType === 'project') {
+        return (project.title || '').toLowerCase().includes(term)
+      }
+      return author.includes(term)
+    })
+    .sort((a, b) => {
+      if (sort === 'oldest') return new Date(a.created_at) - new Date(b.created_at)
+      if (sort === 'title') return (a.title || '').localeCompare(b.title || '')
+      return new Date(b.created_at) - new Date(a.created_at)
+    })
+
+
   return (
     <main className="home-page">
       <section className="project-list-section">
         <div className="section-heading">
           <h1>Programs</h1>
+          <div className="project-controls">
+            <input
+              type="search"
+              placeholder={"Search " + searchType + "s"}
+              aria-label="Search programs"
+              value={search}
+              onChange={event => setSearch(event.target.value)}
+            />
+            <select 
+              aria-label="Search type"
+              value={searchType}
+              onChange={event => setSearchType(event.target.value)}
+            >
+              <option value="project">Project</option>
+              <option value="author">Author</option>  
+            </select>
+            <select
+              aria-label="Sort programs"
+              value={sort}
+              onChange={event => setSort(event.target.value)}
+            >
+              <option value="newest">Newest</option>
+              <option value="oldest">Oldest</option>
+              <option value="title">A–Z</option>
+            </select>
+          </div>
+
         </div>
         {loading && <p className="state-message">Loading…</p>}
         {error && <p className="state-message state-error" role="alert">{error}</p>}
         {!loading && !error && projects.length === 0 && (
           <p className="state-message">No programs.</p>
         )}
+
+        {!loading && !error && projects.length > 0 && visibleProj.length === 0 && (
+          <p className="state-message">No matching programs.</p>
+        )}
+
+
         <div className="project-grid">
-          {projects.map(project => {
+          {visibleProj.map(project => {
             const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
             const username = profile?.username || 'Member'
 
