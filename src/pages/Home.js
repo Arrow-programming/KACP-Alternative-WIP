@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import RoleBadges from '../components/RoleBadges'
-import { supabase } from '../lib/supabase'
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import RoleBadges from '../components/RoleBadges';
+import { supabase } from '../lib/supabase';
 
 export default function Home() {
-  const [projects, setProjects] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState('');
   const [searchType, setSearchType] = useState('project');
-  const [sort, setSort] = useState('newest')
+  const [sort, setSort] = useState('newest');
 
 
   useEffect(() => {
@@ -20,30 +20,30 @@ export default function Home() {
       .order('created_at', { ascending: false }).limit(50)
       .then(({ data, error: queryError }) => {
         if (queryError) {
-          setError(queryError.message)
+          setError(queryError.message);
         } else {
-          setProjects(data ?? [])
+          setProjects(data ?? []);
         }
-        setLoading(false)
-      })
-  }, [])
+        setLoading(false);
+      });
+  }, []);
 
-  const term = search.trim().toLowerCase()
+  const term = search.trim().toLowerCase();
   const visibleProj = projects
     .filter(project => {
-      if (!term) return true
-      const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
-      const author = (profile?.username || 'Member').toLowerCase()
+      if (!term) return true;
+      const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles;
+      const author = (profile?.username || 'Member').toLowerCase();
       if (searchType === 'project') {
-        return (project.title || '').toLowerCase().includes(term)
+        return (project.title || '').toLowerCase().includes(term);
       }
-      return author.includes(term)
+      return author.includes(term);
     })
     .sort((a, b) => {
-      if (sort === 'oldest') return new Date(a.created_at) - new Date(b.created_at)
-      if (sort === 'title') return (a.title || '').localeCompare(b.title || '')
-      return new Date(b.created_at) - new Date(a.created_at)
-    })
+      if (sort === 'oldest') return new Date(a.created_at) - new Date(b.created_at);
+      if (sort === 'title') return (a.title || '').localeCompare(b.title || '');
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
 
 
   return (
@@ -92,8 +92,8 @@ export default function Home() {
 
           <div className="project-grid">
             {visibleProj.map(project => {
-              const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
-              const username = profile?.username || 'Member'
+              const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles;
+              const username = profile?.username || 'Member';
 
               return (
                 <article className="project-card" key={project.id}>
@@ -114,10 +114,10 @@ export default function Home() {
                       : <span className="project-card-author">{username}</span>}
                   </div>
                 </article>
-              )
+              );
             })}
           </div>
         </section>
     </main>
-  )
+  );
 }

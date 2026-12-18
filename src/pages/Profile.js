@@ -1,51 +1,51 @@
-import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import ProfileAvatar from '../components/ProfileAvatar'
-import RoleBadges from '../components/RoleBadges'
-import { useAuth } from '../lib/AuthContext'
-import { supabase } from '../lib/supabase'
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import ProfileAvatar from '../components/ProfileAvatar';
+import RoleBadges from '../components/RoleBadges';
+import { useAuth } from '../lib/AuthContext';
+import { supabase } from '../lib/supabase';
 
 export default function Profile() {
-  const { id } = useParams()
-  const { session } = useAuth()
-  const [profile, setProfile] = useState(null)
-  const [projects, setProjects] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [loadedId, setLoadedId] = useState()
+  const { id } = useParams();
+  const { session } = useAuth();
+  const [profile, setProfile] = useState(null);
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [loadedId, setLoadedId] = useState();
 
   useEffect(() => {
-    let active = true
+    let active = true;
 
     async function loadProfile() {
       try {
         if (!id) {
-          setError('This profile link is missing an ID.')
-          setLoading(false)
-          setLoadedId(id)
-          return
+          setError('This profile link is missing an ID.');
+          setLoading(false);
+          setLoadedId(id);
+          return;
         }
 
         const { data, error: profileError } = await supabase.from('profiles')
           .select('id,username,bio,avatar_url,project_moderators(role)')
           .eq('id', id)
-          .maybeSingle()
+          .maybeSingle();
 
-        if (!active) return
+        if (!active) return;
         if (profileError) {
-          setError(profileError.message)
-          setLoading(false)
-          setLoadedId(id)
-          return
+          setError(profileError.message);
+          setLoading(false);
+          setLoadedId(id);
+          return;
         }
         if (!data) {
-          setError('This profile could not be found.')
-          setLoading(false)
-          setLoadedId(id)
-          return
+          setError('This profile could not be found.');
+          setLoading(false);
+          setLoadedId(id);
+          return;
         }
 
-        setProfile(data)
+        setProfile(data);
 
         let projectData, projectError;
 
@@ -54,46 +54,46 @@ export default function Profile() {
             .select('id,title,is_published,thumbnail:code->>thumbnail')
             .eq('author_id', id)
             .order('created_at', { ascending: false })
-          )
+          );
         } else {
           ({ data: projectData, error: projectError } = await supabase.from('projects')
             .select('id,title,is_published,thumbnail:code->>thumbnail')
             .eq('author_id', id)
             .eq('is_published', true)
             .order('created_at', { ascending: false })
-          )
+          );
         }
 
-        if (!active) return
+        if (!active) return;
         if (projectError) {
-          setError(projectError.message)
+          setError(projectError.message);
         } else {
-          setProjects(projectData ?? [])
+          setProjects(projectData ?? []);
         }
-        setError(projectError?.message ?? '')
-        setLoading(false)
-        setLoadedId(id)
+        setError(projectError?.message ?? '');
+        setLoading(false);
+        setLoadedId(id);
       } catch (loadError) {
-        if (!active) return
-        setError(`Couldn’t load profile: ${loadError instanceof Error ? loadError.message : String(loadError)}`)
-        setLoading(false)
-        setLoadedId(id)
+        if (!active) return;
+        setError(`Couldn’t load profile: ${loadError instanceof Error ? loadError.message : String(loadError)}`);
+        setLoading(false);
+        setLoadedId(id);
       }
     }
 
-    void loadProfile()
-    return () => { active = false }
+    void loadProfile();
+    return () => { active = false; };
   }, [id, session]);
 
   if (loading || loadedId !== id) {
-    return <main className="profile-page"><p className="state-message">Loading profile…</p></main>
+    return <main className="profile-page"><p className="state-message">Loading profile…</p></main>;
   }
   if (error || !profile) {
     return (
       <main className="profile-page">
         <p className="state-message state-error" role="alert">{error || 'This profile could not be found.'}</p>
       </main>
-    )
+    );
   }
 
   return (
@@ -138,5 +138,5 @@ export default function Profile() {
         </section>
       </section>
     </main>
-  )
+  );
 }

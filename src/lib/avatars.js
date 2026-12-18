@@ -5,6 +5,6 @@ export const avatarPresets = [
   { id: 'diamond', label: 'Diamond', color: '#9a69d4', shape: 'm32 10 21 22-21 22-21-22 21-22Zm0 0v44m-21-22h42' },
   { id: 'flower', label: 'Flower', color: '#e16b87', shape: 'M32 30c-10-19-20-10-9 2-17-1-17 13 0 12-10 13 0 21 9 5 9 16 19 8 9-5 17 1 17-13 0-12 11-12 1-21-9-2Zm0 2a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z' },
   { id: 'wave', label: 'Wave', color: '#289fbd', shape: 'M10 24c8-8 16-8 24 0s16 8 20 0M10 34c8-8 16-8 24 0s16 8 20 0M10 44c8-8 16-8 24 0s16 8 20 0' },
-]
+];
 
-export const avatarOptions = avatarPresets.map(({ id, label }) => ({ id, label, value: `shape:${id}` }))
+export const avatarOptions = avatarPresets.map(({ id, label }) => ({ id, label, value: `shape:${id}` }));

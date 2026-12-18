@@ -1,22 +1,22 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import CodeMirror from '@uiw/react-codemirror'
-import { html as htmlLang } from '@codemirror/lang-html'
-import CommentThread from './CommentThread'
-import MentionTextarea from './MentionTextarea'
-import ProfileAvatar from './ProfileAvatar'
-import RoleBadges from './RoleBadges'
-import SandboxPreview from './SandboxPreview'
-import { signIn, useAuth } from '../lib/AuthContext'
-import { supabase } from '../lib/supabase'
-import { hostDataUrl } from '../lib/storage'
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import CodeMirror from '@uiw/react-codemirror';
+import { html as htmlLang } from '@codemirror/lang-html';
+import CommentThread from './CommentThread';
+import MentionTextarea from './MentionTextarea';
+import ProfileAvatar from './ProfileAvatar';
+import RoleBadges from './RoleBadges';
+import SandboxPreview from './SandboxPreview';
+import { signIn, useAuth } from '../lib/AuthContext';
+import { supabase } from '../lib/supabase';
+import { hostDataUrl } from '../lib/storage';
 
 function getProfile(profiles) {
-  return Array.isArray(profiles) ? profiles[0] : profiles
+  return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
 function toSingleHtml(code) {
-  if (code?.format === 'single') return code?.source
+  if (code?.format === 'single') return code?.source;
   return `<!doctype html>
 <html>
   <head>
@@ -31,7 +31,7 @@ function toSingleHtml(code) {
     ${code?.js ?? ""}
     </script>
   </body>
-</html>`
+</html>`;
 }
 
 // Display the settings button, with conditions
@@ -42,7 +42,7 @@ function SettingsButton({ userId, project, openSettings }) {
   if (userId !== project.author_id) return null;
 
   return (
-    <button className="project-reload-action" onClick={function () {console.log(openSettings())}}>
+    <button className="project-reload-action" onClick={() => console.log(openSettings())}>
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 24 24"
@@ -112,14 +112,14 @@ function RestartButton({ restartProgram }) {
 
   const [spinning, setSpinning] = useState(false);
 
-  function handleRestart () {
+  function handleRestart() {
 
     // Restart the program
     restartProgram();
 
     // Start spinning, then stop
     setSpinning(true);
-    setTimeout(() => { setSpinning(false) }, 500);
+    setTimeout(() => setSpinning(false), 500);
   }
 
   return (
@@ -178,17 +178,17 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const navigate = useNavigate();
   const [savingProject, setSavingProject] = useState(false);
   const [editedSource, setEditedSource] = useState(toSingleHtml(project?.code));
-  const liveCode = { format: 'single', source: editedSource }
+  const liveCode = { format: 'single', source: editedSource };
   const editorReady = Boolean(project);
   const [editorTitle, setEditorTitle] = useState(project?.title ?? "New Project");
   const previewRef = useRef(null);
   const [previewVersion, setPreviewVersion] = useState(0);
-  const [saveProjectError, setSaveProjectError] = useState('')
-  const [saveProjectStatus, setSaveProjectStatus] = useState('')
+  const [saveProjectError, setSaveProjectError] = useState('');
+  const [saveProjectStatus, setSaveProjectStatus] = useState('');
 
   useEffect(() => {
-    setEditorTitle(project?.title || "New Project")
-  }, [project?.title])
+    setEditorTitle(project?.title || "New Project");
+  }, [project?.title]);
 
   function restartProgram() {
     // When the restart button is clicked, run this
@@ -217,8 +217,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       const code = { ...liveCode, thumbnail };
 
       if (shouldSaveAsSpinOff) {
-        setSaveProjectError('')
-        setSaveProjectStatus('Your changes have been saved as a new unpublished spin-off.')
+        setSaveProjectError('');
+        setSaveProjectStatus('Your changes have been saved as a new unpublished spin-off.');
 
         if (/^Spin-off of "(.*)"$/.test(project.title)) title = project.title;
         else title = `Spin-off of "${project.title}"`;
@@ -247,29 +247,29 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
             code,
             is_published: false,
           })
-          .select().single()
-        if (error) throw new Error(`Couldn’t save project: ${error.message}`)
-        navigate(`/project/${data.id}`)
-        return
+          .select().single();
+        if (error) throw new Error(`Couldn’t save project: ${error.message}`);
+        navigate(`/project/${data.id}`);
+        return;
       } else {
         const { data, error: updateError } = await supabase.from('projects')
           .update({ title, code, is_published: project.is_published })
           .eq('id', project.id)
           .eq('author_id', session.user.id)
           .select('id')
-          .maybeSingle()
+          .maybeSingle();
 
-        if (updateError) throw new Error(updateError.message)
-        if (!data) throw new Error('The program was not saved. You may not have permission to edit it.')
+        if (updateError) throw new Error(updateError.message);
+        if (!data) throw new Error('The program was not saved. You may not have permission to edit it.');
       }
 
-      setProject(current => ({ ...current, title, code }))
-      setSaveProjectStatus('Saved!')
+      setProject(current => ({ ...current, title, code }));
+      setSaveProjectStatus('Saved!');
     } catch (saveError) {
-      console.log(saveError)
-      setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError))
+      console.log(saveError);
+      setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError));
     } finally {
-      setSavingProject(false)
+      setSavingProject(false);
     }
   }
 
@@ -305,9 +305,9 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
             extensions={[htmlLang()]}
             editable={editorReady}
             onChange={value => {
-              setEditedSource(value)
-              setSaveProjectError('')
-              setSaveProjectStatus('')
+              setEditedSource(value);
+              setSaveProjectError('');
+              setSaveProjectStatus('');
             }}
           />
         </section>

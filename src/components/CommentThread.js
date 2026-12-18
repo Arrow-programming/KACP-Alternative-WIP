@@ -1,16 +1,16 @@
-import ProfileAvatar from './ProfileAvatar'
-import MentionText from './MentionText'
-import MentionTextarea from './MentionTextarea'
-import RoleBadges from './RoleBadges'
-import { Link } from 'react-router-dom'
-import { useState } from 'react'
+import ProfileAvatar from './ProfileAvatar';
+import MentionText from './MentionText';
+import MentionTextarea from './MentionTextarea';
+import RoleBadges from './RoleBadges';
+import { Link } from 'react-router-dom';
+import { useState } from 'react';
 
 function formatTimeAgo(value) {
-  const timestamp = new Date(value).getTime()
-  if (!Number.isFinite(timestamp)) return ''
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return '';
 
-  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000))
-  if (seconds < 60) return 'just now'
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return 'just now';
 
   const units = [
     ['year', 31536000],
@@ -18,18 +18,18 @@ function formatTimeAgo(value) {
     ['day', 86400],
     ['hour', 3600],
     ['minute', 60],
-  ]
+  ];
 
   for (const [unit, duration] of units) {
-    const count = Math.floor(seconds / duration)
-    if (count >= 1) return `${count} ${unit}${count === 1 ? '' : 's'} ago`
+    const count = Math.floor(seconds / duration);
+    if (count >= 1) return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
   }
 
-  return 'just now'
+  return 'just now';
 }
 
 function getProfile(profiles) {
-  return Array.isArray(profiles) ? profiles[0] : profiles
+  return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
 export default function CommentThread({
@@ -58,11 +58,11 @@ export default function CommentThread({
   onEditSubmit,
   onEditCancel,
 }) {
-  const profile = getProfile(comment.profiles)
-  const vote = comment.project_comment_votes?.[0]?.value ?? 0
-  const voteCount = comment.upvotes + comment.downvotes
-  const [repliesExpanded, setRepliesExpanded] = useState(true)
-  const showReplies = repliesExpanded || replyToId === comment.id
+  const profile = getProfile(comment.profiles);
+  const vote = comment.project_comment_votes?.[0]?.value ?? 0;
+  const voteCount = comment.upvotes + comment.downvotes;
+  const [repliesExpanded, setRepliesExpanded] = useState(true);
+  const showReplies = repliesExpanded || replyToId === comment.id;
 
   return (
     <article
@@ -221,5 +221,5 @@ export default function CommentThread({
         )}
       </div>
     </article>
-  )
+  );
 }

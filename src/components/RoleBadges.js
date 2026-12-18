@@ -1,16 +1,16 @@
 const roleLabels = {
   admin: 'Admin',
   moderator: 'Mod',
-}
+};
 
 export default function RoleBadges({ roles }) {
-  if (!Array.isArray(roles) || roles.length === 0) return null
+  if (!Array.isArray(roles) || roles.length === 0) return null;
 
   const role = roles.some(({ role }) => role === 'admin')
     ? 'admin'
-    : roles.some(({ role }) => role === 'moderator') ? 'moderator' : null
+    : roles.some(({ role }) => role === 'moderator') ? 'moderator' : null;
 
-  if (!role) return null
+  if (!role) return null;
 
   return (
     <span className="role-badges">
@@ -18,5 +18,5 @@ export default function RoleBadges({ roles }) {
         {roleLabels[role]}
       </span>
     </span>
-  )
+  );
 }

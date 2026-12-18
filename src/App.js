@@ -1,22 +1,22 @@
-import { HashRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
-import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext'
-import { useEffect, useState } from 'react'
-import { supabase } from './lib/supabase'
-import ProfileAvatar from './components/ProfileAvatar'
-import Home from './pages/Home'
-import Editor from './pages/Editor'
-import Project from './pages/Project'
-import Profile from './pages/Profile'
-import EditProfile from './pages/EditProfile'
-import Notifications from './pages/Notifications'
-import DarkModeBtn from './components/DarkModeButton'
+import { HashRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext';
+import { useEffect, useState } from 'react';
+import { supabase } from './lib/supabase';
+import ProfileAvatar from './components/ProfileAvatar';
+import Home from './pages/Home';
+import Editor from './pages/Editor';
+import Project from './pages/Project';
+import Profile from './pages/Profile';
+import EditProfile from './pages/EditProfile';
+import Notifications from './pages/Notifications';
+import DarkModeBtn from './components/DarkModeButton';
 
 export function useProfileStatus(userId) {
-  const [profileStatus, setProfileStatus] = useState({ userId: null, username: '', error: '' })
+  const [profileStatus, setProfileStatus] = useState({ userId: null, username: '', error: '' });
 
   useEffect(() => {
-    let active = true
-    if (!userId) return () => { active = false }
+    let active = true;
+    if (!userId) return () => { active = false; };
 
     supabase.from('profiles')
       .select('username')
@@ -28,7 +28,7 @@ export function useProfileStatus(userId) {
             userId,
             username: data?.username ?? '',
             error: error?.message ?? '',
-          })
+          });
         }
       })
       .catch(error => {
@@ -37,35 +37,35 @@ export function useProfileStatus(userId) {
             userId,
             username: '',
             error: error instanceof Error ? error.message : String(error),
-          })
+          });
         }
-      })
+      });
 
-    return () => { active = false }
-  }, [userId])
+    return () => { active = false; };
+  }, [userId]);
 
-  return profileStatus.userId === userId ? profileStatus : null
+  return profileStatus.userId === userId ? profileStatus : null;
 }
 
 function Nav() {
-  const { session } = useAuth()
-  const userId = session?.user.id
-  const location = useLocation()
+  const { session } = useAuth();
+  const userId = session?.user.id;
+  const location = useLocation();
   const notificationBackground = location.pathname === '/notifications'
     ? location.state?.backgroundLocation ??
       { ...location, pathname: '/', search: '', hash: '', state: null }
-    : location
-  const profileStatus = useProfileStatus(userId)
+    : location;
+  const profileStatus = useProfileStatus(userId);
   const communityUsername = profileStatus?.username
     ? `${profileStatus.username[0].toUpperCase()}${profileStatus.username.slice(1)}`
-    : 'Account'
-  const [unreadStatus, setUnreadStatus] = useState({ userId: null, count: 0, error: '' })
-  const unreadCount = unreadStatus.userId === userId ? unreadStatus.count : 0
-  const notificationError = unreadStatus.userId === userId ? unreadStatus.error : ''
+    : 'Account';
+  const [unreadStatus, setUnreadStatus] = useState({ userId: null, count: 0, error: '' });
+  const unreadCount = unreadStatus.userId === userId ? unreadStatus.count : 0;
+  const notificationError = unreadStatus.userId === userId ? unreadStatus.error : '';
 
   useEffect(() => {
-    let active = true
-    if (!userId) return () => { active = false }
+    let active = true;
+    if (!userId) return () => { active = false; };
 
     function loadUnreadCount() {
       supabase.from('project_notifications')
@@ -73,8 +73,8 @@ function Nav() {
         .eq('recipient_id', userId)
         .is('read_at', null)
         .then(({ count, error }) => {
-          if (!active) return
-          setUnreadStatus({ userId, count: count ?? 0, error: error?.message ?? '' })
+          if (!active) return;
+          setUnreadStatus({ userId, count: count ?? 0, error: error?.message ?? '' });
         })
         .catch(error => {
           if (active) {
@@ -82,19 +82,19 @@ function Nav() {
               userId,
               count: 0,
               error: error instanceof Error ? error.message : String(error),
-            })
+            });
           }
-        })
+        });
     }
 
-    loadUnreadCount()
-    const intervalId = window.setInterval(loadUnreadCount, 30000)
+    loadUnreadCount();
+    const intervalId = window.setInterval(loadUnreadCount, 30000);
 
     return () => {
-      active = false
-      window.clearInterval(intervalId)
-    }
-  }, [userId, location.key])
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [userId, location.key]);
 
   return (
     <header className="site-header">
@@ -124,7 +124,7 @@ function Nav() {
                   className="nav-account-notifications"
                   to="/notifications"
                   state={{ backgroundLocation: notificationBackground }}
-                  onClick={event => { event.currentTarget.closest('details').open = false }}
+                  onClick={event => { event.currentTarget.closest('details').open = false; }}
                 >
                   <span>
                     Notifications
@@ -135,13 +135,13 @@ function Nav() {
                 </Link>
                 <Link
                   to={`/profile/${session.user.id}`}
-                  onClick={event => { event.currentTarget.closest('details').open = false }}
+                  onClick={event => { event.currentTarget.closest('details').open = false; }}
                 >
                   Profile
                 </Link>
                 <Link
                   to="/profile/edit"
-                  onClick={event => { event.currentTarget.closest('details').open = false }}
+                  onClick={event => { event.currentTarget.closest('details').open = false; }}
                 >
                   Settings
                 </Link>
@@ -155,7 +155,7 @@ function Nav() {
         <DarkModeBtn></DarkModeBtn>  
       </nav>
     </header>
-  )
+  );
 }
 
 function Footer() {
@@ -186,12 +186,12 @@ function Footer() {
 }
 
 function AppContent() {
-  const location = useLocation()
-  const isNotificationsOpen = location.pathname === '/notifications'
+  const location = useLocation();
+  const isNotificationsOpen = location.pathname === '/notifications';
   const backgroundLocation = location.state?.backgroundLocation ??
     (isNotificationsOpen
       ? { ...location, pathname: '/', search: '', hash: '', state: null }
-      : null)
+      : null);
 
   return (
     <>
@@ -210,7 +210,7 @@ function AppContent() {
       )}
       <Footer />
     </>
-  )
+  );
 }
 
 export default function App() {
@@ -220,5 +220,5 @@ export default function App() {
         <AppContent />
       </HashRouter>
     </AuthProvider>
-  )
+  );
 }
