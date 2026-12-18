@@ -13,9 +13,11 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [loadedId, setLoadedId] = useState();
+  const [projectTab, setProjectTab] = useState('all');
 
   useEffect(() => {
     let active = true;
+    setProjectTab('all');
 
     async function loadProfile() {
       try {
@@ -96,6 +98,18 @@ export default function Profile() {
     );
   }
 
+  const isOwnProfile = session?.user.id === profile.id;
+  const visibleProjects = projectTab === 'published'
+    ? projects.filter(project => project.is_published)
+    : projectTab === 'unpublished'
+      ? projects.filter(project => !project.is_published)
+      : projects;
+  const emptyProjectMessage = projectTab === 'published'
+    ? 'No published programs.'
+    : projectTab === 'unpublished'
+      ? 'No unpublished programs.'
+      : 'No programs.';
+
   return (
     <main className="profile-page">
       <section className="profile-wrapper">
@@ -115,10 +129,43 @@ export default function Profile() {
           <div className="section-heading">
             <h2>Programs</h2>
           </div>
-          {projects.length === 0
-            ? <p className="state-message">No programs.</p>
+          {isOwnProfile && (
+          <div className="profile-project-tabs" role="tablist" aria-label="Program visibility">
+            <button
+              type="button"
+              className={`profile-project-tab${projectTab === 'all' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'all'}
+              onClick={() => setProjectTab('all')}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              className={`profile-project-tab${projectTab === 'published' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'published'}
+              onClick={() => setProjectTab('published')}
+            >
+              Published
+            </button>
+            
+              <button
+                type="button"
+                className={`profile-project-tab${projectTab === 'unpublished' ? ' is-active' : ''}`}
+                role="tab"
+                aria-selected={projectTab === 'unpublished'}
+                onClick={() => setProjectTab('unpublished')}
+              >
+                Unpublished
+              </button>
+            
+          </div>
+          )}
+          {visibleProjects.length === 0
+            ? <p className="state-message" role="tabpanel">{emptyProjectMessage}</p>
             : <div className="project-grid">
-              {projects.map(project => (
+              {visibleProjects.map(project => (
                 <article className="project-card" key={project.id}>
                   <Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
                     {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
