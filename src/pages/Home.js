@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RoleBadges from '../components/RoleBadges';
 import { supabase } from '../lib/supabase';
+import Nav from '../components/Nav'
 
 const PAGE_SIZE = 12;
 
@@ -104,6 +105,9 @@ export default function Home() {
   const filtering = term !== '' || category !== 'all';
 
   return (
+    <>
+
+    <Nav />
     <main className="home-page">
         <section className="project-list-section">
           <div className="section-heading">
@@ -222,5 +226,6 @@ export default function Home() {
           )}
         </section>
     </main>
+    </>
   );
 }

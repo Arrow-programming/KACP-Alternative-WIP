@@ -4,6 +4,7 @@ import ProfileAvatar from '../components/ProfileAvatar'
 import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+import Nav from '../components/Nav'
 
 export default function Profile() {
   const { id } = useParams()
@@ -151,6 +152,8 @@ export default function Profile() {
         : 'No programs.';
 
   return (
+    <>
+    <Nav />
     <main className="profile-page">
       <section className="profile-wrapper">
         <section className="profile-hero">
@@ -191,64 +194,65 @@ export default function Profile() {
               Published
             </button>
             
+                <button
+                  type="button"
+                  className={`profile-project-tab${projectTab === 'unpublished' ? ' is-active' : ''}`}
+                  role="tab"
+                  aria-selected={projectTab === 'unpublished'}
+                  onClick={() => setProjectTab('unpublished')}
+                >
+                  Unpublished
+                </button>
               <button
                 type="button"
-                className={`profile-project-tab${projectTab === 'unpublished' ? ' is-active' : ''}`}
+                className={`profile-project-tab${projectTab === 'starred' ? ' is-active' : ''}`}
                 role="tab"
-                aria-selected={projectTab === 'unpublished'}
-                onClick={() => setProjectTab('unpublished')}
+                aria-selected={projectTab === 'starred'}
+                onClick={() => setProjectTab('starred')}
               >
-                Unpublished
+                Starred
               </button>
-            <button
-              type="button"
-              className={`profile-project-tab${projectTab === 'starred' ? ' is-active' : ''}`}
-              role="tab"
-              aria-selected={projectTab === 'starred'}
-              onClick={() => setProjectTab('starred')}
-            >
-              Starred
-            </button>
-          </div>
-          )}
-          {visibleProjects.length === 0
-            ? <p className="state-message" role="tabpanel">{emptyProjectMessage}</p>
-            : <div className="project-grid">
-              {visibleProjects.map(project => (
-                <article className="project-card" key={project.id}>
-                  <Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
-                    {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
-                  </Link>
-                  <div className="project-card-details">
-                    {session?.user.id === profile.id && !project.is_published && (
-                      <span className="unpublished-badge" title="This project is not visible to the public. Go into the project and into to the settings to publish it!">Unpublished</span>
-                    )}
-                    {session?.user.id === profile.id && project.is_published && (
-                      <span className="published-badge" title="This project is visible to the public.">Published</span>
-                    )}
-                    <div className="project-card-title-row">
-                      <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
-                      <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
-                        {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
-                      </span>
-                    </div>
-                    <div className="project-card-meta" aria-label="Program stats">
-                      {project.created_at && (
-                        <time dateTime={project.created_at}>
-                          {new Date(project.created_at).toLocaleDateString(undefined, {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
-                        </time>
+            </div>
+            )}
+            {visibleProjects.length === 0
+              ? <p className="state-message" role="tabpanel">{emptyProjectMessage}</p>
+              : <div className="project-grid">
+                {visibleProjects.map(project => (
+                  <article className="project-card" key={project.id}>
+                    <Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
+                      {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
+                    </Link>
+                    <div className="project-card-details">
+                      {session?.user.id === profile.id && !project.is_published && (
+                        <span className="unpublished-badge" title="This project is not visible to the public. Go into the project and into to the settings to publish it!">Unpublished</span>
                       )}
+                      {session?.user.id === profile.id && project.is_published && (
+                        <span className="published-badge" title="This project is visible to the public.">Published</span>
+                      )}
+                      <div className="project-card-title-row">
+                        <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
+                        <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
+                          {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
+                        </span>
+                      </div>
+                      <div className="project-card-meta" aria-label="Program stats">
+                        {project.created_at && (
+                          <time dateTime={project.created_at}>
+                            {new Date(project.created_at).toLocaleDateString(undefined, {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </time>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
-            </div>}
+                  </article>
+                ))}
+              </div>}
+          </section>
         </section>
-      </section>
-    </main>
+      </main>
+    </>
   );
 }
