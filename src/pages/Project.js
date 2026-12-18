@@ -135,7 +135,7 @@ export default function Project() {
       }
 
       const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,code,profiles(id,username,project_moderators(role))')
+        .select('id,title,author_id,is_published,vote_count,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
         .eq('id', id)
         .maybeSingle();
 

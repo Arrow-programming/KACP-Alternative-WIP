@@ -34,6 +34,47 @@ function toSingleHtml(code) {
 </html>`;
 }
 
+function formatHtml(source) {
+  if (!source.trim()) return '';
+
+  const voidElements = new Set([
+    'area', 'base', 'br', 'col', 'doctype', 'embed', 'hr', 'img', 'input',
+    'link', 'meta', 'param', 'source', 'track', 'wbr',
+  ]);
+  const tokens = source
+    .replace(/>\s+</g, '><')
+    .split(/(<[^>]+>)/g)
+    .map(token => token.trim())
+    .filter(Boolean);
+  let depth = 0;
+  const lines = [];
+
+  for (const token of tokens) {
+    if (!token.startsWith('<')) {
+      lines.push(`${'  '.repeat(depth)}${token}`);
+      continue;
+    }
+
+    if (/^<!--/.test(token)) {
+      lines.push(`${'  '.repeat(depth)}${token}`);
+      continue;
+    }
+
+    const tagMatch = /^<\s*(\/?)\s*([a-zA-Z0-9-]+)/.exec(token);
+    if (!tagMatch) continue;
+
+    const isClosing = Boolean(tagMatch[1]);
+    const tagName = tagMatch[2].toLowerCase();
+    if (isClosing) depth = Math.max(0, depth - 1);
+    lines.push(`${'  '.repeat(depth)}${token}`);
+    if (!isClosing && !voidElements.has(tagName) && !/^<[^>]+\/>$/.test(token)) {
+      depth += 1;
+    }
+  }
+
+  return lines.join('\n');
+}
+
 // Display the settings button, with conditions
 function SettingsButton({ userId, project, openSettings }) {
   
@@ -144,6 +185,41 @@ function RestartButton({ restartProgram }) {
   );
 }
 
+function FullscreenButton({ html }) {
+  function openFullscreenPreview() {
+    const previewWindow = window.open('about:blank', '_blank');
+    if (!previewWindow) return;
+
+    previewWindow.document.open();
+    previewWindow.document.write(html);
+    previewWindow.document.close();
+  }
+
+  return (
+    <button
+      type="button"
+      className="preview-fullscreen-action"
+      onClick={openFullscreenPreview}
+      title="Open preview in a full screen new tab"
+    >
+      <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+      </svg>
+      Full screen
+    </button>
+  );
+}
+
 // Display the spinoff button, with conditions
 function SpinoffButton({ project, editorReady, saveProgram }) {
 
@@ -185,6 +261,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const [previewVersion, setPreviewVersion] = useState(0);
   const [saveProjectError, setSaveProjectError] = useState('');
   const [saveProjectStatus, setSaveProjectStatus] = useState('');
+  const lineCount = editedSource.split(/\r\n|\r|\n/).length;
 
   useEffect(() => {
     setEditorTitle(project?.title || "New Project");
@@ -284,6 +361,11 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
               {getProfile(project?.profiles)?.username || 'Member'}
               <RoleBadges roles={getProfile(project?.profiles)?.project_moderators} />
             </Link>
+            {project?.created_at && (
+              <time className="project-created-at" dateTime={project.created_at}>
+                Created {new Date(project.created_at).toLocaleString()}
+              </time>
+            )}
             
           </div>
           
@@ -302,6 +384,13 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
               disabled={!editorReady}
               onChange={event => setEditorTitle(event.target.value)}
             />
+            <button
+              type="button"
+              className="editor-format-action"
+              disabled={!editorReady}
+            >
+              Format HTML
+            </button>
           </div>
           <CodeMirror
             value={editedSource}
@@ -314,11 +403,15 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
               setSaveProjectStatus('');
             }}
           />
+          <div className="editor-status-bar" aria-label="Editor statistics">
+            <span>{lineCount} {lineCount === 1 ? 'line' : 'lines'}</span>
+          </div>
         </section>
 
         <section className="workspace-panel preview-panel" aria-label="Preview">
           <div className="panel-heading">
             <div className="panel-title">Preview</div>
+            <FullscreenButton html={editedSource} />
           </div>
           <div className="preview-frame">
             <SandboxPreview
