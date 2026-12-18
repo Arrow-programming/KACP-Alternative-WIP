@@ -67,6 +67,8 @@
 
 .project-card {
   display: flex;
+  height: 100%;
+  min-height: 254px;
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -95,6 +97,10 @@
 }
 
 .project-card-details {
+  display: flex;
+  min-height: 94px;
+  flex: 1;
+  flex-direction: column;
   padding: 13px 15px 15px;
 }
 
@@ -103,15 +109,81 @@
 }
 
 .project-card h2 {
+  min-width: 0;
   margin: 0 0 6px;
+  overflow: hidden;
   font-family: 'Segoe UI', Arial, sans-serif;
   font-size: 16px;
   font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
+
+.project-card-author-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.project-card-author-row .project-card-author {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.project-card-title-row h2 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card-votes {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1;
+}
+
 
 .project-card-author {
   color: var(--muted);
   font-size: 13px;
+}
+
+.project-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.project-card-meta time {
+  white-space: nowrap;
 }
 
 .project-card-details a:hover {

@@ -134,12 +134,17 @@ export default function Home() {
                   </Link>
                   <div className="project-card-details">
                     <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
-                    {profile?.id
-                      ? <Link className="project-card-author" to={`/profile/${profile.id}`}>
-                          {username}
-                          <RoleBadges roles={profile.project_moderators} />
-                        </Link>
-                      : <span className="project-card-author">{username}</span>}
+                    <div className="project-card-author-row">
+                      {profile?.id
+                        ? <Link className="project-card-author" to={`/profile/${profile.id}`}>
+                            {username}
+                            <RoleBadges roles={profile.project_moderators} />
+                          </Link>
+                        : <span className="project-card-author">{username}</span>}
+                      <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
+                        {project.vote_count ?? 0} Votes
+                      </span>
+                    </div>
                   </div>
                 </article>
               );

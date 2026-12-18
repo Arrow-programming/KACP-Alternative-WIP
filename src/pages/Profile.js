@@ -54,13 +54,13 @@ export default function Profile() {
 
         if (session?.user.id === id) {
           ({ data: projectData, error: projectError } = await supabase.from('projects')
-            .select('id,title,is_published,thumbnail:code->>thumbnail')
+            .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
             .eq('author_id', id)
             .order('created_at', { ascending: false })
           );
         } else {
           ({ data: projectData, error: projectError } = await supabase.from('projects')
-            .select('id,title,is_published,thumbnail:code->>thumbnail')
+            .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
             .eq('author_id', id)
             .eq('is_published', true)
             .order('created_at', { ascending: false })
@@ -91,7 +91,7 @@ export default function Profile() {
               setStarredProjects([]);
             } else {
               const { data: favoriteProjects, error: favoriteProjectsError } = await supabase.from('projects')
-                .select('id,title,is_published,thumbnail:code->>thumbnail')
+                .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
                 .in('id', favoriteIds)
                 .eq('is_published', true);
 
@@ -225,7 +225,23 @@ export default function Profile() {
                     {session?.user.id === profile.id && project.is_published && (
                       <span className="published-badge" title="This project is visible to the public.">Published</span>
                     )}
-                    <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
+                    <div className="project-card-title-row">
+                      <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
+                      <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
+                        {project.vote_count ?? 0}
+                      </span>
+                    </div>
+                    <div className="project-card-meta" aria-label="Program stats">
+                      {project.created_at && (
+                        <time dateTime={project.created_at}>
+                          {new Date(project.created_at).toLocaleDateString(undefined, {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        </time>
+                      )}
+                    </div>
                   </div>
                 </article>
               ))}
