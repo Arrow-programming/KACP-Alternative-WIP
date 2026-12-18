@@ -8,6 +8,7 @@ import Editor from './pages/Editor'
 import Project from './pages/Project'
 import Profile from './pages/Profile'
 import EditProfile from './pages/EditProfile'
+import Subscriptions from './pages/Subscriptions'
 import Notifications from './pages/Notifications'
 import DarkModeBtn from './components/DarkModeButton'
 
@@ -202,6 +203,7 @@ function AppContent() {
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
+        <Route path="/subscriptions/:id" element={<Subscriptions />} />
       </Routes>
       {isNotificationsOpen && (
         <Routes location={location}>

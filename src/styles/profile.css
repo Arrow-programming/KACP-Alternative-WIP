@@ -38,6 +38,14 @@
   overflow-wrap: anywhere;
 }
 
+.profile-subscribe {
+  min-width : 9em;
+  transition : width 0.5 ease;
+}
+.profile-subscribe:hover {
+  width : fit-content;
+}
+
 .profile-edit-link {
   margin-left: auto;
   flex: 0 0 auto;
