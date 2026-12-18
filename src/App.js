@@ -5,6 +5,7 @@ import { supabase } from './lib/supabase'
 import ProfileAvatar from './components/ProfileAvatar'
 import Home from './pages/Home'
 import Editor from './pages/Editor'
+import EditorPJS from './pages/EditorPJS'
 import Project from './pages/Project'
 import Profile from './pages/Profile'
 import EditProfile from './pages/EditProfile'
@@ -171,7 +172,8 @@ function AppContent() {
       <Nav />
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<Home />} />
-        <Route path="/new" element={<Editor />} />
+        <Route path="/new/html" element={<Editor />} />
+        <Route path="/new/pjs" element={<EditorPJS />} />
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
