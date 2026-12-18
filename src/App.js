@@ -158,12 +158,23 @@ function Nav() {
   )
 }
 
-function Footer () {
-  // Temporary Footer Component
+function Footer() {
   return (
     <footer className="site-footer">
-      Add Content Here<br />
-       - Peregrine
+      <p>
+        <strong>KACL</strong> — Open-source community coding platform (MIT License).
+      </p>
+      <p>
+        
+        <a href="https://github.com/Arrow-programming/KACP-Alternative-WIP"
+          target="_blank"
+          rel="noopener noreferrer">
+          GitHub
+        </a>
+      </p>
+      <p className="footer-disclaimer">
+        Independent community project. Not affiliated with or endorsed by Khan Academy.
+      </p>
     </footer>
   );
 }
