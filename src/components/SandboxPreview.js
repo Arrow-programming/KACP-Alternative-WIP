@@ -65,7 +65,10 @@ window.addEventListener('message', async event => {
 </script>`
 
   const isSingleFile = format === 'single'
-  const doc = isSingleFile ? source : `<!doctype html><html><head><style>${css}</style></head>
+  const base = `${window.location.origin}${import.meta.env.BASE_URL}`
+  const doc = isSingleFile
+    ? addToHead(source, `<base href="${base}">`)
+    : `<!doctype html><html><head><base href="${base}"><style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`
 
   useImperativeHandle(ref, () => ({
@@ -73,7 +76,6 @@ window.addEventListener('message', async event => {
       if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.')
       const { default: html2canvasSource } = await import('html2canvas/dist/html2canvas.min.js?raw')
       const safeHtml2canvasSource = html2canvasSource.replace(/<\/script/gi, '<\\/script')
-      const base = `${window.location.origin}${import.meta.env.BASE_URL}`
       const captureDocument = isSingleFile
         ? addToHead(source, `<base href="${base}"><script>${safeHtml2canvasSource}</script>${captureScript}`)
         : `<!doctype html><html><head><base href="${base}"><style>${css}</style>
@@ -150,7 +152,7 @@ window.addEventListener('message', async event => {
   return (
     <iframe
       title="Project preview"
-      sandbox="allow-scripts"
+      sandbox="allow-scripts allow-same-origin"
       srcDoc={doc}
       style={{ width: '100%', height: '100%', border: 0, background: '#fff' }}
     />

@@ -21,5 +21,11 @@ export default defineConfig({
   devtools: {
     apply: 'serve',
   },
+  server: {
+    forwardConsole: {
+      unhandledErrors: true,
+      logLevels: ['log', 'info', 'warn', 'error', 'debug'],
+    },
+  },
   plugins: [jsWithJsx, react()],
 })
