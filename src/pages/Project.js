@@ -7,7 +7,7 @@ import MentionTextarea from '../components/MentionTextarea';
 import ProfileAvatar from '../components/ProfileAvatar';
 import RoleBadges from '../components/RoleBadges';
 import SandboxPreview from '../components/SandboxPreview';
-import CodeEditor from '../components/CodeEditor';
+import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 

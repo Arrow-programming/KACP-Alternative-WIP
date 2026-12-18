@@ -1,15 +1,20 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+
 import CodeMirror from '@uiw/react-codemirror';
 import { html as htmlLang } from '@codemirror/lang-html';
-import CommentThread from './CommentThread';
-import MentionTextarea from './MentionTextarea';
-import ProfileAvatar from './ProfileAvatar';
-import RoleBadges from './RoleBadges';
-import SandboxPreview from './SandboxPreview';
-import { signIn, useAuth } from '../lib/AuthContext';
-import { supabase } from '../lib/supabase';
-import { hostDataUrl } from '../lib/storage';
+
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+
+
+import CommentThread from '../CommentThread';
+import MentionTextarea from '../MentionTextarea';
+import ProfileAvatar from '../ProfileAvatar';
+import RoleBadges from '../RoleBadges';
+import SandboxPreview from '../SandboxPreview';
+
+import { signIn, useAuth } from '../../lib/AuthContext';
+import { supabase } from '../../lib/supabase';
+import { hostDataUrl } from '../../lib/storage';
 
 // Buttons
 import SettingsButton from './Buttons/SettingsButton';
@@ -18,6 +23,9 @@ import RestartButton from './Buttons/RestartButton';
 import SpinoffButton from './Buttons/SpinoffButton';
 import SaveButton from './Buttons/SaveButton';
 
+// Save
+
+import saveProgram from './save-program';
 
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
@@ -42,6 +50,8 @@ function toSingleHtml(code) {
 </html>`;
 }
 
+
+
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
   
   const { session } = useAuth();
@@ -65,82 +75,25 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     setPreviewVersion(version => version + 1);
   }
 
-  async function saveProgram(shouldSaveAsSpinOff = false) {
-    if (!session) {
-      setSaveProjectError('Sign in before saving this program.');
-      return;
-    }
-    if (!editorReady) {
-      setSaveProjectError('The program editor is still loading.');
-      return;
-    }
+  function save (spinoff = false) {
+    return saveProgram({
+      session,
+      project,
+      supabase,
 
-    setSavingProject(true);
-    setSaveProjectError('');
-    setSaveProjectStatus('');
+      previewRef,
+      editorTitle,
+      liveCode,
+      shouldSaveAsSpinOff: spinoff,
 
-    try {
-      const capturedThumbnail = await previewRef.current?.captureThumbnail();
-      if (!capturedThumbnail) throw new Error('Could not capture the program preview.');
-      const thumbnail = await hostDataUrl('thumbnails', capturedThumbnail);
-      let title = editorTitle.trim() || project.title;
-      const code = { ...liveCode, thumbnail };
-
-      if (shouldSaveAsSpinOff) {
-        setSaveProjectError('');
-        setSaveProjectStatus('Your changes have been saved as a new unpublished spin-off.');
-
-        if (/^Spin-off of "(.*)"$/.test(project.title)) title = project.title;
-        else title = `Spin-off of "${project.title}"`;
-        setEditorTitle(title);
-        const { data, error: insertError } = await supabase.from('projects')
-          .insert({
-            author_id: session.user.id,
-            parent_project_id: project.id,
-            title,
-            code,
-            is_published: false,
-          })
-          .select('id')
-          .single();
-
-        if (insertError) throw new Error(insertError.message);
-        navigate(`/project/${data.id}`);
-        return;
-      }
-
-      if (project.newly_made) {
-        const { data, error } = await supabase.from('projects')
-          .insert({
-            author_id: session.user.id,
-            title,
-            code,
-            is_published: false,
-          })
-          .select().single();
-        if (error) throw new Error(`Couldn’t save project: ${error.message}`);
-        navigate(`/project/${data.id}`);
-        return;
-      } else {
-        const { data, error: updateError } = await supabase.from('projects')
-          .update({ title, code, is_published: project.is_published })
-          .eq('id', project.id)
-          .eq('author_id', session.user.id)
-          .select('id')
-          .maybeSingle();
-
-        if (updateError) throw new Error(updateError.message);
-        if (!data) throw new Error('The program was not saved. You may not have permission to edit it.');
-      }
-
-      setProject(current => ({ ...current, title, code }));
-      setSaveProjectStatus('Saved!');
-    } catch (saveError) {
-      console.log(saveError);
-      setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError));
-    } finally {
-      setSavingProject(false);
-    }
+      setSavingProject,
+      setSaveProjectError,
+      setSaveProjectStatus,
+      setProject,
+      editorReady,
+      hostDataUrl,
+      navigate,
+    });
   }
 
   return (
@@ -202,12 +155,16 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       </section>
 
       <div className="project-action-bar">
+        
         <HelpRequestButton userId={currentUserId} project={project} openHelpRequests={openHelpRequests}/>
         <SettingsButton userId={currentUserId} project={project} openSettings={openSettings}/>
+
         <div className="project-action-right">
+
           <RestartButton restartProgram={restartProgram}/>
-          <SpinoffButton project={project} editorReady={editorReady} saveProgram={saveProgram}/>
-          <SaveButton userId={currentUserId} project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={saveProgram}/>
+          <SpinoffButton project={project} editorReady={editorReady} saveProgram={save}/>
+          <SaveButton userId={currentUserId} project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={save}/>
+
         </div>
       </div>
 
