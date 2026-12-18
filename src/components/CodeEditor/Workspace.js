@@ -3,6 +3,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import SandboxPreview from '../SandboxPreview';
 import { html as htmlLang } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
+import FullscreenButton from './Buttons/FullscreenButton';
 
 export default function Workspace({ type, data }) {
   const editorTitle = data.editorTitle;
@@ -49,6 +50,9 @@ export default function Workspace({ type, data }) {
       <section className="workspace-panel preview-panel" aria-label="Preview">
         <div className="panel-heading">
           <div className="panel-title">Preview</div>
+          {type === "html" && (
+            <FullscreenButton html={editedSource} disabled={!editorReady} />
+          )}
         </div>
         <div className="preview-frame">
           <SandboxPreview
