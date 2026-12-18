@@ -3,10 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeMirror from '@uiw/react-codemirror';
 import { html as htmlLang } from '@codemirror/lang-html';
 import CommentThread from '../components/CommentThread';
-import MentionTextarea from '../components/MentionTextarea';
-import ProfileAvatar from '../components/ProfileAvatar';
-import RoleBadges from '../components/RoleBadges';
-import SandboxPreview from '../components/SandboxPreview';
+import Comment from '../components/Comment';
 import CodeEditor from '../components/CodeEditor';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
@@ -759,7 +756,28 @@ export default function Project() {
                   ? replyTo
                     ? null
                     : (discussionTab !== 'help' || canStartHelpRequest)
-                      ? <form className="comment-composer" onSubmit={submitComment}>
+                      ? <Comment
+                        profile={{ avatar_url: session.user.user_metadata?.picture }}
+                        comment={{ author_id: session.user.id }}
+                        isForm
+                        form={{
+                          formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
+                            discussionTab === 'help' ? 'Request help' : 'Add a comment'),
+                          formAriaLabel: discussionTab === 'questions' ? 'Ask a question' : (
+                            discussionTab === 'help' ? 'Request help' : 'Write a comment'),
+                          formId: "project-comment-input",
+                          formPlaceholder: discussionTab === 'questions' ? 'Ask a question…' : (
+                            discussionTab === 'help' ? 'Describe what you need help with…' : 'Write a comment…'),
+                          onSubmit: submitComment,
+                          onCancel: null,
+                          onTextChange: setCommentText,
+                          text: commentText,
+                          submitting: submittingComment
+                        }}
+                        reply={{}}
+                      />
+                      
+                      /*<form className="comment-composer" onSubmit={submitComment}>
                         <ProfileAvatar
                           avatarUrl={session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture}
                           size="comment"
@@ -790,7 +808,7 @@ export default function Project() {
                             {submittingComment ? 'Posting…' : 'Post'}
                           </button>
                         </div>
-                      </form>
+                      </form>*/
                       : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
                   : <button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in</button>}
                 {!discussionLoadError && !commentsLoading && threads.length > 0 && (
