@@ -897,7 +897,7 @@ export default function Project() {
                   <li>If you encounter an inflammatory post, do <strong>not</strong> engage with it; simply flag it and move on.</li>
                 </ul>
                 Religious expression is allowed on __NAME__; just remember to be respectful about it.
-                <br /><br />
+                <p />
                 <h2 id="2dg">2. Discussion Guidelines</h2>
 
                 <h3 id="2dg-respectful">Keep all discussions respectful.</h3>
@@ -922,7 +922,7 @@ export default function Project() {
                   <li>The Show and Tell forum is specifically intended for sharing and promoting your own projects and creations.</li>
                 </ul>
                 When making a suggestion, you may link to an example project or tutorial if it is relevant to the discussion; this does not count as unsolicited advertising. Do not use these exceptions as an excuse to spam or repeatedly promote your content.
-                <br /><br />
+                <p />
                 <h2 id="3pg">3. Project Guidelines</h2>
 
                 <h3 id="3pg-respectful">Keep all projects respectful.</h3>
@@ -946,15 +946,15 @@ export default function Project() {
                 </ul>
 
                 <h2 id="4tg">4. Tutorial Guidelines</h2>
-                <br />
+                <p />
                 Left blank for now. It is undecided whether this site will have tutorials as a native feature.
 
-                <br /><br />
+                <p />
                 <h2 id="5ai">5. AI Content</h2>
                 <br />
                 AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it.
-                <br /><br />
-                Things AI CAN do
+                <p />
+                <b>Things AI CAN do</b>
                 <ul>
                   <li>Explain code, functions, and programming concepts.</li>
                   <li>Help users understand and fix errors in their code.</li>
@@ -965,7 +965,7 @@ export default function Project() {
                   <li>Provide examples that users can learn from.</li>
                   <li>Help users optimize code and improve performance.</li>
                 </ul>
-                Things AI SHOULDN'T do
+                <b>Things AI SHOULDN'T do</b>
                 <ul>
                   <li>Generate entire projects for users to publish as their own work.</li>
                   <li>Replace the user's effort in learning and understanding code.</li>
