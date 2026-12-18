@@ -1,0 +1,49 @@
+.subscriptions-page {
+  padding: 28px 0 80px;
+}
+
+.subscriptions-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 25px;
+  padding: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--bigger-radius);
+  background: var(--surface);
+  box-shadow: 0 0 10px var(--shadow);
+}
+.subscription-placard {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0px;
+  border-top: 1px solid var(--border);
+  width: 100%;
+  height: fit-content;
+  padding: 2em 0.5em;
+}
+.subscription-placard:first {
+  border-top: none;
+}
+.subscription-placard div {
+  display: flex;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  width : calc(100% - 6em);
+}
+
+.subscription-placard .unsub {
+  width: 0em;
+
+  background: none;
+  border: none;
+  color: var(--ink);
+}
+.subscription-placard .unsub:hover {
+  opacity: 0.5;
+}

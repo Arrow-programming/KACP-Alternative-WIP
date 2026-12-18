@@ -1,0 +1,130 @@
+.editor-page {
+  min-height: calc(100vh - 72px);
+  padding: 18px max(3vw, 20px) 28px;
+  background: #fff;
+}
+
+.editor-workspace {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.editor-code-panel,
+.editor-preview-panel {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #d5d8dc;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: none;
+}
+
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+}
+
+.editor-title-input {
+  min-width: 0;
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.editor-title-input:focus {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(139, 187, 146, .2);
+}
+
+.editor-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor-actions .button-primary {
+  margin-top: 0;
+}
+
+.editor-actions button:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+.editor-save-error {
+  margin: 0 14px 10px;
+  color: #b42318;
+  font-size: 12px;
+}
+
+.editor-single-panel {
+  border-top: 1px solid var(--border);
+}
+
+.editor-language-panel {
+  min-width: 0;
+}
+
+.editor-language-label {
+  margin: 0;
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.editor-code-panel .cm-editor {
+  min-height: 360px;
+  max-height: 520px;
+  font-size: 13px;
+}
+
+.editor-code-panel .cm-editor.cm-focused {
+  outline: none;
+}
+
+.editor-preview-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.editor-preview-panel {
+  height: min(55vh, 520px);
+  min-height: 360px;
+}
+
+.editor-preview-panel h2 {
+  margin: 0;
+  padding: 12px 15px;
+  border-bottom: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+.editor-preview-panel iframe {
+  min-height: 0;
+  flex: 1;
+}
+
+#restart-icon.spinning {
+  /*This CSS is for the animation that spins the restart button on a program*/
+  animation: spin-restart 0.5s ease-in-out;
+}
+
+@keyframes spin-restart {
+  from {transform: rotate(0deg);}
+  to {transform: rotate(-360deg);}
+}
+

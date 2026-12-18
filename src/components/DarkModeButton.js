@@ -1,18 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react';
 
 // sorry about any comments I make lol I love making them so I can remember and understand what I'm doing - Classic Noah
 
 export default function DarkModeBtn() {
 
   // create states for dark mode
- const [isDark, setIsDark] = useState(
+  const [isDark, setIsDark] = useState(
     () => localStorage.getItem('theme') === 'dark',
-  )
+  );
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDark)
-    localStorage.setItem('theme', isDark ? 'dark' : 'light')
-  }, [isDark])
+    document.documentElement.classList.toggle('dark', isDark);
+    localStorage.setItem('theme', isDark ? 'dark' : 'light');
+  }, [isDark]);
  
 
   return (
@@ -31,5 +31,5 @@ export default function DarkModeBtn() {
           <path d="M20.8 14.2A8.5 8.5 0 0 1 9.8 3.2a8.5 8.5 0 1 0 11 11Z" />
         </svg>
     </button>
-  )
+  );
 }
