@@ -9,6 +9,7 @@ import RoleBadges from './RoleBadges'
 import SandboxPreview from './SandboxPreview'
 import { signIn, useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+import { hostDataUrl } from '../lib/storage'
 
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles
@@ -209,8 +210,9 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     setSaveProjectStatus('');
 
     try {
-      const thumbnail = await previewRef.current?.captureThumbnail();
-      if (!thumbnail) throw new Error('Could not capture the program preview.');
+      const capturedThumbnail = await previewRef.current?.captureThumbnail();
+      if (!capturedThumbnail) throw new Error('Could not capture the program preview.');
+      const thumbnail = await hostDataUrl('thumbnails', capturedThumbnail);
       let title = editorTitle.trim() || project.title;
       const code = { ...liveCode, thumbnail };
 
@@ -245,11 +247,9 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
             is_published: false,
           })
           .select().single()
-        if (error) {
-          setSaveError(`Couldn’t save project: ${error.message}`)
-          return
-        }
+        if (error) throw new Error(`Couldn’t save project: ${error.message}`)
         navigate(`/project/${data.id}`)
+        return
       } else {
         const { data, error: updateError } = await supabase.from('projects')
           .update({ title, code, is_published: project.is_published })
