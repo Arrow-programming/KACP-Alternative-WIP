@@ -270,6 +270,11 @@ button {
   background: var(--primary-hover);
   color: #fff;
 }
+.button-primary:disabled {
+  background: var(--primary-hover);
+  color: #fff;
+  cursor : not-allowed;
+}
 
 .nav-auth {
   border: 0;

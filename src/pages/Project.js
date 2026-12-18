@@ -90,6 +90,9 @@ export default function Project() {
   const discussionSectionRef = useRef(null)
   const currentUserId = session?.user.id ?? null
   const projectId = project?.id
+  // const votes = project?.votes ?? []; (contains users that )
+  // const vote_count = votes.length || 0;
+  const [voted, setVoted] = useState(false);
   const canDiscuss = Boolean(project?.is_published)
   const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId)
   const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`
@@ -239,6 +242,11 @@ export default function Project() {
     } catch (signInError) {
       setDiscussionActionError(signInError instanceof Error ? signInError.message : String(signInError))
     }
+  }
+
+  async function voteUpProject () {
+    console.log("Test");
+    setVoted(true);
   }
 
   async function submitComment(event) {
@@ -553,6 +561,14 @@ export default function Project() {
       
       {project.is_published && (
         <section className="project-lower-section">
+          <div className="project-visitor-actions">
+            <button 
+              className='button-primary' 
+              disabled={voted} 
+              onClick={voteUpProject}>
+              {(!voted ? "Vote Up" : "Voted Up!") + " • " + 0}
+            </button>
+          </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (
               <button

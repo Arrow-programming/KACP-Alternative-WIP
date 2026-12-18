@@ -337,6 +337,14 @@
   margin-top: 24px;
 }
 
+.project-visitor-actions {
+  display: flex;
+  justify-content: center;
+  gap : 24px;
+  overflow-x: auto;
+  border : none;
+}
+
 .project-main-tabs {
   display: flex;
   justify-content: center;
