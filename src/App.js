@@ -165,14 +165,13 @@ function Footer() {
         <strong>KACL</strong> — Open-source community coding platform (MIT License).
       </p>
       <p>
-        GitHub Repository
-        </a>
-        {' · '}
-        <a
-          href="https://github.com/Arrow-programming/KACP-Alternative-WIP"
+        
+        <a href="https://github.com/Arrow-programming/KACP-Alternative-WIP"
           target="_blank"
-          rel="noopener noreferrer"
-        >
+          rel="noopener noreferrer">
+          GitHub
+        </a>
+      </p>
       <p className="footer-disclaimer">
         Independent community project. Not affiliated with or endorsed by Khan Academy.
       </p>
