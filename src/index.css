@@ -16,6 +16,9 @@
   --border: #dce8e0;
   --surface: #fff;
 
+  --warning: #865900;
+  --success: #267a45;
+
   /* For dark mode */
   --dark-bg: #0e1714;
   --dark-surface: #17231f;
@@ -498,12 +501,19 @@ button {
   color: #3266bd;
 }
 
-.draft-badge {
+.unpublished-badge, .published-badge {
   display: inline-block;
   margin-bottom: 7px;
-  color: #865900;
   font-size: 12px;
   font-weight: 700;
+}
+
+.unpublished-badge {
+  color: var(--warning);
+}
+
+.published-badge {
+  color: var(--success);
 }
 
 .project-workspace {
@@ -2296,8 +2306,12 @@ button {
   color: #9abaff;
 }
 
-:root.dark .draft-badge {
+:root.dark .unpublished-badge {
   color: var(--dark-warning);
+}
+
+:root.dark .published-badge {
+  color: var(--dark-success);
 }
 
 :root.dark .panel-title,

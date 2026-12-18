@@ -200,7 +200,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       <Link className="back-link" to="/">Browse</Link>
       <section className="project-heading">
         <div>
-          {!project.newly_made && !project.is_published && <span className="draft-badge" title="This project is not visible to the public. Go to the settings to publish it!">Unpublished</span>}
+          {!project.newly_made && !project.is_published && <span className="unpublished-badge" title="This project is not visible to the public. Go to the settings to publish it!">Unpublished</span>}
           <h1>{project?.title ?? "New Project"}</h1>
           <Link className="project-byline" to={`/profile/${project?.author_id}`}>
             {getProfile(project?.profiles)?.username || 'Member'}

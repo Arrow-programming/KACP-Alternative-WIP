@@ -46,11 +46,23 @@ export default function Profile() {
         }
 
         setProfile(data)
-        const { data: projectData, error: projectError } = await supabase.from('projects')
-          .select('id,title,thumbnail:code->>thumbnail')
-          .eq('author_id', id)
-          .eq('is_published', true)
-          .order('created_at', { ascending: false })
+
+        let projectData, projectError;
+
+        if (session?.user.id === id) {
+          ({ data: projectData, error: projectError } = await supabase.from('projects')
+            .select('id,title,is_published,thumbnail:code->>thumbnail')
+            .eq('author_id', id)
+            .order('created_at', { ascending: false })
+          )
+        } else {
+          ({ data: projectData, error: projectError } = await supabase.from('projects')
+            .select('id,title,is_published,thumbnail:code->>thumbnail')
+            .eq('author_id', id)
+            .eq('is_published', true)
+            .order('created_at', { ascending: false })
+          )
+        }
 
         if (!active) return
         if (projectError) {
@@ -71,7 +83,7 @@ export default function Profile() {
 
     void loadProfile()
     return () => { active = false }
-  }, [id])
+  }, [id, session]);
 
   if (loading || loadedId !== id) {
     return <main className="profile-page"><p className="state-message">Loading profile…</p></main>
@@ -112,6 +124,12 @@ export default function Profile() {
                     {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
                   </Link>
                   <div className="project-card-details">
+                    {session?.user.id === profile.id && !project.is_published && (
+                      <span className="unpublished-badge" title="This project is not visible to the public. Go into the project and into to the settings to publish it!">Unpublished</span>
+                    )}
+                    {session?.user.id === profile.id && project.is_published && (
+                      <span className="published-badge" title="This project is visible to the public.">Published</span>
+                    )}
                     <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
                   </div>
                 </article>
