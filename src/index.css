@@ -590,6 +590,152 @@ button {
   stroke-linejoin: round;
 }
 
+.project-settings-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(22, 28, 38, 0.48);
+}
+
+.project-settings-modal {
+  width: min(440px, 100%);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: 0 16px 48px rgba(22, 28, 38, 0.22);
+}
+
+.project-settings-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.project-settings-heading h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.discrete-btn {
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #59616e;
+  cursor: pointer;
+}
+
+.project-settings-close {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  
+}
+
+.discrete-btn:hover {
+  background: #f1f3f6;
+}
+
+.project-settings-close svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.project-settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 20px;
+}
+
+.project-settings-form > input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+}
+
+.project-settings-visibility {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.project-settings-visibility span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.project-settings-visibility small {
+  color: #697180;
+}
+
+.project-settings-visibility input {
+  width: 18px;
+  height: 18px;
+}
+
+.project-settings-error {
+  margin: 0;
+  color: var(--dark-error);
+}
+
+.project-settings-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.project-settings-actions .button-primary {
+  margin-top: 0;
+}
+
+.project-delete-button {
+  margin-right: auto;
+  max-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--dark-error);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--dark-error);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+
+
+.project-delete-button:hover:not(:disabled) {
+  background: #fff1f0;
+}
+
+.project-delete-button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
 .project-reload-action:disabled {
   cursor: not-allowed;
   opacity: .55;
@@ -1663,6 +1809,7 @@ button {
   color: #59667a;
   font-size: 13px;
   font-weight: 700;
+  max-height: 40px;
 }
 
 .button-secondary:hover {
@@ -1808,7 +1955,7 @@ button {
 
 @keyframes spin-restart {
   from {transform: rotate(0deg);}
-  to {transform: rotate(360deg);}
+  to {transform: rotate(-360deg);}
 }
 
 @media (max-width: 760px) {
