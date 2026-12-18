@@ -245,7 +245,10 @@ export default function Project() {
   }
 
   async function voteUpProject () {
-    console.log("Test");
+
+    /// @ARROW you can use this function or change it
+
+    console.log("Voted up");
     setVoted(true);
   }
 
@@ -466,6 +469,21 @@ export default function Project() {
     )
   }
 
+  function VoteUpButton ({userId, project, voted, vote_count}) {
+    const isAuthor = userId === project.author_id;
+    return (
+      <button 
+        className='button-primary' 
+        disabled={voted || isAuthor} 
+        onClick={voteUpProject}>
+        {
+          isAuthor && "Votes • " + vote_count || 
+          (!voted ? "Vote Up" : "Voted Up!") + " • " + vote_count
+        }
+      </button>
+    );
+  }
+
   return (
     <main className="project-page">
       {settingOpen && (
@@ -562,12 +580,7 @@ export default function Project() {
       {project.is_published && (
         <section className="project-lower-section">
           <div className="project-visitor-actions">
-            <button 
-              className='button-primary' 
-              disabled={voted} 
-              onClick={voteUpProject}>
-              {(!voted ? "Vote Up" : "Voted Up!") + " • " + 0}
-            </button>
+            <VoteUpButton userId={currentUserId} project={project} voted={voted} vote_count={0}/>
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (
