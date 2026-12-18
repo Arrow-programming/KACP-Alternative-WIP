@@ -216,9 +216,10 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
       if (shouldSaveAsSpinOff) {
         setSaveProjectError('')
-        setSaveProjectStatus('Your changes have been saved as a new public spin-off.')
+        setSaveProjectStatus('Your changes have been saved as a new unpublished spin-off.')
 
-        title = `Spin-off of "${project.title}"`;
+        if (/^Spin-off of "(.*)"$/.test(project.title)) title = project.title;
+        else title = `Spin-off of "${project.title}"`;
         setEditorTitle(title);
         const { data, error: insertError } = await supabase.from('projects')
           .insert({
