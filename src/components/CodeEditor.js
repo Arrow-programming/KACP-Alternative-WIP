@@ -300,15 +300,10 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       </section>
 
       <div className="project-action-bar">
-        
         <HelpRequestButton userId={currentUserId} project={project} openHelpRequests={openHelpRequests}/>
-
         <SettingsButton userId={currentUserId} project={project} openSettings={openSettings}/>
-        
         <div className="project-action-right">
-          
           <RestartButton restartProgram={restartProgram}/>
-
           {project?.is_published && (
             <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
               Spin-off

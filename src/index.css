@@ -8,6 +8,9 @@
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
   font-weight: 400;
+  --radius: 9px;
+  --bigger-radius: 18px;
+
   --ink: #092328;
   --muted: #58716c;
   --primary: #2A835F;
@@ -15,6 +18,7 @@
   --mint: #8BBB92;
   --border: #dce8e0;
   --surface: #fff;
+  --shadow: rgba(34, 57, 91, .11);
 
   --warning: #865900;
   --success: #267a45;
@@ -25,6 +29,7 @@
   --dark-surface-hover: #1d2c27;
   --dark-surface-code: #111b18;
   --dark-border: #2c4038;
+  --dark-shadow: rgba(0, 0, 0, .3);
 
   --dark-ink: #e7f0ec;
   --dark-muted: #a6b7b0;
@@ -255,7 +260,7 @@ button {
 .button-primary {
   padding: 10px 16px;
   border: 0;
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: var(--primary);
   color: #fff;
 }
@@ -333,7 +338,7 @@ button {
 .project-controls select {
   padding: 9px 12px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius);
   outline: none;
   background: var(--surface);
   color: var(--ink);
@@ -376,14 +381,15 @@ button {
   flex-direction: column;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius);
   background: var(--surface);
+  box-shadow: 0 0 10px var(--shadow);
   transition: transform .18s ease, box-shadow .18s ease;
 }
 
 .project-card:hover {
   transform: translateY(-3px);
-  box-shadow: 0 12px 30px rgba(34, 57, 91, .08);
+  box-shadow: 0 12px 30px var(--shadow);
 }
 
 .project-card-preview {
@@ -537,7 +543,7 @@ button {
   margin-left: auto;
   padding: 5px 8px;
   border: 1px solid #d5d8dc;
-  border-radius: 4px;
+  border-radius: var(--radius);
   color: var(--ink);
   font: inherit;
 }
@@ -574,7 +580,7 @@ button {
   gap: 8px;
   padding: 8px 14px;
   border: 1px solid #b6bbc3;
-  border-radius: 4px;
+  border-radius: var(--radius);
   background: #fff;
   color: #356dff;
   font: inherit;
@@ -614,7 +620,7 @@ button {
 .project-settings-modal {
   width: min(440px, 100%);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 0 16px 48px rgba(22, 28, 38, 0.22);
 }
@@ -634,7 +640,7 @@ button {
 
 .discrete-btn {
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius);
   background: transparent;
   color: #59616e;
   cursor: pointer;
@@ -675,7 +681,7 @@ button {
   min-height: 40px;
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius);
   font: inherit;
 }
 
@@ -686,7 +692,7 @@ button {
   gap: 16px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
@@ -726,7 +732,7 @@ button {
   max-height: 40px;
   padding: 8px 12px;
   border: 1px solid var(--dark-error);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--dark-error);
   cursor: pointer;
@@ -838,9 +844,9 @@ button {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 13px;
+  border-radius: var(--radius);
   background: var(--surface);
-  box-shadow: 0 4px 16px rgba(34, 57, 91, .035);
+  box-shadow: 0 4px 16px var(--shadow);
 }
 
 .panel-heading {
@@ -871,7 +877,7 @@ button {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 13px;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 
@@ -912,7 +918,7 @@ button {
   margin-top: 28px;
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 3px;
+  border-radius: var(--radius);
   background: var(--surface);
 }
 .discussion-tabs {
@@ -1009,7 +1015,7 @@ button {
   overflow: auto;
   padding: 5px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: #fff;
   box-shadow: 0 8px 22px rgba(23, 35, 54, .14);
 }
@@ -1020,7 +1026,7 @@ button {
   gap: 9px;
   padding: 7px 9px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--ink);
   text-align: left;
@@ -1216,7 +1222,7 @@ button {
   gap: 10px;
   padding: 12px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: #fff;
   box-shadow: 0 8px 22px rgba(23, 35, 54, .14);
   color: var(--ink);
@@ -1341,7 +1347,7 @@ button {
   width: 100%;
   min-height: 82px;
   border: 2px solid #356dff;
-  border-radius: 5px;
+  border-radius: var(--radius);
   background: #fff;
   color: #30343b;
   font: inherit;
@@ -1362,7 +1368,7 @@ button {
 .thread-reply-actions .button-primary {
   min-width: 92px;
   margin: 0;
-  border-radius: 5px;
+  border-radius: var(--radius);
   background: #356dff;
 }
 
@@ -1591,8 +1597,9 @@ button {
   gap: 25px;
   padding: 32px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--bigger-radius);
   background: var(--surface);
+  box-shadow: 0 0 10px var(--shadow);
 }
 
 .profile-details {
@@ -1676,7 +1683,7 @@ button {
   margin: 8px auto 0;
   padding: 32px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: 0 8px 30px rgba(34, 57, 91, .04);
 }
@@ -1754,7 +1761,7 @@ button {
   gap: 7px;
   padding: 10px 8px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: #fff;
   color: #657187;
   font-size: 11px;
@@ -1814,12 +1821,13 @@ button {
   justify-content: center;
   padding: 10px 16px;
   border: 1px solid var(--border);
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: #fff;
   color: #59667a;
   font-size: 13px;
   font-weight: 700;
   max-height: 40px;
+  box-shadow: 0 0 10px var(--shadow);
 }
 
 .button-secondary:hover {
@@ -1856,7 +1864,7 @@ button {
   min-width: 0;
   overflow: hidden;
   border: 1px solid #d5d8dc;
-  border-radius: 3px;
+  border-radius: var(--radius);
   background: var(--surface);
   box-shadow: none;
 }
@@ -1874,7 +1882,7 @@ button {
   flex: 1;
   padding: 10px 12px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   outline: none;
   color: var(--ink);
   font: inherit;
@@ -2277,6 +2285,7 @@ button {
 :root.dark .editor-preview-panel {
   background: var(--dark-surface);
   border-color: var(--dark-border);
+  box-shadow: 0 0 10px var(--dark-shadow);
 }
 
 :root.dark .project-card-preview {
@@ -2285,7 +2294,7 @@ button {
 
 :root.dark .project-card:hover,
 :root.dark .workspace-panel {
-  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
+  box-shadow: 0 8px 24px var(--dark-shadow);
 }
 
 :root.dark .state-error,
