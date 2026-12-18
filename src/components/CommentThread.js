@@ -31,7 +31,7 @@ function formatTimeAgo(value) {
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
-
+// one singular change so that github allows me to pr
 export default function CommentThread({
   comment,
   level = 0,
