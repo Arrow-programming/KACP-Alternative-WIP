@@ -25,8 +25,8 @@ Routes:
 
 Limits:
 
-- 20,000 bytes total per user
-- 20,000 bytes per object
+- 10,000,000 bytes (10 MB) total per user
+- 10,000,000 bytes per object
 - 128 objects per user
 - 2 GiB global free-space reserve
 
