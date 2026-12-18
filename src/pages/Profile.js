@@ -153,28 +153,47 @@ export default function Profile() {
 
   return (
     <>
-      <Nav />
-      <main className="profile-page">
-        <section className="profile-wrapper">
-          <section className="profile-hero">
-            <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
-            <div className="profile-details">
-              <h1>
-              {profile.username || 'New creator'}
-              <RoleBadges roles={profile.project_moderators} />
-            </h1>
-              {profile.bio && <p className="profile-bio">{profile.bio}</p>}
-            {/*<SubscribeButton session={session} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />*/}
-            </div>
-            {session?.user.id === profile.id &&
-              <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
-          </section>
-          <section className="profile-projects">
-            <div className="section-heading">
-              <h2>Programs</h2>
-            </div>
-            {isOwnProfile && (
-            <div className="profile-project-tabs" role="tablist" aria-label="Program visibility">
+    <Nav />
+    <main className="profile-page">
+      <section className="profile-wrapper">
+        <section className="profile-hero">
+          <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
+          <div className="profile-details">
+            <h1>
+            {profile.username || 'New creator'}
+            <RoleBadges roles={profile.project_moderators} />
+          </h1>
+            {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+          {/*<SubscribeButton session={session} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />*/}
+          </div>
+          {session?.user.id === profile.id &&
+            <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
+        </section>
+        <section className="profile-projects">
+          <div className="section-heading">
+            <h2>Programs</h2>
+          </div>
+          {isOwnProfile && (
+          <div className="profile-project-tabs" role="tablist" aria-label="Program visibility">
+            <button
+              type="button"
+              className={`profile-project-tab${projectTab === 'all' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'all'}
+              onClick={() => setProjectTab('all')}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              className={`profile-project-tab${projectTab === 'published' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'published'}
+              onClick={() => setProjectTab('published')}
+            >
+              Published
+            </button>
+            
               <button
                 type="button"
                 className={`profile-project-tab${projectTab === 'all' ? ' is-active' : ''}`}
