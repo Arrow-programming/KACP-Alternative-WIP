@@ -1,6 +1,13 @@
 import { avatarPresets } from '../lib/avatars';
 import { Link } from 'react-router-dom';
-
+const legacyMap = {
+  orbit: 'leafBlue',
+  spark: 'leafYellow',
+  leaf: 'leafGreen',
+  diamond: 'leafPurple',
+  flower: 'leafRed',
+  wave: 'leafBlue',
+};
 export default function ProfileAvatar({
   avatarUrl,
   size = 'small',
@@ -8,7 +15,11 @@ export default function ProfileAvatar({
   profileId,
   link,
 }) {
-  const presetId = avatarUrl?.startsWith('shape:') ? avatarUrl.slice('shape:'.length) : '';
+  const presetId = avatarUrl?.startsWith('image:')
+  ? avatarUrl.slice('image:'.length)
+  : avatarUrl?.startsWith('shape:')
+    ? legacyMap[avatarUrl.slice('shape:'.length)]
+    : '';
   const preset = avatarPresets.find(option => option.id === presetId) ?? avatarPresets[0];
   const imageUrl = avatarUrl && /^https?:\/\//i.test(avatarUrl) ? avatarUrl : null;
   const linkTo = typeof link === 'string'
@@ -24,11 +35,8 @@ export default function ProfileAvatar({
         ? { to: linkTo, 'aria-label': 'View profile' }
         : { 'aria-hidden': 'true' })}
       className={`profile-avatar profile-avatar-${size}`}
-      style={{ backgroundColor: preset.color }}
     >
-      {imageUrl
-        ? <img src={imageUrl} alt="" />
-        : <svg viewBox="0 0 64 64" focusable="false"><path d={preset.shape} /></svg>}
+      <img src={imageUrl ?? preset.src} alt="" />
     </AvatarElement>
   );
 }
