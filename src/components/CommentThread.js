@@ -58,7 +58,12 @@ export default function CommentThread({
       className="comment-thread"
       style={{ '--thread-level': Math.min(level, 4) }}
     >
-      <ProfileAvatar avatarUrl={profile?.avatar_url} size="comment" />
+      <ProfileAvatar
+        avatarUrl={profile?.avatar_url}
+        size="comment"
+        isLink
+        profileId={comment.author_id}
+      />
       <div className="comment-main">
         <header className="comment-header">
           <Link to={`/profile/${comment.author_id}`}>
