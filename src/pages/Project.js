@@ -79,6 +79,9 @@ export default function Project() {
   const [submittingComment, setSubmittingComment] = useState(false)
   const [pendingVote, setPendingVote] = useState('')
   const [deletingCommentId, setDeletingCommentId] = useState('')
+  const [editingCommentId, setEditingCommentId] = useState('')
+  const [editingCommentText, setEditingCommentText] = useState('')
+  const [submittingEdit, setSubmittingEdit] = useState(false)
   const [previewVersion, setPreviewVersion] = useState(0)
   const [spinning, setSpinning] = useState(false)//For the restart icon spinning
   const [settingOpen, setSettingOpen] = useState(false)
@@ -358,7 +361,7 @@ export default function Project() {
   }
 
   async function deleteComment(comment) {
-    if (!isModerator) return
+    if (!isModerator && comment.author_id !== currentUserId) return
     if (!window.confirm('Delete this comment and its replies?')) return
 
     setDeletingCommentId(comment.id)
@@ -377,6 +380,42 @@ export default function Project() {
       setDiscussionActionError(deleteError instanceof Error ? deleteError.message : String(deleteError))
     } finally {
       setDeletingCommentId('')
+    }
+  }
+
+  async function editComment(comment) {
+    if (comment.author_id !== currentUserId) return
+    setEditingCommentId(comment.id)
+    setEditingCommentText(comment.body)
+  }
+
+  function cancelCommentEdit() {
+    setEditingCommentId('')
+    setEditingCommentText('')
+  }
+
+  async function submitCommentEdit(event, comment) {
+    event.preventDefault()
+    const body = editingCommentText.trim()
+    if (!body || comment.author_id !== currentUserId) return
+
+    setSubmittingEdit(true)
+    setDiscussionActionError('')
+    try {
+      const { error: updateError } = await supabase.from('project_comments')
+        .update({ body })
+        .eq('id', comment.id)
+
+      if (updateError) {
+        setDiscussionActionError(updateError.message)
+      } else {
+        cancelCommentEdit()
+        setDiscussionRefresh(version => version + 1)
+      }
+    } catch (updateError) {
+      setDiscussionActionError(updateError instanceof Error ? updateError.message : String(updateError))
+    } finally {
+      setSubmittingEdit(false)
     }
   }
 
@@ -721,8 +760,12 @@ export default function Project() {
                         key={comment.id}
                         comment={comment}
                         isModerator={isModerator}
+                        currentUserId={currentUserId}
                         pendingVoteId={pendingVote}
                         deletingCommentId={deletingCommentId}
+                        editingCommentId={editingCommentId}
+                        editingCommentText={editingCommentText}
+                        submittingEdit={submittingEdit}
                         replyToId={replyTo?.id}
                         replyText={commentText}
                         replyAvatarUrl={session?.user.user_metadata?.avatar_url || session?.user.user_metadata?.picture}
@@ -736,6 +779,10 @@ export default function Project() {
                         }}
                         onVote={voteOnComment}
                         onDelete={deleteComment}
+                        onEdit={editComment}
+                        onEditTextChange={setEditingCommentText}
+                        onEditSubmit={submitCommentEdit}
+                        onEditCancel={cancelCommentEdit}
                       />
                     ))}
                   </div>)}
