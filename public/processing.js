@@ -8464,6 +8464,22 @@
       }
     };
 
+    /**
+     * Returns the current frame rate (not the current setting).
+     * @returns {number}
+     */
+    p.getFrameRate = function() {
+      return this.__frameRate;
+    };
+
+    /**
+     * Returns the time between the last two frames, in milliseconds.
+     * @returns {number}
+     */
+    p.deltaTime = function() {
+      return curMsPerFrame;
+    };
+
     ////////////////////////////////////////////////////////////////////////////
     // JavaScript event binding and releasing
     ////////////////////////////////////////////////////////////////////////////
@@ -17894,12 +17910,12 @@
       "concat", "constrain", "copy", "cos", "createFont",
       "createGraphics", "createImage", "cursor", "curve", "curveDetail",
       "curvePoint", "curveTangent", "curveTightness", "curveVertex", "day",
-      "degrees", "directionalLight", "disableContextMenu",
+      "degrees", "deltaTime", "directionalLight", "disableContextMenu",
       "dist", "draw", "ellipse", "ellipseMode", "emissive", "enableContextMenu",
       "endCamera", "endDraw", "endShape", "exit", "exp", "expand", "externals",
       "fill", "filter", "floor", "focused", "frameCount", "frameRate", "frustum",
-      "get", "glyphLook", "glyphTable", "green", "height", "hex", "hint", "hour",
-      "hue", "image", "imageMode", "intersect", "join", "key",
+      "get", "getFrameRate", "glyphLook", "glyphTable", "green", "height", "hex",
+       "hint", "hour", "hue", "image", "imageMode", "intersect", "join", "key",
       "keyCode", "keyPressed", "keyReleased", "keyTyped", "lerp", "lerpColor",
       "lightFalloff", "lights", "lightSpecular", "line", "link", "loadBytes",
       "loadFont", "loadGlyphs", "loadImage", "loadPixels", "loadShape",
