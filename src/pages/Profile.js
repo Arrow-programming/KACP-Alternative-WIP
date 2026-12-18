@@ -5,144 +5,148 @@ import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 
-function SubscribeButton ({session, subscribed, subscribers, handleSubscribe}) {
-  const [isHovered, setIsHovered] = useState(false);
-
-  return (
-    session && <button 
-      className="button-primary profile-subscribe"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      disabled={subscribed}
-      onClick={handleSubscribe}>
-        {isHovered ? "Subscribe" : "Subscribers • " + subscribers}
-      </button>
-  );
-}
-
-
 export default function Profile() {
   const { id } = useParams()
   const { session } = useAuth()
   const [profile, setProfile] = useState(null)
-  const [subscribers, setSubscribers] = useState(0)
-  const [subscribed, setSubscribed] = useState(false)
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [loadedId, setLoadedId] = useState()
 
-  async function handleSubscribe () {
-    if (!session) {
-      alert('You must be logged in to subscribe.')
-      return
-    }
-
-    if (session?.user.id === profile?.id) {
-      alert('You cannot subscribe to your own profile.')
-      return
-    }
-
-    /*try {
-      const { data, error: subscribeError } = await supabase.rpc('subscribe_to_profile', {
-        subscriber_id: session.user.id,
-        profile_id: profile.id
-      })
-      data && setSubscribers(data.subscriber_count)
-      data && setSubscribed(data.is_subscribed)
-      subscribeError && setError(subscribeError.message)
-      // Also need to add the profile's ID to the session user's profile so they can keep
-      // track of who they are subscribed to.
-    } catch (error) {
-      setError('Failed to subscribe.')
-    }*/
-  }
-
   useEffect(() => {
-    let active = true
+    let active = true;
+    setProjectTab('all');
 
     async function loadProfile() {
       try {
         if (!id) {
-          setError('This profile link is missing an ID.')
-          setLoading(false)
-          setLoadedId(id)
-          return
+          setError('This profile link is missing an ID.');
+          setLoading(false);
+          setLoadedId(id);
+          return;
         }
 
         const { data, error: profileError } = await supabase.from('profiles')
           .select('id,username,bio,avatar_url,project_moderators(role)')
           .eq('id', id)
-          .maybeSingle()
+          .maybeSingle();
 
-        if (!active) return
+        if (!active) return;
         if (profileError) {
-          setError(profileError.message)
-          setLoading(false)
-          setLoadedId(id)
-          return
+          setError(profileError.message);
+          setLoading(false);
+          setLoadedId(id);
+          return;
         }
         if (!data) {
-          setError('This profile could not be found.')
-          setLoading(false)
-          setLoadedId(id)
-          return
+          setError('This profile could not be found.');
+          setLoading(false);
+          setLoadedId(id);
+          return;
         }
 
         setProfile(data)
-
-        //let subscriber_ids = profile?.subscribers ?? [];
-        //setSubscribed(subscriber_ids.includes(session?.user.id))
-        //setSubscribers(subscriber_ids.length ?? 0);
 
         let projectData, projectError;
 
         if (session?.user.id === id) {
           ({ data: projectData, error: projectError } = await supabase.from('projects')
-            .select('id,title,is_published,thumbnail:code->>thumbnail')
+            .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
             .eq('author_id', id)
             .order('created_at', { ascending: false })
-          )
+          );
         } else {
           ({ data: projectData, error: projectError } = await supabase.from('projects')
-            .select('id,title,is_published,thumbnail:code->>thumbnail')
+            .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
             .eq('author_id', id)
             .eq('is_published', true)
             .order('created_at', { ascending: false })
-          )
+          );
         }
 
-        if (!active) return
+        if (!active) return;
+        let loadError = projectError?.message ?? '';
         if (projectError) {
-          setError(projectError.message)
+          setError(projectError.message);
         } else {
-          setProjects(projectData ?? [])
+          setProjects(projectData ?? []);
         }
-        setError(projectError?.message ?? '')
-        setLoading(false)
-        setLoadedId(id)
+
+        if (session?.user.id === id) {
+          const { data: favoriteRows, error: favoriteError } = await supabase.from('project_favorites')
+            .select('project_id')
+            .eq('user_id', id)
+            .order('created_at', { ascending: false });
+
+          if (!active) return;
+          if (favoriteError) {
+            loadError = favoriteError.message;
+            setError(favoriteError.message);
+          } else {
+            const favoriteIds = (favoriteRows ?? []).map(row => row.project_id);
+            if (favoriteIds.length === 0) {
+              setStarredProjects([]);
+            } else {
+              const { data: favoriteProjects, error: favoriteProjectsError } = await supabase.from('projects')
+                .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+                .in('id', favoriteIds)
+                .eq('is_published', true);
+
+              if (!active) return;
+              if (favoriteProjectsError) {
+                loadError = favoriteProjectsError.message;
+                setError(favoriteProjectsError.message);
+              } else {
+                setStarredProjects(favoriteProjects ?? []);
+              }
+            }
+          }
+        } else {
+          setStarredProjects([]);
+        }
+
+        setError(loadError);
+        setLoading(false);
+        setLoadedId(id);
       } catch (loadError) {
-        if (!active) return
-        setError(`Couldn’t load profile: ${loadError instanceof Error ? loadError.message : String(loadError)}`)
-        setLoading(false)
-        setLoadedId(id)
+        if (!active) return;
+        setError(`Couldn’t load profile: ${loadError instanceof Error ? loadError.message : String(loadError)}`);
+        setLoading(false);
+        setLoadedId(id);
       }
     }
 
-    void loadProfile()
-    return () => { active = false }
+    void loadProfile();
+    return () => { active = false; };
   }, [id, session]);
 
   if (loading || loadedId !== id) {
-    return <main className="profile-page"><p className="state-message">Loading profile…</p></main>
+    return <main className="profile-page"><p className="state-message">Loading profile…</p></main>;
   }
   if (error || !profile) {
     return (
       <main className="profile-page">
         <p className="state-message state-error" role="alert">{error || 'This profile could not be found.'}</p>
       </main>
-    )
+    );
   }
+
+  const isOwnProfile = session?.user.id === profile.id;
+  const visibleProjects = projectTab === 'published'
+    ? projects.filter(project => project.is_published)
+    : projectTab === 'unpublished'
+      ? projects.filter(project => !project.is_published)
+      : projectTab === 'starred'
+        ? starredProjects
+        : projects;
+  const emptyProjectMessage = projectTab === 'published'
+    ? 'No published programs.'
+    : projectTab === 'unpublished'
+      ? 'No unpublished programs.'
+      : projectTab === 'starred'
+        ? 'No starred programs.'
+        : 'No programs.';
 
   return (
     <main className="profile-page">
@@ -164,10 +168,51 @@ export default function Profile() {
           <div className="section-heading">
             <h2>Programs</h2>
           </div>
-          {projects.length === 0
-            ? <p className="state-message">No programs.</p>
+          {isOwnProfile && (
+          <div className="profile-project-tabs" role="tablist" aria-label="Program visibility">
+            <button
+              type="button"
+              className={`profile-project-tab${projectTab === 'all' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'all'}
+              onClick={() => setProjectTab('all')}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              className={`profile-project-tab${projectTab === 'published' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'published'}
+              onClick={() => setProjectTab('published')}
+            >
+              Published
+            </button>
+            
+              <button
+                type="button"
+                className={`profile-project-tab${projectTab === 'unpublished' ? ' is-active' : ''}`}
+                role="tab"
+                aria-selected={projectTab === 'unpublished'}
+                onClick={() => setProjectTab('unpublished')}
+              >
+                Unpublished
+              </button>
+            <button
+              type="button"
+              className={`profile-project-tab${projectTab === 'starred' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'starred'}
+              onClick={() => setProjectTab('starred')}
+            >
+              Starred
+            </button>
+          </div>
+          )}
+          {visibleProjects.length === 0
+            ? <p className="state-message" role="tabpanel">{emptyProjectMessage}</p>
             : <div className="project-grid">
-              {projects.map(project => (
+              {visibleProjects.map(project => (
                 <article className="project-card" key={project.id}>
                   <Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
                     {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
@@ -179,7 +224,23 @@ export default function Profile() {
                     {session?.user.id === profile.id && project.is_published && (
                       <span className="published-badge" title="This project is visible to the public.">Published</span>
                     )}
-                    <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
+                    <div className="project-card-title-row">
+                      <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
+                      <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
+                        {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
+                      </span>
+                    </div>
+                    <div className="project-card-meta" aria-label="Program stats">
+                      {project.created_at && (
+                        <time dateTime={project.created_at}>
+                          {new Date(project.created_at).toLocaleDateString(undefined, {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        </time>
+                      )}
+                    </div>
                   </div>
                 </article>
               ))}
@@ -187,5 +248,5 @@ export default function Profile() {
         </section>
       </section>
     </main>
-  )
+  );
 }

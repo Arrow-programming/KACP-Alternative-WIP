@@ -349,6 +349,31 @@
   margin-bottom: 8px;
 }
 
+.project-visitor-actions button {
+  margin-top: 10px;
+  min-height: 40px;
+  font-size: 16px;
+}
+
+.project-star-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.project-star-icon {
+  width: 18px;
+  height: 18px;
+  fill: transparent;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.project-star-button[aria-pressed='true'] .project-star-icon {
+  fill: currentColor;
+}
+
 .project-main-tabs {
   display: flex;
   justify-content: center;

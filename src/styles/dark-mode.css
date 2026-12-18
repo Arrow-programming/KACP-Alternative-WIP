@@ -231,7 +231,8 @@
   background: var(--dark-bg);
 }
 
-:root.dark .project-reload-action {
+:root.dark .project-reload-action,
+:root.dark .project-help-action {
   background: var(--bg);
   color: var(--dark-ink);
 }
@@ -241,8 +242,13 @@
 :root.dark .project-save-note, 
 :root.dark .comments-toolbar,
 :root.dark .comment-composer-label,
-:root.dark .spin-offs-intro > p
- {
+:root.dark .spin-offs-intro > p,
+:root.dark .reply-cancel
+{
+  color: var(--dark-ink)
+}
+
+:root.dark .thread-reply-composer-main > label {
   color: var(--dark-ink)
 }
 
@@ -254,3 +260,12 @@
   background-color: var(--dark-surface);
   color: var(--dark-ink)
 }
+
+:root.dark .thread-reply-composer textarea, 
+:root.dark .comment-edit-form textarea
+{
+  background-color: var(--dark-surface);
+  color: var(--dark-ink);
+  border-color: var(--dark-subtle)
+}
+

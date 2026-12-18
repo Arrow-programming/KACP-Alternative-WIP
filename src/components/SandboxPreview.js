@@ -1,23 +1,23 @@
-import { forwardRef, useImperativeHandle } from 'react'
+import { forwardRef, useImperativeHandle } from 'react';
 
-const MAX_THUMBNAIL_LENGTH = 300_000
+const MAX_THUMBNAIL_LENGTH = 300_000;
 // Time to let the program run (draw loops, timers, images) before we snapshot it
-const CAPTURE_SETTLE_MS = 1200
+const CAPTURE_SETTLE_MS = 1200;
 
 function addToHead(source, content) {
-  const headMatch = /<head\b[^>]*>/i.exec(source)
+  const headMatch = /<head\b[^>]*>/i.exec(source);
   if (headMatch) {
-    const insertAt = headMatch.index + headMatch[0].length
-    return `${source.slice(0, insertAt)}${content}${source.slice(insertAt)}`
+    const insertAt = headMatch.index + headMatch[0].length;
+    return `${source.slice(0, insertAt)}${content}${source.slice(insertAt)}`;
   }
 
-  const htmlMatch = /<html\b[^>]*>/i.exec(source)
+  const htmlMatch = /<html\b[^>]*>/i.exec(source);
   if (htmlMatch) {
-    const insertAt = htmlMatch.index + htmlMatch[0].length
-    return `${source.slice(0, insertAt)}<head>${content}</head>${source.slice(insertAt)}`
+    const insertAt = htmlMatch.index + htmlMatch[0].length;
+    return `${source.slice(0, insertAt)}<head>${content}</head>${source.slice(insertAt)}`;
   }
 
-  return `<!doctype html><html><head>${content}</head><body>${source}</body></html>`
+  return `<!doctype html><html><head>${content}</head><body>${source}</body></html>`;
 }
 
 const SandboxPreview = forwardRef(function SandboxPreview(
@@ -101,93 +101,93 @@ window.addEventListener('message', async event => {
     parent.postMessage({ type: 'kacl:thumbnail-error', requestId, message: message.slice(0, 200) }, '*');
   }
 });
-</script>`
+</script>`;
 
-  const isSingleFile = format === 'single'
+  const isSingleFile = format === 'single';
   const doc = isSingleFile ? source : `<!doctype html><html><head><style>${css}</style></head>
-<body>${html}<script>${js}</script></body></html>`
+<body>${html}<script>${js}</script></body></html>`;
 
   useImperativeHandle(ref, () => ({
     async captureThumbnail() {
-      if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.')
-      const { default: html2canvasSource } = await import('html2canvas/dist/html2canvas.min.js?raw')
-      const safeHtml2canvasSource = html2canvasSource.replace(/<\/script/gi, '<\\/script')
-      const base = `${window.location.origin}${import.meta.env.BASE_URL}`
+      if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.');
+      const { default: html2canvasSource } = await import('html2canvas/dist/html2canvas.min.js?raw');
+      const safeHtml2canvasSource = html2canvasSource.replace(/<\/script/gi, '<\\/script');
+      const base = `${window.location.origin}${import.meta.env.BASE_URL}`;
       const captureDocument = isSingleFile
         ? addToHead(source, `<base href="${base}"><script>${safeHtml2canvasSource}</script>${captureScript}`)
         : `<!doctype html><html><head><base href="${base}"><style>${css}</style>
-<script>${safeHtml2canvasSource}</script></head><body>${html}<script>${js}</script>${captureScript}</body></html>`
-      const captureUrl = `data:text/html;charset=utf-8,${encodeURIComponent(captureDocument)}`
+<script>${safeHtml2canvasSource}</script></head><body>${html}<script>${js}</script>${captureScript}</body></html>`;
+      const captureUrl = `data:text/html;charset=utf-8,${encodeURIComponent(captureDocument)}`;
       if (captureUrl.length > 2_000_000) {
-        throw new Error('This project is too large to capture a thumbnail in the browser.')
+        throw new Error('This project is too large to capture a thumbnail in the browser.');
       }
 
-      const captureFrame = document.createElement('iframe')
-      captureFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin')
-      captureFrame.setAttribute('aria-hidden', 'true')
-      captureFrame.tabIndex = -1
-      captureFrame.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;width:800px;height:450px;border:0;opacity:0;pointer-events:none'
-      captureFrame.src = captureUrl
-      document.body.appendChild(captureFrame)
+      const captureFrame = document.createElement('iframe');
+      captureFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+      captureFrame.setAttribute('aria-hidden', 'true');
+      captureFrame.tabIndex = -1;
+      captureFrame.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;width:800px;height:450px;border:0;opacity:0;pointer-events:none';
+      captureFrame.src = captureUrl;
+      document.body.appendChild(captureFrame);
 
       try {
         await new Promise((resolve, reject) => {
           const timeout = window.setTimeout(() => {
-            captureFrame.removeEventListener('load', onLoad)
-            reject(new Error('Project preview is still loading. Please try saving again.'))
-          }, 15000)
+            captureFrame.removeEventListener('load', onLoad);
+            reject(new Error('Project preview is still loading. Please try saving again.'));
+          }, 15000);
           const onLoad = () => {
-            window.clearTimeout(timeout)
-            resolve()
-          }
-          captureFrame.addEventListener('load', onLoad, { once: true })
-        })
+            window.clearTimeout(timeout);
+            resolve();
+          };
+          captureFrame.addEventListener('load', onLoad, { once: true });
+        });
 
-        const target = captureFrame.contentWindow
-        if (!target) throw new Error('Project preview is unavailable.')
+        const target = captureFrame.contentWindow;
+        if (!target) throw new Error('Project preview is unavailable.');
 
         // Let draw loops, timers and images run before taking the snapshot
-        await new Promise(resolve => window.setTimeout(resolve, CAPTURE_SETTLE_MS))
+        await new Promise(resolve => window.setTimeout(resolve, CAPTURE_SETTLE_MS));
 
         return await new Promise((resolve, reject) => {
-          let settled = false
-          const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`
+          let settled = false;
+          const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
           const finish = (error, data) => {
-            if (settled) return
-            settled = true
-            window.clearTimeout(timeout)
-            window.removeEventListener('message', onMessage)
-            if (error) reject(error)
-            else resolve(data)
-          }
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(timeout);
+            window.removeEventListener('message', onMessage);
+            if (error) reject(error);
+            else resolve(data);
+          };
           const onMessage = event => {
-            if (!event.data || typeof event.data !== 'object') return
-            const message = event.data
-            if (message.requestId !== requestId) return
+            if (!event.data || typeof event.data !== 'object') return;
+            const message = event.data;
+            if (message.requestId !== requestId) return;
             if (message.type === 'kacl:thumbnail-error') {
-              finish(new Error(typeof message.message === 'string' ? message.message : 'Thumbnail capture failed.'))
+              finish(new Error(typeof message.message === 'string' ? message.message : 'Thumbnail capture failed.'));
             } else if (message.type === 'kacl:thumbnail') {
               if (typeof message.data !== 'string' ||
                 message.data.length > MAX_THUMBNAIL_LENGTH ||
                 !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(message.data)) {
-                finish(new Error('The captured thumbnail is invalid or too large.'))
+                finish(new Error('The captured thumbnail is invalid or too large.'));
               } else {
-                finish(undefined, message.data)
+                finish(undefined, message.data);
               }
             }
-          }
+          };
           const timeout = window.setTimeout(() => {
-            finish(new Error('Thumbnail capture timed out. Please try saving again.'))
-          }, 15000)
+            finish(new Error('Thumbnail capture timed out. Please try saving again.'));
+          }, 15000);
 
-          window.addEventListener('message', onMessage)
-          target.postMessage({ type: 'kacl:capture-thumbnail', requestId }, '*')
-        })
+          window.addEventListener('message', onMessage);
+          target.postMessage({ type: 'kacl:capture-thumbnail', requestId }, '*');
+        });
       } finally {
-        captureFrame.remove()
+        captureFrame.remove();
       }
     },
-  }), [captureEnabled, captureScript, css, html, isSingleFile, js, source])
+  }), [captureEnabled, captureScript, css, html, isSingleFile, js, source]);
 
   return (
     <iframe
@@ -196,7 +196,7 @@ window.addEventListener('message', async event => {
       srcDoc={doc}
       style={{ width: '100%', height: '100%', border: 0, background: '#fff' }}
     />
-  )
-})
+  );
+});
 
-export default SandboxPreview
+export default SandboxPreview;
