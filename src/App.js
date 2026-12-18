@@ -12,7 +12,6 @@ import Signin from './pages/Signin'
 import Subscriptions from './pages/Subscriptions'
 import EditProfile from './pages/EditProfile'
 import Notifications from './pages/Notifications'
-import DarkModeBtn from './components/DarkModeButton'
 
 export function useProfileStatus(userId) {
   const [profileStatus, setProfileStatus] = useState({ userId: null, username: '', error: '' });
@@ -48,6 +47,33 @@ export function useProfileStatus(userId) {
   }, [userId]);
 
   return profileStatus.userId === userId ? profileStatus : null;
+}
+
+function Footer() {
+  return (
+    <div>
+     <svg id = "footer-svg" viewBox="0 0 500 25" preserveAspectRatio="none">
+      <polygon points = '0,25 500,25 500,0' fill = "black"/>
+     </svg>
+
+     <footer className="site-footer">
+      <p>
+        <strong>KACL</strong> — Open-source community coding platform (MIT License).
+      </p>
+      <p>
+        
+        <a href="https://github.com/Arrow-programming/KACP-Alternative-WIP"
+          target="_blank"
+          rel="noopener noreferrer">
+          GitHub
+        </a>
+      </p>
+      <p className="footer-disclaimer">
+        Independent community project. Not affiliated with or endorsed by Khan Academy.
+      </p>
+     </footer>
+    </div>
+  );
 }
 
 function AppContent() {

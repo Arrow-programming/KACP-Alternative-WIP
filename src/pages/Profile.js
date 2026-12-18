@@ -14,6 +14,8 @@ export default function Profile() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [loadedId, setLoadedId] = useState()
+  const [projectTab, setProjectTab] = useState('all');
+  const [starredProjects, setStarredProjects] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -150,104 +152,107 @@ export default function Profile() {
         : 'No programs.';
 
   return (
-    <main className="profile-page">
-      <section className="profile-wrapper">
-        <section className="profile-hero">
-          <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
-          <div className="profile-details">
-            <h1>
-            {profile.username || 'New creator'}
-            <RoleBadges roles={profile.project_moderators} />
-          </h1>
-            {profile.bio && <p className="profile-bio">{profile.bio}</p>}
-          <SubscribeButton session={session} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
-          </div>
-          {session?.user.id === profile.id &&
-            <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
-        </section>
-        <section className="profile-projects">
-          <div className="section-heading">
-            <h2>Programs</h2>
-          </div>
-          {isOwnProfile && (
-          <div className="profile-project-tabs" role="tablist" aria-label="Program visibility">
-            <button
-              type="button"
-              className={`profile-project-tab${projectTab === 'all' ? ' is-active' : ''}`}
-              role="tab"
-              aria-selected={projectTab === 'all'}
-              onClick={() => setProjectTab('all')}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              className={`profile-project-tab${projectTab === 'published' ? ' is-active' : ''}`}
-              role="tab"
-              aria-selected={projectTab === 'published'}
-              onClick={() => setProjectTab('published')}
-            >
-              Published
-            </button>
-            
+    <>
+      <Nav />
+      <main className="profile-page">
+        <section className="profile-wrapper">
+          <section className="profile-hero">
+            <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
+            <div className="profile-details">
+              <h1>
+              {profile.username || 'New creator'}
+              <RoleBadges roles={profile.project_moderators} />
+            </h1>
+              {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+            {/*<SubscribeButton session={session} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />*/}
+            </div>
+            {session?.user.id === profile.id &&
+              <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
+          </section>
+          <section className="profile-projects">
+            <div className="section-heading">
+              <h2>Programs</h2>
+            </div>
+            {isOwnProfile && (
+            <div className="profile-project-tabs" role="tablist" aria-label="Program visibility">
               <button
                 type="button"
-                className={`profile-project-tab${projectTab === 'unpublished' ? ' is-active' : ''}`}
+                className={`profile-project-tab${projectTab === 'all' ? ' is-active' : ''}`}
                 role="tab"
-                aria-selected={projectTab === 'unpublished'}
-                onClick={() => setProjectTab('unpublished')}
+                aria-selected={projectTab === 'all'}
+                onClick={() => setProjectTab('all')}
               >
-                Unpublished
+                All
               </button>
-            <button
-              type="button"
-              className={`profile-project-tab${projectTab === 'starred' ? ' is-active' : ''}`}
-              role="tab"
-              aria-selected={projectTab === 'starred'}
-              onClick={() => setProjectTab('starred')}
-            >
-              Starred
-            </button>
-          </div>
-          )}
-          {visibleProjects.length === 0
-            ? <p className="state-message" role="tabpanel">{emptyProjectMessage}</p>
-            : <div className="project-grid">
-              {visibleProjects.map(project => (
-                <article className="project-card" key={project.id}>
-                  <Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
-                    {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
-                  </Link>
-                  <div className="project-card-details">
-                    {session?.user.id === profile.id && !project.is_published && (
-                      <span className="unpublished-badge" title="This project is not visible to the public. Go into the project and into to the settings to publish it!">Unpublished</span>
-                    )}
-                    {session?.user.id === profile.id && project.is_published && (
-                      <span className="published-badge" title="This project is visible to the public.">Published</span>
-                    )}
-                    <div className="project-card-title-row">
-                      <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
-                      <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
-                        {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
-                      </span>
-                    </div>
-                    <div className="project-card-meta" aria-label="Program stats">
-                      {project.created_at && (
-                        <time dateTime={project.created_at}>
-                          {new Date(project.created_at).toLocaleDateString(undefined, {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
-                        </time>
+              <button
+                type="button"
+                className={`profile-project-tab${projectTab === 'published' ? ' is-active' : ''}`}
+                role="tab"
+                aria-selected={projectTab === 'published'}
+                onClick={() => setProjectTab('published')}
+              >
+                Published
+              </button>
+              
+                <button
+                  type="button"
+                  className={`profile-project-tab${projectTab === 'unpublished' ? ' is-active' : ''}`}
+                  role="tab"
+                  aria-selected={projectTab === 'unpublished'}
+                  onClick={() => setProjectTab('unpublished')}
+                >
+                  Unpublished
+                </button>
+              <button
+                type="button"
+                className={`profile-project-tab${projectTab === 'starred' ? ' is-active' : ''}`}
+                role="tab"
+                aria-selected={projectTab === 'starred'}
+                onClick={() => setProjectTab('starred')}
+              >
+                Starred
+              </button>
+            </div>
+            )}
+            {visibleProjects.length === 0
+              ? <p className="state-message" role="tabpanel">{emptyProjectMessage}</p>
+              : <div className="project-grid">
+                {visibleProjects.map(project => (
+                  <article className="project-card" key={project.id}>
+                    <Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
+                      {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
+                    </Link>
+                    <div className="project-card-details">
+                      {session?.user.id === profile.id && !project.is_published && (
+                        <span className="unpublished-badge" title="This project is not visible to the public. Go into the project and into to the settings to publish it!">Unpublished</span>
                       )}
+                      {session?.user.id === profile.id && project.is_published && (
+                        <span className="published-badge" title="This project is visible to the public.">Published</span>
+                      )}
+                      <div className="project-card-title-row">
+                        <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
+                        <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
+                          {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
+                        </span>
+                      </div>
+                      <div className="project-card-meta" aria-label="Program stats">
+                        {project.created_at && (
+                          <time dateTime={project.created_at}>
+                            {new Date(project.created_at).toLocaleDateString(undefined, {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </time>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                </article>
-              ))}
-            </div>}
+                  </article>
+                ))}
+              </div>}
+          </section>
         </section>
-      </section>
-    </main>
+      </main>
+    </>
   );
 }
