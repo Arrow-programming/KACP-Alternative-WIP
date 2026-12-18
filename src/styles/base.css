@@ -60,7 +60,7 @@
 * {
   box-sizing: border-box;
   /* transition for dark mode */
-  transition: .3s ease;
+  transition: background .3s ease, color .3s ease;
 }
 
 body {
