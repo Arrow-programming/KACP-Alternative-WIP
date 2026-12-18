@@ -10,6 +10,7 @@ export default function Profile() {
   const { session } = useAuth();
   const [profile, setProfile] = useState(null);
   const [projects, setProjects] = useState([]);
+  const [starredProjects, setStarredProjects] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [loadedId, setLoadedId] = useState();
@@ -67,12 +68,47 @@ export default function Profile() {
         }
 
         if (!active) return;
+        let loadError = projectError?.message ?? '';
         if (projectError) {
           setError(projectError.message);
         } else {
           setProjects(projectData ?? []);
         }
-        setError(projectError?.message ?? '');
+
+        if (session?.user.id === id) {
+          const { data: favoriteRows, error: favoriteError } = await supabase.from('project_favorites')
+            .select('project_id')
+            .eq('user_id', id)
+            .order('created_at', { ascending: false });
+
+          if (!active) return;
+          if (favoriteError) {
+            loadError = favoriteError.message;
+            setError(favoriteError.message);
+          } else {
+            const favoriteIds = (favoriteRows ?? []).map(row => row.project_id);
+            if (favoriteIds.length === 0) {
+              setStarredProjects([]);
+            } else {
+              const { data: favoriteProjects, error: favoriteProjectsError } = await supabase.from('projects')
+                .select('id,title,is_published,thumbnail:code->>thumbnail')
+                .in('id', favoriteIds)
+                .eq('is_published', true);
+
+              if (!active) return;
+              if (favoriteProjectsError) {
+                loadError = favoriteProjectsError.message;
+                setError(favoriteProjectsError.message);
+              } else {
+                setStarredProjects(favoriteProjects ?? []);
+              }
+            }
+          }
+        } else {
+          setStarredProjects([]);
+        }
+
+        setError(loadError);
         setLoading(false);
         setLoadedId(id);
       } catch (loadError) {
@@ -103,12 +139,16 @@ export default function Profile() {
     ? projects.filter(project => project.is_published)
     : projectTab === 'unpublished'
       ? projects.filter(project => !project.is_published)
-      : projects;
+      : projectTab === 'starred'
+        ? starredProjects
+        : projects;
   const emptyProjectMessage = projectTab === 'published'
     ? 'No published programs.'
     : projectTab === 'unpublished'
       ? 'No unpublished programs.'
-      : 'No programs.';
+      : projectTab === 'starred'
+        ? 'No starred programs.'
+        : 'No programs.';
 
   return (
     <main className="profile-page">
@@ -159,7 +199,15 @@ export default function Profile() {
               >
                 Unpublished
               </button>
-            
+            <button
+              type="button"
+              className={`profile-project-tab${projectTab === 'starred' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'starred'}
+              onClick={() => setProjectTab('starred')}
+            >
+              Starred
+            </button>
           </div>
           )}
           {visibleProjects.length === 0

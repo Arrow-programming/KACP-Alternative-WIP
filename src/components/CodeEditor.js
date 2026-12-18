@@ -279,10 +279,14 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
         <div>
           {!project.newly_made && !project.is_published && <span className="unpublished-badge" title="This project is not visible to the public. Go to the settings to publish it!">Unpublished</span>}
           <h1>{project?.title ?? "New Project"}</h1>
-          <Link className="project-byline" to={`/profile/${project?.author_id}`}>
-            {getProfile(project?.profiles)?.username || 'Member'}
-            <RoleBadges roles={getProfile(project?.profiles)?.project_moderators} />
-          </Link>
+          <div className="project-above-bar">
+            <Link className="project-byline" to={`/profile/${project?.author_id}`}>
+              {getProfile(project?.profiles)?.username || 'Member'}
+              <RoleBadges roles={getProfile(project?.profiles)?.project_moderators} />
+            </Link>
+            
+          </div>
+          
         </div>
       </section>
 

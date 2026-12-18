@@ -96,7 +96,10 @@ export default function Project() {
   // const votes = project?.votes ?? []; (contains users that )
   // const vote_count = votes.length || 0;
   const [votedProjectId, setVotedProjectId] = useState(null);
+  const [starredProjectId, setStarredProjectId] = useState(null);
+  const [starSaving, setStarSaving] = useState(false);
   const voted = Boolean(currentUserId && projectId && votedProjectId === projectId);
+  const starred = Boolean(currentUserId && projectId && starredProjectId === projectId);
   const canDiscuss = Boolean(project?.is_published);
   const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId);
   const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`;
@@ -240,7 +243,10 @@ export default function Project() {
   }, [currentUserId]);
 
   useEffect(() => {
-    if (!projectId || !currentUserId) return;
+    if (!projectId || !currentUserId) {
+      setStarredProjectId(null);
+      return;
+    }
     let active = true;
     supabase.from('project_votes')
       .select('project_id')
@@ -249,6 +255,15 @@ export default function Project() {
       .maybeSingle()
       .then(({ data }) => {
         if (active) setVotedProjectId(data ? projectId : null);
+      });
+
+    supabase.from('project_favorites')
+      .select('project_id')
+      .eq('project_id', projectId)
+      .eq('user_id', currentUserId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setStarredProjectId(data ? projectId : null);
       });
     return () => { active = false; };
   }, [projectId, currentUserId]);
@@ -260,6 +275,35 @@ export default function Project() {
     } catch (signInError) {
       setDiscussionActionError(signInError instanceof Error ? signInError.message : String(signInError));
     }
+  }
+
+  async function toggleStar() {
+    if (!project || starSaving) return;
+    if (!session) {
+      await startDiscussionSignIn();
+      return;
+    }
+
+    setStarSaving(true);
+    setDiscussionActionError('');
+
+    let result;
+    if (starred) {
+      result = await supabase.from('project_favorites')
+        .delete()
+        .eq('project_id', project.id)
+        .eq('user_id', session.user.id);
+    } else {
+      result = await supabase.from('project_favorites')
+        .insert({ project_id: project.id, user_id: session.user.id });
+    }
+
+    if (result.error) {
+      setDiscussionActionError(result.error.message);
+    } else {
+      setStarredProjectId(starred ? null : project.id);
+    }
+    setStarSaving(false);
   }
 
   async function voteUpProject () {
@@ -655,6 +699,19 @@ export default function Project() {
       {project.is_published && (
         <section className="project-lower-section">
           <div className="project-visitor-actions">
+            <button
+              type="button"
+              className="button-secondary project-star-button"
+              onClick={toggleStar}
+              disabled={starSaving}
+              aria-pressed={starred}
+              aria-label={starred ? 'Remove this program from starred programs' : 'Star this program'}
+            >
+              <svg className="project-star-icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 2.8l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 17.02l-5.56 2.9 1.06-6.2L3 9.33l6.22-.9L12 2.8z" />
+              </svg>
+              {starred ? 'Starred' : 'Star'}
+            </button>
             <VoteUpButton userId={currentUserId} project={project} voted={voted} vote_count={project.vote_count ?? 0}/>
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
