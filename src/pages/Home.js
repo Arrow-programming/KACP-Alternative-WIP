@@ -1,76 +1,107 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RoleBadges from '../components/RoleBadges';
 import { supabase } from '../lib/supabase';
 
 const PAGE_SIZE = 12;
 
-const CONTEST_PREFIXES = ['contest:']
+// Contest programs are the ones whose title starts with this prefix
+const CONTEST_PREFIX = 'contest:';
 
-function isContestProject(title) {
-  const normalized = (title || '').trim().toLowerCase()
-  return CONTEST_PREFIXES.some(prefix => normalized.startsWith(prefix))
+// Escape characters that are special inside a LIKE pattern
+function escapeLike(text) {
+  return text.replace(/[\\%_]/g, '\\$&');
+}
+
+// Searching, filtering, sorting and paging all happen in the database, so the
+// site can show every published program instead of only the first batch.
+function fetchProjectsPage({ page, term, searchType, category, sort }) {
+  const byAuthor = searchType === 'author' && term !== '';
+  let query = supabase.from('projects')
+    .select(
+      `id,title,created_at,vote_count,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
+      { count: 'exact' }
+    )
+    .eq('is_published', true);
+
+  if (category === 'contests') query = query.ilike('title', `${CONTEST_PREFIX}%`);
+  if (category === 'regular') query = query.not('title', 'ilike', `${CONTEST_PREFIX}%`);
+
+  if (term) {
+    const pattern = `%${escapeLike(term)}%`;
+    query = byAuthor ? query.ilike('profiles.username', pattern) : query.ilike('title', pattern);
+  }
+
+  if (sort === 'hot') {
+    query = query.order('hot_score', { ascending: false }).order('created_at', { ascending: false });
+  } else if (sort === 'votes') {
+    query = query.order('vote_count', { ascending: false }).order('created_at', { ascending: false });
+  } else if (sort === 'oldest') {
+    query = query.order('created_at', { ascending: true });
+  } else if (sort === 'title') {
+    query = query.order('title', { ascending: true });
+  } else {
+    query = query.order('created_at', { ascending: false }); // recent
+  }
+
+  const from = (page - 1) * PAGE_SIZE;
+  return query
+    .order('id', { ascending: true }) // tie-breaker so pages never reshuffle
+    .range(from, from + PAGE_SIZE - 1);
 }
 
 export default function Home() {
   const [projects, setProjects] = useState([]);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [sort, setSort] = useState('newest');
+  const [sort, setSort] = useState('hot');
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
+  const [term, setTerm] = useState(''); // search text after a short typing pause
   const [searchType, setSearchType] = useState('project');
   const [category, setCategory] = useState('all');
+  const latestRequest = useRef(0);
+
+  // Wait for a pause in typing so we don't query on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => setTerm(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
-    supabase.from('projects')
-      .select('id,title,created_at,vote_count,thumbnail:code->>thumbnail,profiles(id,username,project_moderators(role))')
-      .eq('is_published', true).limit(100)
-      .then(({ data, error: queryError }) => {
-        if (queryError) {
-          setError(queryError.message);
-        } else {
-          setProjects(data ?? []);
+    const requestId = ++latestRequest.current;
+    const filters = { page, term, searchType, category, sort };
+
+    fetchProjectsPage(filters).then(async result => {
+      // If the "hot" SQL hasn't been run yet, fall back to newest-first instead of breaking the page
+      if (result.error && sort === 'hot' && result.error.code === '42703') {
+        result = await fetchProjectsPage({ ...filters, sort: 'recent' });
+      }
+      if (requestId !== latestRequest.current) return; // a newer request replaced this one
+
+      const { data, count, error: queryError } = result;
+      if (queryError) {
+        // Asked for a page past the end (rows were removed): go back to page 1
+        if (queryError.code === 'PGRST103' && page > 1) {
+          setPage(1);
+          return;
         }
-        setLoading(false);
-      });
-  }, []);
-
-  const term = search.trim().toLowerCase();
-  const visibleProj = projects
-    .filter(project => {
-      const contest = isContestProject(project.title)
-      if (category === 'contests' && !contest) return false;
-      if (category === 'regular' && contest) return false;
-
-      if (!term) return true;
-      const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles;
-      const author = (profile?.username || 'Member').toLowerCase();
-      if (searchType === 'project') {
-        return (project.title || '').toLowerCase().includes(term);
+        setError(queryError.message);
+        setProjects([]);
+        setTotal(0);
+      } else {
+        setError('');
+        setProjects(data ?? []);
+        setTotal(count ?? 0);
       }
-      return author.includes(term);
-    })
-    .sort((a, b) => {
-      if (sort === 'oldest') return new Date(a.created_at) - new Date(b.created_at);
-      if (sort === 'title') return (a.title || '').localeCompare(b.title || '');
-      if (sort === 'votes') {
-        return (b.vote_count ?? 0) - (a.vote_count ?? 0) || new Date(b.created_at) - new Date(a.created_at);
-      }
-      if (sort === 'hot') {
-        const ageA = Math.max(0, (Date.now() - new Date(a.created_at).getTime()) / 3600000);
-        const ageB = Math.max(0, (Date.now() - new Date(b.created_at).getTime()) / 3600000);
-        const scoreA = ((a.vote_count ?? 0) + 1) / Math.pow(ageA + 2, 1.5);
-        const scoreB = ((b.vote_count ?? 0) + 1) / Math.pow(ageB + 2, 1.5);
-        return scoreB - scoreA;
-      }
-      return new Date(b.created_at) - new Date(a.created_at);
+      setLoading(false);
     });
+  }, [page, term, searchType, category, sort]);
 
-  const totalPages = Math.max(1, Math.ceil(visibleProj.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const paginatedProj = visibleProj.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-
+  const filtering = term !== '' || category !== 'all';
 
   return (
     <main className="home-page">
@@ -102,7 +133,10 @@ export default function Home() {
               <select
                 aria-label="Filter category"
                 value={category}
-                onChange={event => setCategory(event.target.value)}
+                onChange={event => {
+                  setCategory(event.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="all">All Programs</option>
                 <option value="regular">Non-Contest</option>
@@ -128,16 +162,12 @@ export default function Home() {
           {loading && <p className="state-message">Loading…</p>}
           {error && <p className="state-message state-error" role="alert">{error}</p>}
           {!loading && !error && projects.length === 0 && (
-            <p className="state-message">No programs.</p>
-          )}
-
-          {!loading && !error && projects.length > 0 && visibleProj.length === 0 && (
-            <p className="state-message">No matching programs.</p>
+            <p className="state-message">{filtering ? 'No matching programs.' : 'No programs.'}</p>
           )}
 
 
           <div className="project-grid">
-            {paginatedProj.map(project => {
+            {projects.map(project => {
               const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles;
               const username = profile?.username || 'Member';
 
@@ -152,22 +182,27 @@ export default function Home() {
                   </Link>
                   <div className="project-card-details">
                     <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
-                    {profile?.id
-                      ? <Link className="project-card-author" to={`/profile/${profile.id}`}>
-                          {username}
-                          <RoleBadges roles={profile.project_moderators} />
-                        </Link>
-                      : <span className="project-card-author">{username}</span>}
+                    <div className="project-card-author-row">
+                      {profile?.id
+                        ? <Link className="project-card-author" to={`/profile/${profile.id}`}>
+                            {username}
+                            <RoleBadges roles={profile.project_moderators} />
+                          </Link>
+                        : <span className="project-card-author">{username}</span>}
+                      <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
+                        {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
+                      </span>
+                    </div>
                   </div>
                 </article>
               );
             })}
           </div>
 
-          {!loading && !error && visibleProj.length > 0 && (
+          {!loading && !error && total > 0 && (
             <nav className="project-pagination" aria-label="Project pages">
               <button
-                class='button-secondary'
+                className="button-secondary"
                 type="button"
                 onClick={() => setPage(current => Math.max(1, current - 1))}
                 disabled={currentPage === 1}
@@ -176,7 +211,7 @@ export default function Home() {
               </button>
               <span>Page {currentPage} of {totalPages}</span>
               <button
-               class='button-secondary'
+                className="button-secondary"
                 type="button"
                 onClick={() => setPage(current => Math.min(totalPages, current + 1))}
                 disabled={currentPage === totalPages}
