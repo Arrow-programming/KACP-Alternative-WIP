@@ -33,9 +33,12 @@ function toSingleHtml(code) {
 </html>`
 }
 
-// Display the settings button, if the user created the program
-function SettingsButton({ userId, authorId, openSettings }) {
-  if (userId != authorId) return null;
+// Display the settings button, with conditions
+function SettingsButton({ userId, project, openSettings }) {
+  
+  if (!project) return null;
+  if (project.newly_made) return null;
+  if (userId != project.author_id) return null;
 
   return (
     <button className="project-reload-action" onClick={function () {console.log(openSettings())}}>
@@ -91,8 +94,57 @@ function SettingsButton({ userId, authorId, openSettings }) {
   );
 }
 
+// Display the help request button, with conditions
+function HelpRequestButton({ userId, project, openHelpRequests }) {
+
+  if (!project) return null;
+  if (!project.is_published) return null;
+  if (userId != project.author_id) return null;
+
+  return (
+    <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
+  );
+}
+
+// Display the restart button, with conditions
+function RestartButton({ restartProgram }) {
+
+  const [spinning, setSpinning] = useState(false);
+
+  function handleRestart () {
+
+    // Restart the program
+    restartProgram();
+
+    // Start spinning, then stop
+    setSpinning(true);
+    setTimeout(() => { setSpinning(false) }, 500);
+  }
+
+  return (
+    <button className="project-reload-action" onClick={handleRestart}>
+      <svg
+        id="restart-icon"
+        className={spinning ? "spinning" : ""} // If it's spinning make it part of the class so the animation applies
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 3v5h5M3.05 13A9 9 0 0 0 18 19.36L21 16m0 5v-5h-5m4.95-5A9 9 0 0 0 6 4.64L3 8" />
+      </svg>
+      Restart
+    </button>
+  );
+}
+
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
-  const [spinning, setSpinning] = useState(false); // For the restart icon spinning
+  
   const { session } = useAuth();
   const navigate = useNavigate();
   const [savingProject, setSavingProject] = useState(false);
@@ -111,10 +163,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   function restartProgram() {
     // When the restart button is clicked, run this
-    setPreviewVersion(version => version + 1)
-    // start spinning, then stop
-    setSpinning(true)
-    setTimeout(() => { setSpinning(false) }, 500)
+    setPreviewVersion(version => version + 1);
   }
 
   async function saveProgram(shouldSaveAsSpinOff = false) {
@@ -251,31 +300,15 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       </section>
 
       <div className="project-action-bar">
-        {project?.is_published && currentUserId === project.author_id && (
-          <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
-        )}
+        
+        <HelpRequestButton userId={currentUserId} project={project} openHelpRequests={openHelpRequests}/>
 
-        {!project?.newly_made && <SettingsButton userId={currentUserId} authorId = {project.author_id} openSettings={openSettings}/>}
+        <SettingsButton userId={currentUserId} project={project} openSettings={openSettings}/>
         
         <div className="project-action-right">
-          <button className="project-reload-action" onClick={restartProgram}>
-            <svg
-              id="restart-icon"
-              className={spinning ? "spinning" : ""} // If it's spinning make it part of the class so the animation applies
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 3v5h5M3.05 13A9 9 0 0 0 18 19.36L21 16m0 5v-5h-5m4.95-5A9 9 0 0 0 6 4.64L3 8" />
-            </svg>
-            Restart
-          </button>
+          
+          <RestartButton restartProgram={restartProgram}/>
+
           {project?.is_published && (
             <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
               Spin-off
