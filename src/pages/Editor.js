@@ -4,6 +4,7 @@ import CodeEditor from '../components/CodeEditor'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/AuthContext'
 import { useProfileStatus } from '../App'
+import Nav from '../components/Nav'
 
 const starterHtml = `<!doctype html>
 <html>
@@ -92,6 +93,8 @@ export default function Editor() {
   /*
   return (
     <main className="editor-page">
+
+      <Nav />
       <div className="editor-workspace">
         <section className="editor-code-panel">
           <div className="editor-toolbar">
@@ -122,7 +125,7 @@ export default function Editor() {
         </section>
         <section className="editor-preview-panel" aria-label="Preview">
           <h2>Preview</h2>
-          <SandboxPreview ref={previewRef} {...previewCode} captureEnabled />
+          <SandboxPreview ref={previewRef} {...previewCode} style={{ width: "600px", height: "600px" }} captureEnabled />
         </section>
       </div>
     </main>

@@ -1,8 +1,11 @@
-import { useState, useRef, useCallback } from 'react'
-import SandboxPreview from '../components/SandboxPreview'
-import CodeMirror from '@uiw/react-codemirror'
+import { useState, useRef, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import SandboxPreview from "../components/SandboxPreview";
+import CodeMirror from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
-import { supabase } from '../lib/supabase'
+import { supabase } from "../lib/supabase";
+import { useAuth } from "../lib/AuthContext";
+import Nav from '../components/Nav'
 
 const samplePJS = `background(0, 0, 0);
 
@@ -16,7 +19,11 @@ ellipse(200, 200, 100, 100);
     @returns {string}
 */
 const wrapPJS = (width, height, title, pjs) => {
-    const baseURL = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
+    const baseURL =
+        `${window.location.origin}${import.meta.env.BASE_URL}`.replace(
+            /\/$/,
+            "",
+        );
     console.log(baseURL);
     return `
 <!DOCTYPE html>
@@ -61,12 +68,61 @@ const wrapPJS = (width, height, title, pjs) => {
     `;
 };
 export const EditorPJS = () => {
-    const [PJSCode, setPJSCode] = useState(samplePJS);
-    const [title, setTitle] = useState("Untitled");
-    const [wrappedPJS, setWrappedPJS] = useState(wrapPJS(320, 320, title, samplePJS));
+    const { session, loading: authLoading } = useAuth();
 
-    const previewCode = { format: 'single', source: wrappedPJS };
+    const [title, setTitle] = useState("Untitled");
+    const [saving, setSaving] = useState(false);
+
+    const [PJSCode, setPJSCode] = useState(samplePJS);
+    const [wrappedPJS, setWrappedPJS] = useState(
+        wrapPJS(320, 320, title, samplePJS),
+    );
+
+    const [saveError, setSaveError] = useState("");
+
+    const editorReady = !authLoading;
+
+    const previewCode = { format: "single", source: wrappedPJS };
     const previewRef = useRef(null);
+
+    const nav = useNavigate();
+
+    async function saveProject() {
+        if (!session) {
+            setSaveError("Sign in before saving a project.");
+            return;
+        }
+
+        setSaving(true);
+        setSaveError("");
+        try {
+            const thumbnail = await previewRef.current?.captureThumbnail();
+            if (!thumbnail)
+                throw new Error("Could not capture the project preview.");
+
+            const { data, error } = await supabase
+                .from("projects")
+                .insert({
+                    author_id: session.user.id,
+                    title,
+                    code: { ...previewCode, thumbnail },
+                    is_published: true,
+                })
+                .select()
+                .single();
+            if (error) {
+                setSaveError(`Couldn’t save project: ${error.message}`);
+                return;
+            }
+            nav(`/project/${data.id}`);
+        } catch (error) {
+            setSaveError(
+                error instanceof Error ? error.message : String(error),
+            );
+        } finally {
+            setSaving(false);
+        }
+    }
 
     const updateHtml = useCallback((val) => {
         setPJSCode(val);
@@ -75,42 +131,52 @@ export const EditorPJS = () => {
 
     // console.log(wrapPJS(title, samplePJS));
     return (
-        <main className="editor-page">
-            <div className="editor-workspace">
-                <section className="editor-code-panel">
-                    <div className="editor-toolbar">
-                        <input
-                             className="editor-title-input"
-                             aria-label="Project title"
-                            //   disabled={!editorReady}
-                             value={title}
-                             onChange={e => setTitle(e.target.value)}
+        <>
+            <Nav />
+            <main className="editor-page">
+                <div className="editor-workspace">
+                    <section className="editor-code-panel">
+                        <div className="editor-toolbar">
+                            <input
+                                className="editor-title-input"
+                                aria-label="Project title"
+                                disabled={!editorReady}
+                                value={title}
+                                onChange={(e) => setTitle(e.target.value)}
                             />
-                        <div className="editor-actions">
-                          {/* <button className="button-primary" disabled={saving || !editorReady} onClick={saveProject}>
-                            {saving ? 'Saving…' : 'Save'}
-                          </button> */}
+                            <div className="editor-actions">
+                                <button className="button-primary" disabled={saving || !editorReady} onClick={saveProject}>
+                                {saving ? 'Saving…' : 'Save'}
+                            </button>
+                            </div>
                         </div>
-                      </div>
-                          {/* {saveError && <p className="editor-save-error" role="alert">{saveError}</p>} */}
-                          <section className="editor-language-panel editor-single-panel" aria-label="Single HTML editor">
+                        {saveError && <p className="editor-save-error" role="alert">{saveError}</p>}
+                        <section
+                            className="editor-language-panel editor-single-panel"
+                            aria-label="Single HTML editor"
+                        >
                             <h2 className="editor-language-label">PJS</h2>
                             <CodeMirror
-                              value={PJSCode}
-                              height="55vh"
-                              extensions={[javascript()]}
-                            //   editable={editorReady}
-                              onChange={updateHtml}
+                                value={PJSCode}
+                                height="55vh"
+                                extensions={[javascript()]}
+                                //   editable={editorReady}
+                                onChange={updateHtml}
                             />
-                          </section>
                         </section>
-            <section className="editor-preview-panel" aria-label="Preview">
-                <h2>Preview</h2>
-                <SandboxPreview ref={previewRef} {...previewCode} captureEnabled />
-            </section>
-            </div>
-        </main>
-        );
+                    </section>
+                    <section className="editor-preview-panel" aria-label="Preview">
+                        <h2>Preview</h2>
+                        <SandboxPreview
+                            ref={previewRef}
+                            {...previewCode}
+                            captureEnabled
+                        />
+                    </section>
+                </div>
+            </main>
+        </>
+    );
 };
 
 export default EditorPJS;

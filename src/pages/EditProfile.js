@@ -4,6 +4,7 @@ import ProfileAvatar from '../components/ProfileAvatar'
 import { avatarOptions } from '../lib/avatars'
 import { useAuth, signIn } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+import Nav from '../components/Nav'
 
 const defaultAvatar = avatarOptions[0].value
 
@@ -141,75 +142,78 @@ export default function EditProfile() {
   }
 
   return (
-    <main className="profile-page">
-      <Link className="back-link" to={`/profile/${session.user.id}`}>Profile</Link>
-      <section className="profile-form-card">
-        <div className="profile-form-heading">
-          <h1>Edit profile</h1>
-        </div>
-        <form onSubmit={saveProfile}>
-          <label className="profile-field">
-            <span>Username</span>
-            <input
-              autoComplete="username"
-              maxLength={24}
-              minLength={3}
-              pattern="[A-Za-z0-9_]{3,24}"
-              required
-              value={profile.username}
-              onChange={event => {
-                setProfile(current => ({ ...current, username: event.target.value }))
-                setSaved(false)
-              }}
-            />
-          </label>
-
-          <label className="profile-field">
-            <span>Bio</span>
-            <textarea
-              maxLength={160}
-              rows={4}
-              value={profile.bio}
-              onChange={event => {
-                setProfile(current => ({ ...current, bio: event.target.value }))
-                setSaved(false)
-              }}
-            />
-            <small className="bio-count">{profile.bio.length}/160</small>
-          </label>
-
-          <fieldset className="avatar-field">
-            <legend>Avatar</legend>
-            <div className="avatar-options" role="group" aria-label="Avatar choices">
-              {avatarOptions.map(option => (
-                <button
-                  aria-label={`Choose ${option.label} avatar`}
-                  aria-pressed={profile.avatar_url === option.value}
-                  className={`avatar-option${profile.avatar_url === option.value ? ' is-selected' : ''}`}
-                  key={option.id}
-                  onClick={() => {
-                    setProfile(current => ({ ...current, avatar_url: option.value }))
-                    setSaved(false)
-                  }}
-                  type="button"
-                >
-                  <ProfileAvatar avatarUrl={option.value} size="small" />
-                  <span>{option.label}</span>
-                </button>
-              ))}
-            </div>
-          </fieldset>
-
-          {error && <p className="profile-form-message profile-form-error" role="alert">{error}</p>}
-          {saved && <p className="profile-form-message profile-form-success" role="status">Saved.</p>}
-          <div className="profile-form-actions">
-            <button className="button-primary" disabled={saving} type="submit">
-              {saving ? 'Saving…' : 'Save'}
-            </button>
-            <Link className="button-secondary" to={`/profile/${session.user.id}`}>Cancel</Link>
+    <> 
+      <Nav />
+      <main className="profile-page">
+        <Link className="back-link" to={`/profile/${session.user.id}`}>Profile</Link>
+        <section className="profile-form-card">
+          <div className="profile-form-heading">
+            <h1>Edit profile</h1>
           </div>
-        </form>
-      </section>
-    </main>
+          <form onSubmit={saveProfile}>
+            <label className="profile-field">
+              <span>Username</span>
+              <input
+                autoComplete="username"
+                maxLength={24}
+                minLength={3}
+                pattern="[A-Za-z0-9_]{3,24}"
+                required
+                value={profile.username}
+                onChange={event => {
+                  setProfile(current => ({ ...current, username: event.target.value }))
+                  setSaved(false)
+                }}
+              />
+            </label>
+
+            <label className="profile-field">
+              <span>Bio</span>
+              <textarea
+                maxLength={160}
+                rows={4}
+                value={profile.bio}
+                onChange={event => {
+                  setProfile(current => ({ ...current, bio: event.target.value }))
+                  setSaved(false)
+                }}
+              />
+              <small className="bio-count">{profile.bio.length}/160</small>
+            </label>
+
+            <fieldset className="avatar-field">
+              <legend>Avatar</legend>
+              <div className="avatar-options" role="group" aria-label="Avatar choices">
+                {avatarOptions.map(option => (
+                  <button
+                    aria-label={`Choose ${option.label} avatar`}
+                    aria-pressed={profile.avatar_url === option.value}
+                    className={`avatar-option${profile.avatar_url === option.value ? ' is-selected' : ''}`}
+                    key={option.id}
+                    onClick={() => {
+                      setProfile(current => ({ ...current, avatar_url: option.value }))
+                      setSaved(false)
+                    }}
+                    type="button"
+                  >
+                    <ProfileAvatar avatarUrl={option.value} size="small" />
+                    <span>{option.label}</span>
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+
+            {error && <p className="profile-form-message profile-form-error" role="alert">{error}</p>}
+            {saved && <p className="profile-form-message profile-form-success" role="status">Saved.</p>}
+            <div className="profile-form-actions">
+              <button className="button-primary" disabled={saving} type="submit">
+                {saving ? 'Saving…' : 'Save'}
+              </button>
+              <Link className="button-secondary" to={`/profile/${session.user.id}`}>Cancel</Link>
+            </div>
+          </form>
+        </section>
+      </main>
+    </>
   )
 }

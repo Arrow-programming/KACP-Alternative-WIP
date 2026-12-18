@@ -20,6 +20,8 @@ export function AuthProvider({ children }) {
 export const signIn = (provider) =>
   supabase.auth.signInWithOAuth({
     provider,
-    options: { redirectTo: window.location.origin + import.meta.env.BASE_URL },
+    options: { 
+      redirectTo: window.location.origin + import.meta.env.BASE_URL,
+    },
   })
 export const signOut = () => supabase.auth.signOut()
