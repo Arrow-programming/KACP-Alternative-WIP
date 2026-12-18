@@ -1,4 +1,4 @@
-create table public.project_moderators (
+create table if not exists public.project_moderators (
   user_id uuid primary key references auth.users (id) on delete cascade,
   created_at timestamptz not null default now()
 );
