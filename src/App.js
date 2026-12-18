@@ -9,7 +9,7 @@ import Project from './pages/Project'
 import Profile from './pages/Profile'
 import EditProfile from './pages/EditProfile'
 import Notifications from './pages/Notifications'
-import DarkModeBtn from './components/DarkMode'
+import DarkModeBtn from './components/DarkModeButton'
 
 export function useProfileStatus(userId) {
   const [profileStatus, setProfileStatus] = useState({ userId: null, username: '', error: '' })
