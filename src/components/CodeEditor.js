@@ -38,7 +38,7 @@ function SettingsButton({ userId, project, openSettings }) {
   
   if (!project) return null;
   if (project.newly_made) return null;
-  if (userId != project.author_id) return null;
+  if (userId !== project.author_id) return null;
 
   return (
     <button className="project-reload-action" onClick={function () {console.log(openSettings())}}>
@@ -99,7 +99,7 @@ function HelpRequestButton({ userId, project, openHelpRequests }) {
 
   if (!project) return null;
   if (!project.is_published) return null;
-  if (userId != project.author_id) return null;
+  if (userId !== project.author_id) return null;
 
   return (
     <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
@@ -139,6 +139,34 @@ function RestartButton({ restartProgram }) {
         <path d="M3 3v5h5M3.05 13A9 9 0 0 0 18 19.36L21 16m0 5v-5h-5m4.95-5A9 9 0 0 0 6 4.64L3 8" />
       </svg>
       Restart
+    </button>
+  );
+}
+
+// Display the spinoff button, with conditions
+function SpinoffButton({ project, editorReady, saveProgram }) {
+
+  if (!project) return null;
+  if (!project.is_published) return null;
+
+  return (
+    <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
+      Spin-off
+    </button>
+  );
+}
+
+// Display the save button, with conditions
+function SaveButton({ userId, project, savingProject, editorReady, saveProgram }) {
+
+  if (!project) return null;
+  if (userId !== project.author_id) return null;
+
+  const disabled = savingProject || !editorReady;
+
+  return (
+    <button className="project-reload-action" disabled={disabled} onClick={() => saveProgram()}>
+      {savingProject ? 'Saving…' : 'Save'}
     </button>
   );
 }
@@ -304,16 +332,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
         <SettingsButton userId={currentUserId} project={project} openSettings={openSettings}/>
         <div className="project-action-right">
           <RestartButton restartProgram={restartProgram}/>
-          {project?.is_published && (
-            <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
-              Spin-off
-            </button>
-          )}
-          {project?.author_id === currentUserId && (
-            <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={() => saveProgram()}>
-              {savingProject ? 'Saving…' : 'Save'}
-            </button>
-          )}
+          <SpinoffButton project={project} editorReady={editorReady} saveProgram={saveProgram}/>
+          <SaveButton userId={currentUserId} project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={saveProgram}/>
         </div>
       </div>
 
