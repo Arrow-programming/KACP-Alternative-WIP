@@ -15,19 +15,19 @@ function getProfile(profiles) {
 }
 
 function toSingleHtml(code) {
-  if (code.format === 'single') return code.source
+  if (code?.format === 'single') return code?.source
   return `<!doctype html>
 <html>
 <head>
   <meta charset="utf-8">
   <style>
-${code.css}
+${code?.css ?? ""}
   </style>
 </head>
 <body>
-${code.html}
+${code?.html ?? ""}
 <script>
-${code.js}
+${code?.js ?? ""}
 </script>
 </body>
 </html>`
@@ -41,7 +41,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const [editedSource, setEditedSource] = useState(toSingleHtml(project?.code));
   const liveCode = { format: 'single', source: editedSource }
   const editorReady = Boolean(project);
-  const [editorTitle, setEditorTitle] = useState(project?.title || "New Project");
+  const [editorTitle, setEditorTitle] = useState(project?.title ?? "New Project");
   const previewRef = useRef(null);
   const [previewVersion, setPreviewVersion] = useState(0);
   const [saveProjectError, setSaveProjectError] = useState('')
@@ -97,19 +97,36 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
         return;
       }
 
-      const { data, error: updateError } = await supabase.from('projects')
-        .update({ title, code, is_published: true })
-        .eq('id', project.id)
-        .eq('author_id', session.user.id)
-        .select('id')
-        .maybeSingle()
+      if (project.newly_made) {
+        const { data, error } = await supabase.from('projects')
+          .insert({
+            author_id: session.user.id,
+            title,
+            code,
+            is_published: true,
+          })
+          .select().single()
+        if (error) {
+          setSaveError(`Couldn’t save project: ${error.message}`)
+          return
+        }
+        navigate(`/project/${data.id}`)
+      } else {
+        const { data, error: updateError } = await supabase.from('projects')
+          .update({ title, code, is_published: true })
+          .eq('id', project.id)
+          .eq('author_id', session.user.id)
+          .select('id')
+          .maybeSingle()
 
-      if (updateError) throw new Error(updateError.message)
-      if (!data) throw new Error('The program was not saved. You may not have permission to edit it.')
+        if (updateError) throw new Error(updateError.message)
+        if (!data) throw new Error('The program was not saved. You may not have permission to edit it.')
+      }
 
       setProject(current => ({ ...current, title, code }))
       setSaveProjectStatus('Saved!')
     } catch (saveError) {
+      console.log(saveError)
       setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError))
     } finally {
       setSavingProject(false)
@@ -121,8 +138,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       <Link className="back-link" to="/">Browse</Link>
       <section className="project-heading">
         <div>
-          {project && !project.is_published && <span className="draft-badge" title="This project is a draft and not yet published.">Draft</span>}
-          <h1>{project?.title}</h1>
+          {!project.newly_made && !project.is_published && <span className="draft-badge" title="This project is a draft and not yet published.">Draft</span>}
+          <h1>{project?.title ?? "New Project"}</h1>
           <Link className="project-byline" to={`/profile/${project?.author_id}`}>
             {getProfile(project?.profiles)?.username || 'Member'}
             <RoleBadges roles={getProfile(project?.profiles)?.project_moderators} />
@@ -172,7 +189,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       </section>
 
       <div className="project-action-bar">
-        {project.is_published && currentUserId === project.author_id && (
+        {project?.is_published && currentUserId === project.author_id && (
           <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
         )}
         <div className="project-action-right">
@@ -194,12 +211,12 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
             </svg>
             Restart
           </button>
-          {project.is_published && (
+          {project?.is_published && (
             <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
               Spin-off
             </button>
           )}
-          {project.author_id === currentUserId && (
+          {project?.author_id === currentUserId && (
             <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={() => saveProgram()}>
               {savingProject ? 'Saving…' : 'Save'}
             </button>
