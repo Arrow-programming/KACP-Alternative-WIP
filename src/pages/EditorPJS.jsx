@@ -11,8 +11,7 @@ ellipse(200, 200, 100, 100);
 `;
 
 /*
-    Wrap PJS code in HTML and return the 
-
+    Wrap PJS code in HTML.
     @returns {string}
 */
 const wrapPJS = (width, height, title, pjs) => {

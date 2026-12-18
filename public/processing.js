@@ -17425,7 +17425,7 @@
           p.mouseButton = PConstants.LEFT;
 
           if (typeof p.mousePressed === "function") {
-            p.mousePressed();
+            p.mousePressed(e);
           }
         });
 
@@ -17435,10 +17435,10 @@
           updateMousePosition(curElement, e.touches[0]);
 
           if (typeof p.mouseMoved === "function" && !p.__mousePressed) {
-            p.mouseMoved();
+            p.mouseMoved(e);
           }
           if (typeof p.mouseDragged === "function" && p.__mousePressed) {
-            p.mouseDragged();
+            p.mouseDragged(e);
             p.mouseDragging = true;
           }
         });
@@ -17448,11 +17448,11 @@
           p.__mousePressed = false;
 
           if (typeof p.mouseClicked === "function" && !p.mouseDragging) {
-            p.mouseClicked();
+            p.mouseClicked(e);
           }
 
           if (typeof p.mouseReleased === "function") {
-            p.mouseReleased();
+            p.mouseReleased(e);
           }
         });
       }
@@ -17505,17 +17505,17 @@
         updateMousePosition(curElement, e);
       }
       if (typeof p.mouseMoved === "function" && !p.__mousePressed) {
-        p.mouseMoved();
+        p.mouseMoved(e);
       }
       if (typeof p.mouseDragged === "function" && p.__mousePressed) {
-        p.mouseDragged();
+        p.mouseDragged(e);
         p.mouseDragging = true;
       }
     });
 
     attachEventHandler(curElement, "mouseout", function(e) {
       if (typeof p.mouseOut === "function") {
-        p.mouseOut();
+        p.mouseOut(e);
       }
     });
 
@@ -17523,7 +17523,7 @@
       mouseOverOccurredFlag = true;
       updateMousePosition(curElement, e);
       if (typeof p.mouseOver === "function") {
-        p.mouseOver();
+        p.mouseOver(e);
       }
     });
 
@@ -17544,7 +17544,7 @@
       }
 
       if (typeof p.mousePressed === "function") {
-        p.mousePressed();
+        p.mousePressed(e);
       }
     });
 
@@ -17552,11 +17552,11 @@
       p.__mousePressed = false;
 
       if (typeof p.mouseClicked === "function" && !p.mouseDragging) {
-        p.mouseClicked();
+        p.mouseClicked(e);
       }
 
       if (typeof p.mouseReleased === "function") {
-        p.mouseReleased();
+        p.mouseReleased(e);
       }
     });
 
@@ -17575,7 +17575,7 @@
       p.mouseScroll = delta;
 
       if (delta && typeof p.mouseScrolled === 'function') {
-        p.mouseScrolled();
+        p.mouseScrolled(e);
       }
     };
 
@@ -17660,12 +17660,12 @@
       lastPressedKeyCode = null;
     }
 
-    function simulateKeyTyped(code, c) {
-      pressedKeysMap[code] = c;
+    function simulateKeyTyped(code, e) {
+      pressedKeysMap[code] = getKeyChar(e);
       lastPressedKeyCode = null;
       p.key = c;
       p.keyCode = code;
-      p.keyPressed();
+      p.keyPressed(e);
       if (!p.__usingDebugger) {
         p.keyCode = 0;
         // When the debugger is in use all callbacks are queued and thus not
@@ -17676,7 +17676,7 @@
         // keyTyped().
         // https://github.com/kevinb7/stepper/blob/master/src/processing-debugger.ts#L41-L43
       }
-      p.keyTyped();
+      p.keyTyped(e);
       updateKeyPressed();
     }
 
@@ -17694,7 +17694,7 @@
       p.key = c;
       p.keyCode = code;
       pressedKeysMap[code] = c;
-      p.keyPressed();
+      p.keyPressed(e);
       lastPressedKeyCode = null;
       updateKeyPressed();
       return suppressKeyEvent(e);
@@ -17704,8 +17704,8 @@
       if (lastPressedKeyCode === null) {
         return; // processed in handleKeydown
       }
-      var code = lastPressedKeyCode, c = getKeyChar(e);
-      simulateKeyTyped(code, c);
+      var code = lastPressedKeyCode;
+      simulateKeyTyped(code, e);
       return suppressKeyEvent(e);
     }
 
@@ -17716,7 +17716,7 @@
       }
       p.key = c;
       p.keyCode = code;
-      p.keyReleased();
+      p.keyReleased(e);
       delete pressedKeysMap[code];
       updateKeyPressed();
     }
