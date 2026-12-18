@@ -160,10 +160,12 @@ function Nav() {
 
 function Footer() {
   return (
-    <footer className="site-footer">
-      <svg id = "footer-svg" viewBox="0 0 500 25">
-        <polygon points = '0,25 500,25 500,0' fill = "black"/>
-      </svg>
+    <div>
+     <svg id = "footer-svg" viewBox="0 0 500 25" preserveAspectRatio="none">
+      <polygon points = '0,25 500,25 500,0' fill = "black"/>
+     </svg>
+
+     <footer className="site-footer">
       <p>
         <strong>KACL</strong> — Open-source community coding platform (MIT License).
       </p>
@@ -178,7 +180,8 @@ function Footer() {
       <p className="footer-disclaimer">
         Independent community project. Not affiliated with or endorsed by Khan Academy.
       </p>
-    </footer>
+     </footer>
+    </div>
   );
 }
 
