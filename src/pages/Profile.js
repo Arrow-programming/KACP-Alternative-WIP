@@ -194,25 +194,6 @@ export default function Profile() {
               Published
             </button>
             
-              <button
-                type="button"
-                className={`profile-project-tab${projectTab === 'all' ? ' is-active' : ''}`}
-                role="tab"
-                aria-selected={projectTab === 'all'}
-                onClick={() => setProjectTab('all')}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                className={`profile-project-tab${projectTab === 'published' ? ' is-active' : ''}`}
-                role="tab"
-                aria-selected={projectTab === 'published'}
-                onClick={() => setProjectTab('published')}
-              >
-                Published
-              </button>
-              
                 <button
                   type="button"
                   className={`profile-project-tab${projectTab === 'unpublished' ? ' is-active' : ''}`}
