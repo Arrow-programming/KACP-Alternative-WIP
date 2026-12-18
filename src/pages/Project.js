@@ -59,37 +59,14 @@ function isProjectRecord(value) {
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string'
 }
 
-function toSingleHtml(code) {
-  if (code.format === 'single') return code.source
-  return `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-${code.css}
-  </style>
-</head>
-<body>
-${code.html}
-<script>
-${code.js}
-</script>
-</body>
-</html>`
-}
-
 export default function Project() {
   const { id } = useParams()
+  const navigate = useNavigate()
   const { session, loading: authLoading } = useAuth()
   const [project, setProject] = useState(null)
-  const [editorProjectId, setEditorProjectId] = useState('')
-  const [editedSource, setEditedSource] = useState('')
-  const [editorTitle, setEditorTitle] = useState('')
-  const [saveProjectError, setSaveProjectError] = useState('')
-  const [saveProjectStatus, setSaveProjectStatus] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [discussionTab, setDiscussionTab] = useState('questions')
+  const [discussionTab, setDiscussionTab] = useState('tips_thanks')
   const [projectTab, setProjectTab] = useState('about')
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' })
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' })
@@ -103,8 +80,14 @@ export default function Project() {
   const [pendingVote, setPendingVote] = useState('')
   const [deletingCommentId, setDeletingCommentId] = useState('')
   const [previewVersion, setPreviewVersion] = useState(0)
+  const [spinning, setSpinning] = useState(false)//For the restart icon spinning
+  const [settingOpen, setSettingOpen] = useState(false)
+  const [settingTitle, setSettingTitle] = useState('')
+  const [settingPublished, setSettingPublished] = useState(false)
+  const [settingSaving, setSettingSaving] = useState(false)
+  const [settingDeleting, setSettingDeleting] = useState(false)
+  const [settingError, setSettingError] = useState('')
   const discussionSectionRef = useRef(null)
-  const previewRef = useRef(null)
   const currentUserId = session?.user.id ?? null
   const projectId = project?.id
   const canDiscuss = Boolean(project?.is_published)
@@ -118,8 +101,17 @@ export default function Project() {
   const discussionError = discussionActionError || discussionLoadError
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator)
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : ''
-  const editorReady = Boolean(project && editorProjectId === project.id)
-  const liveCode = { format: 'single', source: editedSource }
+
+  useEffect(() => {
+    if (!settingOpen) return
+
+    function handleEscape(event) {
+      if (event.key === 'Escape' && !settingSaving) setSettingOpen(false)
+    }
+
+    window.addEventListener('keydown', handleEscape)
+    return () => window.removeEventListener('keydown', handleEscape)
+  }, [settingOpen, settingSaving])
 
   useEffect(() => {
     if (authLoading) return
@@ -145,9 +137,6 @@ export default function Project() {
         setError('This project doesn’t exist or isn’t available to you.')
       } else {
         setProject(data)
-        setEditorProjectId(data.id)
-        setEditedSource(toSingleHtml(data.code))
-        setEditorTitle(data.author_id === session?.user.id ? data.title : `Spin-off of "${data.title}"`)
       }
       setLoading(false)
     }
@@ -363,6 +352,79 @@ export default function Project() {
     })
   }
 
+  function openSettings() {
+    setSettingTitle(project.title)
+    setSettingPublished(project.is_published)
+    setSettingError('')
+    setSettingOpen(true)
+  }
+
+  function closeSettings() {
+    if (!settingSaving && !settingDeleting) setSettingOpen(false)
+  }
+
+  async function saveSettings(event) {
+    event.preventDefault()
+
+    if (!session || currentUserId !== project.author_id) {
+      setSettingError('Only the project owner can change these settings.')
+      return
+    }
+
+    const title = settingTitle.trim() || project.title
+    setSettingSaving(true)
+    setSettingError('')
+
+    try {
+      const { data, error: updateError } = await supabase.from('projects')
+        .update({ title, is_published: settingPublished })
+        .eq('id', project.id)
+        .eq('author_id', session.user.id)
+        .select('id,title,is_published')
+        .maybeSingle()
+
+      if (updateError) throw new Error(updateError.message)
+      if (!data) throw new Error('The project settings could not be saved.')
+
+      setProject(current => ({ ...current, title: data.title, is_published: data.is_published }))
+      setSettingOpen(false)
+    } catch (saveError) {
+      setSettingError(saveError instanceof Error ? saveError.message : String(saveError))
+    } finally {
+      setSettingSaving(false)
+    }
+  }
+
+  async function deleteProject() {
+    if (!session || currentUserId !== project.author_id) {
+      setSettingError('Only the project owner can delete this project.')
+      return
+    }
+    if (!window.confirm(`Delete "${project.title}"? This cannot be undone.`)) return
+
+    setSettingDeleting(true)
+    setSettingError('')
+
+    try {
+      const { data, error: deleteError } = await supabase.from('projects')
+        .delete()
+        .eq('id', project.id)
+        .eq('author_id', session.user.id)
+        .select('id')
+        .maybeSingle()
+
+      if (deleteError) throw new Error(deleteError.message)
+      if (!data) throw new Error('The project could not be deleted.')
+
+      setSettingOpen(false)
+      navigate('/')
+    } catch (deleteError) {
+      setSettingError(deleteError instanceof Error ? deleteError.message : String(deleteError))
+    } finally {
+      setSettingDeleting(false)
+    }
+  }
+
   const threads = buildThreads(comments)
   const sortedThreads = [...threads].sort((left, right) => {
     const leftTime = new Date(left.created_at).getTime()
@@ -387,7 +449,6 @@ export default function Project() {
   if (error || !project) {
     return (
       <main className="project-page">
-        <Link className="back-link" to="/">Browse</Link>
         <section className="project-error">
           <h1>Unavailable</h1>
           <p role="alert">{error || 'This project doesn’t exist or isn’t available to you.'}</p>
@@ -399,11 +460,97 @@ export default function Project() {
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} setProject={setProject} editorTitle={editorTitle} setEditorTitle={setEditorTitle} editorReady={editorReady} editedSource={editedSource} currentUserId={currentUserId} setEditedSource={setEditedSource} previewRef={previewRef} previewVersion={previewVersion} setPreviewVersion={setPreviewVersion} liveCode={liveCode} saveProjectError={saveProjectError} setSaveProjectError={setSaveProjectError} setSaveProjectStatus={setSaveProjectStatus} openHelpRequests={openHelpRequests} />
+      {settingOpen && (
+        <div
+          className="project-settings-backdrop"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) closeSettings()
+          }}
+        >
+          <section
+            className="project-settings-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-settings-title"
+          >
+            <div className="project-settings-heading">
+              <h2 id="project-settings-title">Project settings</h2>
+              <button
+                className="discrete-btn project-settings-close"
+                type="button"
+                aria-label="Close settings"
+                onClick={closeSettings}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
 
-      {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
-      {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
+            {currentUserId === project.author_id ? (
+              <form className="project-settings-form" onSubmit={saveSettings}>
+                <label htmlFor="project-settings-name">Project title</label>
+                <input
+                  id="project-settings-name"
+                  type="text"
+                  value={settingTitle}
+                  onChange={event => setSettingTitle(event.target.value)}
+                  disabled={settingSaving}
+                />
 
+                <label className="project-settings-visibility">
+                  <span>
+                    <strong>Published</strong>
+                    <small>Allow other users to view this project.</small>
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settingPublished}
+                    onChange={event => setSettingPublished(event.target.checked)}
+                  />
+                </label>
+
+                {settingError && <p className="project-settings-error" role="alert">{settingError}</p>}
+
+                <div className="project-settings-actions">
+                  <button
+                    className="project-delete-button"
+                    type="button"
+                    onClick={deleteProject}
+                    disabled={settingSaving || settingDeleting}
+                  >
+                    {settingDeleting ? 'Deleting…' : 'Delete project'}
+                  </button>
+                  <button
+                    className="button-secondary"
+                    type="button"
+                    onClick={closeSettings}
+                    disabled={settingSaving || settingDeleting}
+                  >
+                    Cancel
+                  </button>
+                  <button className="button-primary" type="submit" disabled={settingSaving || settingDeleting}>
+                    {settingSaving ? 'Saving…' : 'Save'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <div className="project-settings-form">
+                <p>Only the project owner can change project settings.</p>
+                <div className="project-settings-actions">
+                  <button className="button-secondary" type="button" onClick={closeSettings}>
+                    Close
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      <CodeEditor project={project} setProject={setProject} currentUserId={currentUserId} openHelpRequests={openHelpRequests} openSettings={openSettings}/>
+      
       {project.is_published && (
         <section className="project-lower-section">
           <div className="project-main-tabs" role="tablist" aria-label="Program information">

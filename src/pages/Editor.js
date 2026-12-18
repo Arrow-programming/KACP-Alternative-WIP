@@ -1,10 +1,9 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import CodeMirror from '@uiw/react-codemirror'
-import { html as htmlLang } from '@codemirror/lang-html'
-import SandboxPreview from '../components/SandboxPreview'
+import CodeEditor from '../components/CodeEditor'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/AuthContext'
+import { useProfileStatus } from '../App'
 
 const starterHtml = `<!doctype html>
 <html>
@@ -29,6 +28,34 @@ export default function Editor() {
   const previewRef = useRef(null)
   const previewCode = { format: 'single', source: singleHtml }
   const editorReady = !authLoading
+  const profileStatus = useProfileStatus(session?.user.id)
+
+  const [project, setProject] = useState({
+    author_id: session?.user.id,
+    title: "New Project",
+    code: previewCode,
+    is_published: false,
+    newly_made: true,
+    profiles: {
+      id: session?.user.id,
+      username: profileStatus?.username || "Not signed in",
+      project_moderators: [],
+    },
+  });
+
+  useEffect(() => {
+    if (session) {
+      setProject(prevProject => ({
+        ...prevProject,
+        author_id: session.user.id,
+        profiles: {
+          id: session?.user.id,
+          username: profileStatus?.username || "Not signed in",
+          project_moderators: [],
+        },
+      }));
+    }
+  }, [session, profileStatus]);
 
   async function saveProject() {
     if (!session) {
@@ -62,6 +89,7 @@ export default function Editor() {
     }
   }
 
+  /*
   return (
     <main className="editor-page">
       <div className="editor-workspace">
@@ -97,6 +125,12 @@ export default function Editor() {
           <SandboxPreview ref={previewRef} {...previewCode} captureEnabled />
         </section>
       </div>
+    </main>
+  )
+  */
+  return (
+    <main className="project-page">
+      <CodeEditor project={project} setProject={setProject} currentUserId={session?.user.id} openHelpRequests={false} />
     </main>
   )
 }

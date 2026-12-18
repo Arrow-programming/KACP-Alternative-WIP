@@ -9,6 +9,7 @@ export default function Home() {
   const [error, setError] = useState('')
 
   const [search, setSearch] = useState('')
+  const [searchType, setSearchType] = useState('project');
   const [sort, setSort] = useState('newest')
 
 
@@ -33,7 +34,10 @@ export default function Home() {
       if (!term) return true
       const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
       const author = (profile?.username || 'Member').toLowerCase()
-      return (project.title || '').toLowerCase().includes(term) || author.includes(term)
+      if (searchType === 'project') {
+        return (project.title || '').toLowerCase().includes(term)
+      }
+      return author.includes(term)
     })
     .sort((a, b) => {
       if (sort === 'oldest') return new Date(a.created_at) - new Date(b.created_at)
@@ -44,68 +48,76 @@ export default function Home() {
 
   return (
     <main className="home-page">
-      <section className="project-list-section">
-        <div className="section-heading">
-          <h1>Programs</h1>
-          <div className="project-controls">
-            <input
-              type="search"
-              placeholder="Search programs"
-              aria-label="Search programs"
-              value={search}
-              onChange={event => setSearch(event.target.value)}
-            />
-            <select
-              aria-label="Sort programs"
-              value={sort}
-              onChange={event => setSort(event.target.value)}
-            >
-              <option value="newest">Newest</option>
-              <option value="oldest">Oldest</option>
-              <option value="title">A–Z</option>
-            </select>
+        <section className="project-list-section">
+          <div className="section-heading">
+            <h1>Programs</h1>
+            <div className="project-controls">
+              <input
+                type="search"
+                placeholder={"Search " + searchType + "s"}
+                aria-label="Search programs"
+                value={search}
+                onChange={event => setSearch(event.target.value)}
+              />
+              <select 
+                aria-label="Search type"
+                value={searchType}
+                onChange={event => setSearchType(event.target.value)}
+              >
+                <option value="project">Project</option>
+                <option value="author">Author</option>  
+              </select>
+              <select
+                aria-label="Sort programs"
+                value={sort}
+                onChange={event => setSort(event.target.value)}
+              >
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="title">A–Z</option>
+              </select>
+            </div>
+
           </div>
+          {loading && <p className="state-message">Loading…</p>}
+          {error && <p className="state-message state-error" role="alert">{error}</p>}
+          {!loading && !error && projects.length === 0 && (
+            <p className="state-message">No programs.</p>
+          )}
 
-        </div>
-        {loading && <p className="state-message">Loading…</p>}
-        {error && <p className="state-message state-error" role="alert">{error}</p>}
-        {!loading && !error && projects.length === 0 && (
-          <p className="state-message">No programs.</p>
-        )}
-
-        {!loading && !error && projects.length > 0 && visibleProj.length === 0 && (
-          <p className="state-message">No matching programs.</p>
-        )}
+          {!loading && !error && projects.length > 0 && visibleProj.length === 0 && (
+            <p className="state-message">No matching programs.</p>
+          )}
 
 
-        <div className="project-grid">
-          {visibleProj.map(project => {
-            const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
-            const username = profile?.username || 'Member'
+          <div className="project-grid">
+            {visibleProj.map(project => {
+              const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
+              const username = profile?.username || 'Member'
 
-            return (
-              <article className="project-card" key={project.id}>
-                <Link
-                  className="project-card-preview"
-                  to={`/project/${project.id}`}
-                  aria-label={project.title}
-                >
-                  {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
-                </Link>
-                <div className="project-card-details">
-                  <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
-                  {profile?.id
-                    ? <Link className="project-card-author" to={`/profile/${profile.id}`}>
-                        {username}
-                        <RoleBadges roles={profile.project_moderators} />
-                      </Link>
-                    : <span className="project-card-author">{username}</span>}
-                </div>
-              </article>
-            )
-          })}
-        </div>
-      </section>
+              return (
+                <article className="project-card" key={project.id}>
+                  <Link
+                    className="project-card-preview"
+                    to={`/project/${project.id}`}
+                    aria-label={project.title}
+                  >
+                    {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
+                  </Link>
+                  <div className="project-card-details">
+                    <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
+                    {profile?.id
+                      ? <Link className="project-card-author" to={`/profile/${profile.id}`}>
+                          {username}
+                          <RoleBadges roles={profile.project_moderators} />
+                        </Link>
+                      : <span className="project-card-author">{username}</span>}
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        </section>
     </main>
   )
 }

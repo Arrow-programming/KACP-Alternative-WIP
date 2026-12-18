@@ -11,22 +11,8 @@ import EditProfile from './pages/EditProfile'
 import Notifications from './pages/Notifications'
 import DarkModeBtn from './components/DarkMode'
 
-function Nav() {
-  const { session } = useAuth()
-  const userId = session?.user.id
-  const location = useLocation()
-  const notificationBackground = location.pathname === '/notifications'
-    ? location.state?.backgroundLocation ??
-      { ...location, pathname: '/', search: '', hash: '', state: null }
-    : location
+export function useProfileStatus(userId) {
   const [profileStatus, setProfileStatus] = useState({ userId: null, username: '', error: '' })
-  const profileStatusForUser = profileStatus.userId === userId ? profileStatus : null
-  const communityUsername = profileStatusForUser?.username
-    ? `${profileStatusForUser.username[0].toUpperCase()}${profileStatusForUser.username.slice(1)}`
-    : 'Account'
-  const [unreadStatus, setUnreadStatus] = useState({ userId: null, count: 0, error: '' })
-  const unreadCount = unreadStatus.userId === userId ? unreadStatus.count : 0
-  const notificationError = unreadStatus.userId === userId ? unreadStatus.error : ''
 
   useEffect(() => {
     let active = true
@@ -57,6 +43,25 @@ function Nav() {
 
     return () => { active = false }
   }, [userId])
+
+  return profileStatus.userId === userId ? profileStatus : null
+}
+
+function Nav() {
+  const { session } = useAuth()
+  const userId = session?.user.id
+  const location = useLocation()
+  const notificationBackground = location.pathname === '/notifications'
+    ? location.state?.backgroundLocation ??
+      { ...location, pathname: '/', search: '', hash: '', state: null }
+    : location
+  const profileStatus = useProfileStatus(userId)
+  const communityUsername = profileStatus?.username
+    ? `${profileStatus.username[0].toUpperCase()}${profileStatus.username.slice(1)}`
+    : 'Account'
+  const [unreadStatus, setUnreadStatus] = useState({ userId: null, count: 0, error: '' })
+  const unreadCount = unreadStatus.userId === userId ? unreadStatus.count : 0
+  const notificationError = unreadStatus.userId === userId ? unreadStatus.error : ''
 
   useEffect(() => {
     let active = true
@@ -101,7 +106,7 @@ function Nav() {
           ? <details className="nav-account">
               <summary
                 aria-label="Open account menu"
-                title={profileStatusForUser?.error || undefined}
+                title={profileStatus?.error || undefined}
               >
                 <ProfileAvatar
                   avatarUrl={session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture}
@@ -153,6 +158,16 @@ function Nav() {
   )
 }
 
+function Footer () {
+  // Temporary Footer Component
+  return (
+    <footer className="site-footer">
+      Add Content Here<br />
+       - Peregrine
+    </footer>
+  );
+}
+
 function AppContent() {
   const location = useLocation()
   const isNotificationsOpen = location.pathname === '/notifications'
@@ -176,6 +191,7 @@ function AppContent() {
           <Route path="/notifications" element={<Notifications />} />
         </Routes>
       )}
+      <Footer />
     </>
   )
 }
