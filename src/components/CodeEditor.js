@@ -149,7 +149,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
             parent_project_id: project.id,
             title,
             code,
-            is_published: true,
+            is_published: false,
           })
           .select('id')
           .single();
@@ -165,7 +165,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
             author_id: session.user.id,
             title,
             code,
-            is_published: true,
+            is_published: false,
           })
           .select().single()
         if (error) {
@@ -175,7 +175,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
         navigate(`/project/${data.id}`)
       } else {
         const { data, error: updateError } = await supabase.from('projects')
-          .update({ title, code, is_published: true })
+          .update({ title, code, is_published: project.is_published })
           .eq('id', project.id)
           .eq('author_id', session.user.id)
           .select('id')
@@ -200,7 +200,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       <Link className="back-link" to="/">Browse</Link>
       <section className="project-heading">
         <div>
-          {!project.newly_made && !project.is_published && <span className="draft-badge" title="This project is a draft and not yet published.">Draft</span>}
+          {!project.newly_made && !project.is_published && <span className="draft-badge" title="This project is not visible to the public. Go to the settings to publish it!">Unpublished</span>}
           <h1>{project?.title ?? "New Project"}</h1>
           <Link className="project-byline" to={`/profile/${project?.author_id}`}>
             {getProfile(project?.profiles)?.username || 'Member'}
@@ -255,7 +255,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
         )}
 
-        <SettingsButton userId={currentUserId} authorId = {project.author_id} openSettings={openSettings}/>
+        {!project?.newly_made && <SettingsButton userId={currentUserId} authorId = {project.author_id} openSettings={openSettings}/>}
         
         <div className="project-action-right">
           <button className="project-reload-action" onClick={restartProgram}>
