@@ -166,20 +166,35 @@ function Footer() {
      </svg>
 
      <footer className="site-footer">
+
+      <div id = "footer-flexbox">
       <p>
-        <strong>KACL</strong> — Open-source community coding platform (MIT License).
+        <strong>KACL</strong> — Open-source community coding platform (
+          <a 
+            href = "https://opensource.org/license/mit"
+            target="_blank"
+            class = "footer-link">
+            MIT License</a>).
       </p>
-      <p>
-        
-        <a href="https://github.com/Arrow-programming/KACP-Alternative-WIP"
-          target="_blank"
-          rel="noopener noreferrer">
-          GitHub
-        </a>
-      </p>
+
+        <p></p>
+
       <p className="footer-disclaimer">
         Independent community project. Not affiliated with or endorsed by Khan Academy.
       </p>
+      
+      </div>
+
+      <hr id = "footer-hr"></hr>
+
+        <a href="https://github.com/Arrow-programming/KACP-Alternative-WIP"
+          target="_blank"
+          rel="noopener noreferrer"
+          class = "footer-link">
+          GitHub
+        </a>
+
+
      </footer>
     </div>
   );

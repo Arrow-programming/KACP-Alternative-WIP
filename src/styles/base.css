@@ -16,6 +16,7 @@
   --primary: #2A835F;
   --primary-hover: #12544F;
   --mint: #8BBB92;
+  --mint2: #bfe1c4;
   --border: #dce8e0;
   --surface: #fff;
   --shadow: rgba(34, 57, 91, .11);
@@ -55,6 +56,7 @@
   --primary: var(--dark-primary);
   --primary-hover: var(--dark-primary-hover);
   --surface-hover: var(--dark-surface-hover);
+  --mint2: #12544F;
 }
 
 * {
