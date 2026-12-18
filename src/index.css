@@ -291,6 +291,20 @@ button {
   color: var(--primary)
 }
 
+.site-footer {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 max(6vw, 24px);
+  border-bottom: 1px solid rgba(220, 232, 224, .85);
+  background: var(--primary);
+}
+
+
 .home-page,
 .project-page,
 .profile-page {
