@@ -18,8 +18,9 @@
 #footer-svg {
   position: absolute;
   left: 0px;
+  height: 25px;
   width: 100%;
-  transform: translateY(calc(-100% + 1px));
+  top: -25px;
   pointer-events: none;
   padding: 0, 0;
 }
