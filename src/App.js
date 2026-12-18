@@ -158,6 +158,16 @@ function Nav() {
   )
 }
 
+function Footer () {
+  // Temporary Footer Component
+  return (
+    <footer className="site-footer">
+      Add Content Here<br />
+       - Peregrine
+    </footer>
+  );
+}
+
 function AppContent() {
   const location = useLocation()
   const isNotificationsOpen = location.pathname === '/notifications'
@@ -181,6 +191,7 @@ function AppContent() {
           <Route path="/notifications" element={<Notifications />} />
         </Routes>
       )}
+      <Footer />
     </>
   )
 }
