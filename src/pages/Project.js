@@ -449,7 +449,6 @@ export default function Project() {
   if (error || !project) {
     return (
       <main className="project-page">
-        <Link className="back-link" to="/">Browse</Link>
         <section className="project-error">
           <h1>Unavailable</h1>
           <p role="alert">{error || 'This project doesn’t exist or isn’t available to you.'}</p>
