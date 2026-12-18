@@ -11,6 +11,14 @@ import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { hostDataUrl } from '../lib/storage';
 
+// Buttons
+import SettingsButton from './Buttons/SettingsButton';
+import HelpRequestButton from './Buttons/HelpRequestButton';
+import RestartButton from './Buttons/RestartButton';
+import SpinoffButton from './Buttons/SpinoffButton';
+import SaveButton from './Buttons/SaveButton';
+
+
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
@@ -32,144 +40,6 @@ function toSingleHtml(code) {
     </script>
   </body>
 </html>`;
-}
-
-// Display the settings button, with conditions
-function SettingsButton({ userId, project, openSettings }) {
-  
-  if (!project) return null;
-  if (project.newly_made) return null;
-  if (userId !== project.author_id) return null;
-
-  return (
-    <button className="project-reload-action" onClick={() => console.log(openSettings())}>
-      <svg
-        xmlns="http://www.w3.org/2000/svg"
-        viewBox="0 0 24 24"
-        width="16"
-        height="16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="
-          M10 2
-          H14
-          L14.5 4.1
-          Q15.3 4.3 16 4.7
-          L18 3.5
-          L20.5 6
-          L19.3 8
-          Q19.7 8.7 19.9 9.5
-          L22 10
-          V14
-          L19.9 14.5
-          Q19.7 15.3 19.3 16
-          L20.5 18
-          L18 20.5
-          L16 19.3
-          Q15.3 19.7 14.5 19.9
-          L14 22
-          H10
-          L9.5 19.9
-          Q8.7 19.7 8 19.3
-          L6 20.5
-          L3.5 18
-          L4.7 16
-          Q4.3 15.3 4.1 14.5
-          L2 14
-          V10
-          L4.1 9.5
-          Q4.3 8.7 4.7 8
-          L3.5 6
-          L6 3.5
-          L8 4.7
-          Q8.7 4.3 9.5 4.1
-          Z
-        "/>
-        <circle cx="12" cy="12" r="3.5" />
-      </svg>
-    </button>
-  );
-}
-
-// Display the help request button, with conditions
-function HelpRequestButton({ userId, project, openHelpRequests }) {
-
-  if (!project) return null;
-  if (!project.is_published) return null;
-  if (userId !== project.author_id) return null;
-
-  return (
-    <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
-  );
-}
-
-// Display the restart button, with conditions
-function RestartButton({ restartProgram }) {
-
-  const [spinning, setSpinning] = useState(false);
-
-  function handleRestart() {
-
-    // Restart the program
-    restartProgram();
-
-    // Start spinning, then stop
-    setSpinning(true);
-    setTimeout(() => setSpinning(false), 500);
-  }
-
-  return (
-    <button className="project-reload-action" onClick={handleRestart}>
-      <svg
-        id="restart-icon"
-        className={spinning ? "spinning" : ""} // If it's spinning make it part of the class so the animation applies
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        width="16"
-        height="16"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M3 3v5h5M3.05 13A9 9 0 0 0 18 19.36L21 16m0 5v-5h-5m4.95-5A9 9 0 0 0 6 4.64L3 8" />
-      </svg>
-      Restart
-    </button>
-  );
-}
-
-// Display the spinoff button, with conditions
-function SpinoffButton({ project, editorReady, saveProgram }) {
-
-  if (!project) return null;
-  if (!project.is_published) return null;
-
-  return (
-    <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
-      Spin-off
-    </button>
-  );
-}
-
-// Display the save button, with conditions
-function SaveButton({ userId, project, savingProject, editorReady, saveProgram }) {
-
-  if (!project) return null;
-  if (userId !== project.author_id) return null;
-
-  const disabled = savingProject || !editorReady;
-
-  return (
-    <button className="button-primary project-save-action" disabled={disabled} onClick={() => saveProgram()}>
-      {savingProject ? 'Saving…' : 'Save'}
-    </button>
-  );
 }
 
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
