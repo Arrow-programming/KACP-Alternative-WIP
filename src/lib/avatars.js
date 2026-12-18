@@ -1,4 +1,4 @@
-onst modules = import.meta.glob(
+const modules = import.meta.glob(
   '../assets/Avatars/Leaves/*.{png,PNG,jpg,jpeg,webp,svg}',
   { eager: true, import: 'default' }
 )
