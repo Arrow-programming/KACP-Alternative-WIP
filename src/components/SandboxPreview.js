@@ -1,6 +1,8 @@
 import { forwardRef, useImperativeHandle } from 'react'
 
 const MAX_THUMBNAIL_LENGTH = 300_000
+// Time to let the program run (draw loops, timers, images) before we snapshot it
+const CAPTURE_SETTLE_MS = 1200
 
 function addToHead(source, content) {
   const headMatch = /<head\b[^>]*>/i.exec(source)
@@ -28,34 +30,71 @@ window.addEventListener('message', async event => {
   const requestId = event.data.requestId;
   if (typeof requestId !== 'string') return;
   try {
-    if (typeof window.html2canvas !== 'function') throw new Error('Thumbnail capture is unavailable.');
-    const source = await window.html2canvas(document.body, {
-      backgroundColor: '#ffffff',
-      imageTimeout: 5000,
-      logging: false,
-      useCORS: true,
-      windowHeight: window.innerHeight,
-      windowWidth: window.innerWidth
-    });
-    const aspect = 16 / 9;
-    const cropWidth = Math.min(source.width, source.height * aspect);
-    const cropHeight = Math.min(source.height, source.width / aspect);
+    const width = window.innerWidth || 800;
+    const height = window.innerHeight || 450;
     const thumbnail = document.createElement('canvas');
     thumbnail.width = 480;
     thumbnail.height = 270;
     const context = thumbnail.getContext('2d');
     if (!context) throw new Error('Could not create a thumbnail image.');
-    context.drawImage(
-      source,
-      (source.width - cropWidth) / 2,
-      (source.height - cropHeight) / 2,
-      cropWidth,
-      cropHeight,
-      0,
-      0,
-      thumbnail.width,
-      thumbnail.height
-    );
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, 0, thumbnail.width, thumbnail.height);
+
+    // Canvas programs (Processing.js style): if one canvas fills most of the
+    // page, copy it directly. html2canvas only sees a canvas at one instant
+    // and often mis-sizes pages whose body is empty or absolutely positioned.
+    let drewCanvas = false;
+    const bigCanvas = Array.from(document.querySelectorAll('canvas'))
+      .map(canvas => ({ canvas, rect: canvas.getBoundingClientRect() }))
+      .filter(item => item.canvas.width > 0 && item.canvas.height > 0 &&
+        item.rect.width * item.rect.height >= width * height * 0.4)
+      .sort((a, b) => b.rect.width * b.rect.height - a.rect.width * a.rect.height)[0];
+    if (bigCanvas) {
+      try {
+        const canvas = bigCanvas.canvas;
+        const aspect = thumbnail.width / thumbnail.height;
+        const cropWidth = Math.min(canvas.width, canvas.height * aspect);
+        const cropHeight = Math.min(canvas.height, canvas.width / aspect);
+        context.drawImage(
+          canvas,
+          (canvas.width - cropWidth) / 2, (canvas.height - cropHeight) / 2,
+          cropWidth, cropHeight,
+          0, 0, thumbnail.width, thumbnail.height
+        );
+        drewCanvas = true;
+      } catch (canvasError) {
+        drewCanvas = false;
+      }
+    }
+
+    if (!drewCanvas) {
+      if (typeof window.html2canvas !== 'function') throw new Error('Thumbnail capture is unavailable.');
+      // Capture exactly the viewport (not document.body, which can be 0px tall)
+      const source = await window.html2canvas(document.documentElement, {
+        backgroundColor: '#ffffff',
+        imageTimeout: 5000,
+        logging: false,
+        useCORS: true,
+        x: 0,
+        y: 0,
+        scrollX: 0,
+        scrollY: 0,
+        width,
+        height,
+        windowWidth: width,
+        windowHeight: height
+      });
+      if (!source.width || !source.height) throw new Error('The program has nothing to capture.');
+      const aspect = thumbnail.width / thumbnail.height;
+      const cropWidth = Math.min(source.width, source.height * aspect);
+      const cropHeight = Math.min(source.height, source.width / aspect);
+      context.drawImage(
+        source,
+        (source.width - cropWidth) / 2, (source.height - cropHeight) / 2,
+        cropWidth, cropHeight,
+        0, 0, thumbnail.width, thumbnail.height
+      );
+    }
     parent.postMessage({ type: 'kacl:thumbnail', requestId, data: thumbnail.toDataURL('image/jpeg', 0.68) }, '*');
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -87,7 +126,7 @@ window.addEventListener('message', async event => {
       captureFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin')
       captureFrame.setAttribute('aria-hidden', 'true')
       captureFrame.tabIndex = -1
-      captureFrame.style.cssText = 'position:fixed;left:-10000px;top:0;width:800px;height:450px;border:0;opacity:0;pointer-events:none'
+      captureFrame.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;width:800px;height:450px;border:0;opacity:0;pointer-events:none'
       captureFrame.src = captureUrl
       document.body.appendChild(captureFrame)
 
@@ -106,6 +145,9 @@ window.addEventListener('message', async event => {
 
         const target = captureFrame.contentWindow
         if (!target) throw new Error('Project preview is unavailable.')
+
+        // Let draw loops, timers and images run before taking the snapshot
+        await new Promise(resolve => window.setTimeout(resolve, CAPTURE_SETTLE_MS))
 
         return await new Promise((resolve, reject) => {
           let settled = false
