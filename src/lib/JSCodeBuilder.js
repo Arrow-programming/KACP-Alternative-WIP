@@ -1,39 +1,3 @@
-import { useState, useRef, useCallback } from 'react'
-import SandboxPreview from '../components/SandboxPreview'
-import CodeMirror from '@uiw/react-codemirror'
-import { javascript } from "@codemirror/lang-javascript";
-import { supabase } from '../lib/supabase'
-
-const samplePJS = `// renderer:pjs or renderer:legacy makes the environment use PJS for rendering,
-// which is outdated but will always be compatible with programs from KA.
-// You MUST use three slashes and no space to enable it.
-///renderer:pjs
-
-background(0, 0, 0);
-
-fill(255, 0, 0);
-ellipse(200, 200, 100, 100);`;
-
-const sampleP5 = `// you can load fonts using "///font:font name" (case sensitive).
-// ANY font from Google Fonts is supported.
-///font:Jura
-
-// setup runs once on program start
-function setup() {
-    createCanvas(400, 400);
-    textAlign(LEFT, TOP);
-    textFont("Jura", 20)
-}
-
-// draw runs once per frame
-function draw() {
-    background(0, 0, 0);
-    fill(255, 0, 0);
-    ellipse(200, 200, 100, 100);
-    fill(255);
-    text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
-}`;
-
 /**
  * Parses user code, determines what needs to be imported, and returns both code and imports wrapped
  * in an html document.
@@ -45,7 +9,7 @@ function draw() {
  * @param {string} baseCode The base code.
  * @returns {string}
 */
-const wrapUserCode = (width, height, title, baseCode) => {
+export default function buildJs(width, height, title, baseCode) {
     const baseURL = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
     console.log(baseURL);
 
@@ -159,59 +123,4 @@ const wrapUserCode = (width, height, title, baseCode) => {
 
     // console.log(wrapped);
     return wrapped;
-};
-
-export const EditorPJS = () => {
-    const [JSCode, setJSCode] = useState(sampleP5);
-    const [title, setTitle] = useState("Untitled");
-    const [wrappedUserCode, setWrappedUserCode] =
-        useState(wrapUserCode(400, 400, title, sampleP5));
-    const previewCode = { format: 'single', source: wrappedUserCode };
-    const previewRef = useRef(null);
-
-    const updateHtml = useCallback((val) => {
-        setJSCode(val);
-        setWrappedUserCode(wrapUserCode(400, 400, title, val));
-    }, []);
-
-    return (
-        <main className="editor-page">
-            <div className="editor-workspace">
-                <section className="editor-code-panel">
-                    <div className="editor-toolbar">
-                        <input
-                             className="editor-title-input"
-                             aria-label="Project title"
-                            //   disabled={!editorReady}
-                             value={title}
-                             onChange={e => setTitle(e.target.value)}
-                            />
-                        <div className="editor-actions">
-                          {/* <button className="button-primary" disabled={saving || !editorReady} onClick={saveProject}>
-                            {saving ? 'Saving…' : 'Save'}
-                          </button> */}
-                        </div>
-                      </div>
-                          {/* {saveError && <p className="editor-save-error" role="alert">{saveError}</p>} */}
-                          <section className="editor-language-panel editor-single-panel"
-                                   aria-label="Single JavaScript editor">
-                            <h2 className="editor-language-label">JS</h2>
-                            <CodeMirror
-                              value={JSCode}
-                              height="55vh"
-                              extensions={[javascript()]}
-                            //   editable={editorReady}
-                              onChange={updateHtml}
-                            />
-                          </section>
-                        </section>
-            <section className="editor-preview-panel" aria-label="Preview">
-                <h2>Preview</h2>
-                <SandboxPreview ref={previewRef} {...previewCode} captureEnabled />
-            </section>
-            </div>
-        </main>
-        );
-};
-
-export default EditorPJS;
+}
