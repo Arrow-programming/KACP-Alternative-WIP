@@ -38,7 +38,7 @@ function SettingsButton({ userId, project, openSettings }) {
   
   if (!project) return null;
   if (project.newly_made) return null;
-  if (userId != project.author_id) return null;
+  if (userId !== project.author_id) return null;
 
   return (
     <button className="project-reload-action" onClick={function () {console.log(openSettings())}}>
@@ -99,7 +99,7 @@ function HelpRequestButton({ userId, project, openHelpRequests }) {
 
   if (!project) return null;
   if (!project.is_published) return null;
-  if (userId != project.author_id) return null;
+  if (userId !== project.author_id) return null;
 
   return (
     <button className="project-help-action" onClick={openHelpRequests}>Request help</button>
@@ -152,6 +152,21 @@ function SpinoffButton({ project, editorReady, saveProgram }) {
   return (
     <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
       Spin-off
+    </button>
+  );
+}
+
+// Display the save button, with conditions
+function SaveButton({ userId, project, savingProject, editorReady, saveProgram }) {
+
+  if (!project) return null;
+  if (userId !== project.author_id) return null;
+
+  const disabled = savingProject || !editorReady;
+
+  return (
+    <button className="project-reload-action" disabled={disabled} onClick={() => saveProgram()}>
+      {savingProject ? 'Saving…' : 'Save'}
     </button>
   );
 }
@@ -322,12 +337,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           
           <RestartButton restartProgram={restartProgram}/>
           <SpinoffButton project={project} editorReady={editorReady} saveProgram={saveProgram}/>
-
-          {project?.author_id === currentUserId && (
-            <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={() => saveProgram()}>
-              {savingProject ? 'Saving…' : 'Save'}
-            </button>
-          )}
+          <SaveButton userId={currentUserId} project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={saveProgram}/>
         </div>
       </div>
 
