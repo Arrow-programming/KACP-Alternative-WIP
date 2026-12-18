@@ -143,6 +143,19 @@ function RestartButton({ restartProgram }) {
   );
 }
 
+// Display the spinoff button, with conditions
+function SpinoffButton({ project, editorReady, saveProgram }) {
+
+  if (!project) return null;
+  if (!project.is_published) return null;
+
+  return (
+    <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
+      Spin-off
+    </button>
+  );
+}
+
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
   
   const { session } = useAuth();
@@ -308,12 +321,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
         <div className="project-action-right">
           
           <RestartButton restartProgram={restartProgram}/>
+          <SpinoffButton project={project} editorReady={editorReady} saveProgram={saveProgram}/>
 
-          {project?.is_published && (
-            <button className="project-reload-action" disabled={!editorReady} onClick={() => saveProgram(true)}>
-              Spin-off
-            </button>
-          )}
           {project?.author_id === currentUserId && (
             <button className="button-primary project-save-action" disabled={savingProject || !editorReady} onClick={() => saveProgram()}>
               {savingProject ? 'Saving…' : 'Save'}
