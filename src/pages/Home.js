@@ -3,13 +3,21 @@ import { Link } from 'react-router-dom'
 import RoleBadges from '../components/RoleBadges'
 import { supabase } from '../lib/supabase'
 
+const CONTEST_PREFIXES = ['contest:']
+
+function isContestProject(title) {
+  const normalized = (title || '').trim().toLowerCase()
+  return CONTEST_PREFIXES.some(prefix => normalized.startsWith(prefix))
+}
+
 export default function Home() {
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   const [search, setSearch] = useState('')
-  const [searchType, setSearchType] = useState('project');
+  const [searchType, setSearchType] = useState('project')
+  const [category, setCategory] = useState('all')
   const [sort, setSort] = useState('newest')
 
 
@@ -31,6 +39,10 @@ export default function Home() {
   const term = search.trim().toLowerCase()
   const visibleProj = projects
     .filter(project => {
+      const contest = isContestProject(project.title)
+      if (category === 'contests' && !contest) return false
+      if (category === 'regular' && contest) return false
+
       if (!term) return true
       const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
       const author = (profile?.username || 'Member').toLowerCase()
@@ -66,6 +78,15 @@ export default function Home() {
               >
                 <option value="project">Project</option>
                 <option value="author">Author</option>  
+              </select>
+              <select
+                aria-label="Filter category"
+                value={category}
+                onChange={event => setCategory(event.target.value)}
+              >
+                <option value="all">All Programs</option>
+                <option value="regular">Non-Contest</option>
+                <option value="contests">Contests</option>
               </select>
               <select
                 aria-label="Sort programs"
