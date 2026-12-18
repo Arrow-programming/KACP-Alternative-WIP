@@ -1,156 +1,163 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
-import CodeMirror from '@uiw/react-codemirror'
-import { html as htmlLang } from '@codemirror/lang-html'
-import CommentThread from '../components/CommentThread'
-import MentionTextarea from '../components/MentionTextarea'
-import ProfileAvatar from '../components/ProfileAvatar'
-import RoleBadges from '../components/RoleBadges'
-import SandboxPreview from '../components/SandboxPreview'
-import CodeEditor from '../components/CodeEditor'
-import { signIn, useAuth } from '../lib/AuthContext'
-import { supabase } from '../lib/supabase'
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import CodeMirror from '@uiw/react-codemirror';
+import { html as htmlLang } from '@codemirror/lang-html';
+import CommentThread from '../components/CommentThread';
+import MentionTextarea from '../components/MentionTextarea';
+import ProfileAvatar from '../components/ProfileAvatar';
+import RoleBadges from '../components/RoleBadges';
+import SandboxPreview from '../components/SandboxPreview';
+import CodeEditor from '../components/CodeEditor';
+import { signIn, useAuth } from '../lib/AuthContext';
+import { supabase } from '../lib/supabase';
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
   { id: 'questions', label: 'Questions' },
   { id: 'tips_thanks', label: 'Comments' },
-]
+];
 
 const projectTabs = [
   { id: 'about', label: 'About' },
   { id: 'documentation', label: 'Documentation' },
   { id: 'spin-offs', label: 'Spin-offs' },
   { id: 'guidelines', label: 'Guidelines' },
-]
+];
 
 function getProfile(profiles) {
-  return Array.isArray(profiles) ? profiles[0] : profiles
+  return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
 function buildThreads(comments) {
-  const threads = comments.map(comment => ({ ...comment, replies: [] }))
-  const byId = new Map(threads.map(comment => [comment.id, comment]))
-  const roots = []
+  const threads = comments.map(comment => ({ ...comment, replies: [] }));
+  const byId = new Map(threads.map(comment => [comment.id, comment]));
+  const roots = [];
 
   for (const comment of threads) {
-    let root = comment
-    const visited = new Set()
+    let root = comment;
+    const visited = new Set();
     while (root.parent_id && byId.has(root.parent_id) && !visited.has(root.id)) {
-      visited.add(root.id)
-      root = byId.get(root.parent_id)
+      visited.add(root.id);
+      root = byId.get(root.parent_id);
     }
 
-    if (root.id === comment.id) roots.push(comment)
-    else root.replies.push(comment)
+    if (root.id === comment.id) roots.push(comment);
+    else root.replies.push(comment);
   }
 
-  return roots
+  return roots;
 }
 
 function isProjectRecord(value) {
-  if (!value || typeof value !== 'object') return false
-  const project = value
-  if (typeof project.id !== 'string' || typeof project.title !== 'string') return false
-  if (typeof project.author_id !== 'string' || typeof project.is_published !== 'boolean') return false
-  if (!project.code || typeof project.code !== 'object') return false
-  const code = project.code
-  if (code.format === 'single') return typeof code.source === 'string'
-  return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string'
+  if (!value || typeof value !== 'object') return false;
+  const project = value;
+  if (typeof project.id !== 'string' || typeof project.title !== 'string') return false;
+  if (typeof project.author_id !== 'string' || typeof project.is_published !== 'boolean') return false;
+  if (!project.code || typeof project.code !== 'object') return false;
+  const code = project.code;
+  if (code.format === 'single') return typeof code.source === 'string';
+  return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
 }
 
 export default function Project() {
-  const { id } = useParams()
-  const navigate = useNavigate()
-  const { session, loading: authLoading } = useAuth()
-  const [project, setProject] = useState(null)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [discussionTab, setDiscussionTab] = useState('tips_thanks')
-  const [projectTab, setProjectTab] = useState('about')
-  const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' })
-  const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' })
-  const [commentSort, setCommentSort] = useState('recent')
-  const [commentText, setCommentText] = useState('')
-  const [replyTo, setReplyTo] = useState(null)
-  const [discussionActionError, setDiscussionActionError] = useState('')
-  const [discussionRefresh, setDiscussionRefresh] = useState(0)
-  const [moderatorCheck, setModeratorCheck] = useState({ userId: null, isModerator: false, error: '' })
-  const [submittingComment, setSubmittingComment] = useState(false)
-  const [pendingVote, setPendingVote] = useState('')
-  const [deletingCommentId, setDeletingCommentId] = useState('')
-  const [previewVersion, setPreviewVersion] = useState(0)
-  const [spinning, setSpinning] = useState(false)//For the restart icon spinning
-  const [settingOpen, setSettingOpen] = useState(false)
-  const [settingTitle, setSettingTitle] = useState('')
-  const [settingPublished, setSettingPublished] = useState(false)
-  const [settingSaving, setSettingSaving] = useState(false)
-  const [settingDeleting, setSettingDeleting] = useState(false)
-  const [settingError, setSettingError] = useState('')
-  const discussionSectionRef = useRef(null)
-  const currentUserId = session?.user.id ?? null
-  const projectId = project?.id
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { session, loading: authLoading } = useAuth();
+  const [project, setProject] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [discussionTab, setDiscussionTab] = useState('tips_thanks');
+  const [projectTab, setProjectTab] = useState('about');
+  const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' });
+  const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
+  const [commentSort, setCommentSort] = useState('recent');
+  const [commentText, setCommentText] = useState('');
+  const [replyTo, setReplyTo] = useState(null);
+  const [discussionActionError, setDiscussionActionError] = useState('');
+  const [discussionRefresh, setDiscussionRefresh] = useState(0);
+  const [moderatorCheck, setModeratorCheck] = useState({ userId: null, isModerator: false, error: '' });
+  const [submittingComment, setSubmittingComment] = useState(false);
+  const [pendingVote, setPendingVote] = useState('');
+  const [deletingCommentId, setDeletingCommentId] = useState('');
+  const [editingCommentId, setEditingCommentId] = useState('');
+  const [editingCommentText, setEditingCommentText] = useState('');
+  const [submittingEdit, setSubmittingEdit] = useState(false);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [spinning, setSpinning] = useState(false);//For the restart icon spinning
+  const [settingOpen, setSettingOpen] = useState(false);
+  const [settingTitle, setSettingTitle] = useState('');
+  const [settingPublished, setSettingPublished] = useState(false);
+  const [settingSaving, setSettingSaving] = useState(false);
+  const [settingDeleting, setSettingDeleting] = useState(false);
+  const [settingError, setSettingError] = useState('');
+  const discussionSectionRef = useRef(null);
+  const currentUserId = session?.user.id ?? null;
+  const projectId = project?.id;
   // const votes = project?.votes ?? []; (contains users that )
   // const vote_count = votes.length || 0;
-  const [voted, setVoted] = useState(false);
-  const canDiscuss = Boolean(project?.is_published)
-  const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId)
-  const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`
-  const hasDiscussionData = discussionData.key === discussionKey
-  const hasSpinOffData = spinOffData.key === projectId
-  const comments = hasDiscussionData ? discussionData.comments : []
-  const commentsLoading = Boolean(projectId && canDiscuss && !hasDiscussionData)
-  const discussionLoadError = hasDiscussionData ? discussionData.error : ''
-  const discussionError = discussionActionError || discussionLoadError
-  const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator)
-  const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : ''
+  const [votedProjectId, setVotedProjectId] = useState(null);
+  const [starredProjectId, setStarredProjectId] = useState(null);
+  const [starSaving, setStarSaving] = useState(false);
+  const voted = Boolean(currentUserId && projectId && votedProjectId === projectId);
+  const starred = Boolean(currentUserId && projectId && starredProjectId === projectId);
+  const canDiscuss = Boolean(project?.is_published);
+  const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId);
+  const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`;
+  const hasDiscussionData = discussionData.key === discussionKey;
+  const hasSpinOffData = spinOffData.key === projectId;
+  const comments = hasDiscussionData ? discussionData.comments : [];
+  const commentsLoading = Boolean(projectId && canDiscuss && !hasDiscussionData);
+  const discussionLoadError = hasDiscussionData ? discussionData.error : '';
+  const discussionError = discussionActionError || discussionLoadError;
+  const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator);
+  const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : '';
 
   useEffect(() => {
-    if (!settingOpen) return
+    if (!settingOpen) return;
 
     function handleEscape(event) {
-      if (event.key === 'Escape' && !settingSaving) setSettingOpen(false)
+      if (event.key === 'Escape' && !settingSaving) setSettingOpen(false);
     }
 
-    window.addEventListener('keydown', handleEscape)
-    return () => window.removeEventListener('keydown', handleEscape)
-  }, [settingOpen, settingSaving])
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [settingOpen, settingSaving]);
 
   useEffect(() => {
-    if (authLoading) return
-    let active = true
+    if (authLoading) return;
+    let active = true;
 
     async function loadProject() {
       if (!id) {
-        setError('This project link is missing an ID.')
-        setLoading(false)
-        return
+        setError('This project link is missing an ID.');
+        setLoading(false);
+        return;
       }
 
       const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,code,profiles(id,username,project_moderators(role))')
+        .select('id,title,author_id,is_published,vote_count,code,profiles(id,username,project_moderators(role))')
         .eq('id', id)
-        .maybeSingle()
+        .maybeSingle();
 
-      if (!active) return
+      if (!active) return;
       if (queryError) {
-        setError(queryError.message)
+        setError(queryError.message);
       } else if (!data || !isProjectRecord(data) ||
         (!data.is_published && data.author_id !== session?.user.id)) {
-        setError('This project doesn’t exist or isn’t available to you.')
+        setError('This project doesn’t exist or isn’t available to you.');
       } else {
-        setProject(data)
+        setProject(data);
       }
-      setLoading(false)
+      setLoading(false);
     }
 
-    void loadProject()
-    return () => { active = false }
-  }, [authLoading, id, session?.user.id])
+    void loadProject();
+    return () => { active = false; };
+  }, [authLoading, id, session?.user.id]);
 
   useEffect(() => {
-    if (!projectId || projectTab !== 'spin-offs') return
-    let active = true
+    if (!projectId || projectTab !== 'spin-offs') return;
+    let active = true;
 
     supabase.from('projects')
       .select('id,title,author_id,created_at,thumbnail:code->>thumbnail,profiles(username)')
@@ -158,69 +165,69 @@ export default function Project() {
       .eq('is_published', true)
       .order('created_at', { ascending: false })
       .then(({ data, error: queryError }) => {
-        if (!active) return
+        if (!active) return;
         setSpinOffData({
           key: projectId,
           projects: queryError ? [] : data ?? [],
           error: queryError?.message ?? '',
-        })
+        });
       })
       .catch(loadError => {
-        if (!active) return
+        if (!active) return;
         setSpinOffData({
           key: projectId,
           projects: [],
           error: loadError instanceof Error ? loadError.message : String(loadError),
-        })
-      })
+        });
+      });
 
-    return () => { active = false }
-  }, [projectId, projectTab])
+    return () => { active = false; };
+  }, [projectId, projectTab]);
 
   useEffect(() => {
-    if (!projectId || !canDiscuss) return
-    let active = true
+    if (!projectId || !canDiscuss) return;
+    let active = true;
 
     let query = supabase.from('project_comments')
       .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
-      .eq('project_id', projectId)
+      .eq('project_id', projectId);
     query = discussionTab === 'tips_thanks'
       ? query.in('category', ['tips', 'thanks'])
-      : query.eq('category', discussionTab)
+      : query.eq('category', discussionTab);
 
     query.order('created_at', { ascending: true })
       .then(({ data, error: queryError }) => {
-        if (!active) return
+        if (!active) return;
         setDiscussionData({
           key: discussionKey,
           comments: queryError ? [] : data ?? [],
           error: queryError?.message ?? '',
-        })
+        });
       })
       .catch(loadError => {
-        if (!active) return
+        if (!active) return;
         setDiscussionData({
           key: discussionKey,
           comments: [],
           error: loadError instanceof Error ? loadError.message : String(loadError),
-        })
-      })
+        });
+      });
 
-    return () => { active = false }
-  }, [projectId, canDiscuss, discussionTab, discussionRefresh, discussionKey])
+    return () => { active = false; };
+  }, [projectId, canDiscuss, discussionTab, discussionRefresh, discussionKey]);
 
   useEffect(() => {
-    if (!currentUserId) return
-    let active = true
+    if (!currentUserId) return;
+    let active = true;
 
     supabase.rpc('is_project_moderator')
       .then(({ data, error: queryError }) => {
-        if (!active) return
+        if (!active) return;
         setModeratorCheck({
           userId: currentUserId,
           isModerator: data === true,
           error: queryError?.message ?? '',
-        })
+        });
       })
       .catch(checkError => {
         if (active) {
@@ -228,38 +235,112 @@ export default function Project() {
             userId: currentUserId,
             isModerator: false,
             error: checkError instanceof Error ? checkError.message : String(checkError),
-          })
+          });
         }
-      })
+      });
 
-    return () => { active = false }
-  }, [currentUserId])
+    return () => { active = false; };
+  }, [currentUserId]);
+
+  useEffect(() => {
+    if (!projectId || !currentUserId) {
+      setStarredProjectId(null);
+      return;
+    }
+    let active = true;
+    supabase.from('project_votes')
+      .select('project_id')
+      .eq('project_id', projectId)
+      .eq('user_id', currentUserId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setVotedProjectId(data ? projectId : null);
+      });
+
+    supabase.from('project_favorites')
+      .select('project_id')
+      .eq('project_id', projectId)
+      .eq('user_id', currentUserId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setStarredProjectId(data ? projectId : null);
+      });
+    return () => { active = false; };
+  }, [projectId, currentUserId]);
 
   async function startDiscussionSignIn() {
     try {
-      const { error: signInError } = await signIn('github')
-      if (signInError) setDiscussionActionError(signInError.message)
+      const { error: signInError } = await signIn('github');
+      if (signInError) setDiscussionActionError(signInError.message);
     } catch (signInError) {
-      setDiscussionActionError(signInError instanceof Error ? signInError.message : String(signInError))
+      setDiscussionActionError(signInError instanceof Error ? signInError.message : String(signInError));
     }
+  }
+
+  async function toggleStar() {
+    if (!project || starSaving) return;
+    if (!session) {
+      await startDiscussionSignIn();
+      return;
+    }
+
+    setStarSaving(true);
+    setDiscussionActionError('');
+
+    let result;
+    if (starred) {
+      result = await supabase.from('project_favorites')
+        .delete()
+        .eq('project_id', project.id)
+        .eq('user_id', session.user.id);
+    } else {
+      result = await supabase.from('project_favorites')
+        .insert({ project_id: project.id, user_id: session.user.id });
+    }
+
+    if (result.error) {
+      setDiscussionActionError(result.error.message);
+    } else {
+      setStarredProjectId(starred ? null : project.id);
+    }
+    setStarSaving(false);
   }
 
   async function voteUpProject () {
-    console.log("Test");
-    setVoted(true);
+    if (!project) return;
+    if (!session) {
+      await startDiscussionSignIn();
+      return;
+    }
+    if (voted) return;
+
+    // Optimistic: the button locks right away, then we confirm with the database
+    setVotedProjectId(project.id);
+    const { error: voteError } = await supabase.from('project_votes')
+      .insert({ project_id: project.id, user_id: session.user.id });
+
+    // 23505 = already voted (primary key), so the vote is there either way
+    if (voteError && voteError.code !== '23505') {
+      setVotedProjectId(null);
+      setDiscussionActionError(voteError.message);
+      return;
+    }
+    if (!voteError) {
+      setProject(current => current && ({ ...current, vote_count: (current.vote_count ?? 0) + 1 }));
+    }
   }
 
   async function submitComment(event) {
-    event.preventDefault()
+    event.preventDefault();
     if (!session) {
-      await startDiscussionSignIn()
-      return
+      await startDiscussionSignIn();
+      return;
     }
 
-    const body = commentText.trim()
-    if (!body) return
-    setSubmittingComment(true)
-    setDiscussionActionError('')
+    const body = commentText.trim();
+    if (!body) return;
+    setSubmittingComment(true);
+    setDiscussionActionError('');
 
     try {
       const { error: insertError } = await supabase.from('project_comments').insert({
@@ -268,120 +349,161 @@ export default function Project() {
         parent_id: replyTo?.id ?? null,
         category: replyTo?.category ?? (discussionTab === 'tips_thanks' ? 'tips' : discussionTab),
         body,
-      })
+      });
 
       if (insertError) {
-        setDiscussionActionError(insertError.message)
+        setDiscussionActionError(insertError.message);
       } else {
-        setCommentText('')
-        setReplyTo(null)
-        setDiscussionRefresh(version => version + 1)
+        setCommentText('');
+        setReplyTo(null);
+        setDiscussionRefresh(version => version + 1);
       }
     } catch (insertError) {
-      setDiscussionActionError(insertError instanceof Error ? insertError.message : String(insertError))
+      setDiscussionActionError(insertError instanceof Error ? insertError.message : String(insertError));
     } finally {
-      setSubmittingComment(false)
+      setSubmittingComment(false);
     }
   }
 
   async function voteOnComment(comment, value) {
     if (!session) {
-      await startDiscussionSignIn()
-      return
+      await startDiscussionSignIn();
+      return;
     }
 
-    setPendingVote(comment.id)
-    setDiscussionActionError('')
-    const currentVote = comment.project_comment_votes?.[0]?.value
+    setPendingVote(comment.id);
+    setDiscussionActionError('');
+    const currentVote = comment.project_comment_votes?.[0]?.value;
 
     try {
-      const result = currentVote === value
-        ? await supabase.from('project_comment_votes')
-            .delete()
-            .eq('comment_id', comment.id)
-            .eq('user_id', session.user.id)
-        : await supabase.from('project_comment_votes')
-            .upsert(
-              { comment_id: comment.id, user_id: session.user.id, value },
-              { onConflict: 'comment_id,user_id' },
-            )
+      let result;
+      if (currentVote === value) {
+        result = await supabase.from('project_comment_votes')
+          .delete()
+          .eq('comment_id', comment.id)
+          .eq('user_id', session.user.id);
+      } else if (currentVote === 1 || currentVote === -1) {
+        result = await supabase.from('project_comment_votes')
+          .update({ value })
+          .eq('comment_id', comment.id)
+          .eq('user_id', session.user.id);
+      } else {
+        result = await supabase.from('project_comment_votes')
+          .insert({ comment_id: comment.id, user_id: session.user.id, value });
+      }
 
       if (result.error) {
-        setDiscussionActionError(result.error.message)
+        setDiscussionActionError(result.error.message);
       } else {
-        setDiscussionRefresh(version => version + 1)
+        setDiscussionRefresh(version => version + 1);
       }
     } catch (voteError) {
-      setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError))
+      setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError));
     } finally {
-      setPendingVote('')
+      setPendingVote('');
     }
   }
 
   async function deleteComment(comment) {
-    if (!isModerator) return
-    if (!window.confirm('Delete this comment and its replies?')) return
+    if (!isModerator && comment.author_id !== currentUserId) return;
+    if (!window.confirm('Delete this comment and its replies?')) return;
 
-    setDeletingCommentId(comment.id)
-    setDiscussionActionError('')
+    setDeletingCommentId(comment.id);
+    setDiscussionActionError('');
     try {
       const { error: deleteError } = await supabase.from('project_comments')
         .delete()
-        .eq('id', comment.id)
+        .eq('id', comment.id);
 
       if (deleteError) {
-        setDiscussionActionError(deleteError.message)
+        setDiscussionActionError(deleteError.message);
       } else {
-        setDiscussionRefresh(version => version + 1)
+        setDiscussionRefresh(version => version + 1);
       }
     } catch (deleteError) {
-      setDiscussionActionError(deleteError instanceof Error ? deleteError.message : String(deleteError))
+      setDiscussionActionError(deleteError instanceof Error ? deleteError.message : String(deleteError));
     } finally {
-      setDeletingCommentId('')
+      setDeletingCommentId('');
+    }
+  }
+
+  async function editComment(comment) {
+    if (comment.author_id !== currentUserId) return;
+    setEditingCommentId(comment.id);
+    setEditingCommentText(comment.body);
+  }
+
+  function cancelCommentEdit() {
+    setEditingCommentId('');
+    setEditingCommentText('');
+  }
+
+  async function submitCommentEdit(event, comment) {
+    event.preventDefault();
+    const body = editingCommentText.trim();
+    if (!body || comment.author_id !== currentUserId) return;
+
+    setSubmittingEdit(true);
+    setDiscussionActionError('');
+    try {
+      const { error: updateError } = await supabase.from('project_comments')
+        .update({ body })
+        .eq('id', comment.id);
+
+      if (updateError) {
+        setDiscussionActionError(updateError.message);
+      } else {
+        cancelCommentEdit();
+        setDiscussionRefresh(version => version + 1);
+      }
+    } catch (updateError) {
+      setDiscussionActionError(updateError instanceof Error ? updateError.message : String(updateError));
+    } finally {
+      setSubmittingEdit(false);
     }
   }
 
   function replyToComment(comment) {
     if (!session) {
-      void startDiscussionSignIn()
-      return
+      void startDiscussionSignIn();
+      return;
     }
-    setReplyTo(comment)
-    setCommentText('')
+    setReplyTo(comment);
+    setCommentText('');
   }
 
   function openHelpRequests() {
-    setDiscussionTab('help')
-    setReplyTo(null)
-    setCommentText('')
-    setDiscussionActionError('')
+    setDiscussionTab('help');
+    setReplyTo(null);
+    setCommentText('');
+    setDiscussionActionError('');
     window.requestAnimationFrame(() => {
-      discussionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    })
+      discussionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
   }
 
   function openSettings() {
-    setSettingTitle(project.title)
-    setSettingPublished(project.is_published)
-    setSettingError('')
-    setSettingOpen(true)
+    setSettingTitle(project.title);
+    setSettingPublished(project.is_published);
+    setSettingError('');
+    setSettingOpen(true);
   }
 
   function closeSettings() {
-    if (!settingSaving && !settingDeleting) setSettingOpen(false)
+    if (!settingSaving && !settingDeleting) setSettingOpen(false);
   }
 
   async function saveSettings(event) {
-    event.preventDefault()
+    event.preventDefault();
 
     if (!session || currentUserId !== project.author_id) {
-      setSettingError('Only the project owner can change these settings.')
-      return
+      setSettingError('Only the project owner can change these settings.');
+      return;
     }
 
-    const title = settingTitle.trim() || project.title
-    setSettingSaving(true)
-    setSettingError('')
+    const title = settingTitle.trim() || project.title;
+    setSettingSaving(true);
+    setSettingError('');
 
     try {
       const { data, error: updateError } = await supabase.from('projects')
@@ -389,29 +511,29 @@ export default function Project() {
         .eq('id', project.id)
         .eq('author_id', session.user.id)
         .select('id,title,is_published')
-        .maybeSingle()
+        .maybeSingle();
 
-      if (updateError) throw new Error(updateError.message)
-      if (!data) throw new Error('The project settings could not be saved.')
+      if (updateError) throw new Error(updateError.message);
+      if (!data) throw new Error('The project settings could not be saved.');
 
-      setProject(current => ({ ...current, title: data.title, is_published: data.is_published }))
-      setSettingOpen(false)
+      setProject(current => ({ ...current, title: data.title, is_published: data.is_published }));
+      setSettingOpen(false);
     } catch (saveError) {
-      setSettingError(saveError instanceof Error ? saveError.message : String(saveError))
+      setSettingError(saveError instanceof Error ? saveError.message : String(saveError));
     } finally {
-      setSettingSaving(false)
+      setSettingSaving(false);
     }
   }
 
   async function deleteProject() {
     if (!session || currentUserId !== project.author_id) {
-      setSettingError('Only the project owner can delete this project.')
-      return
+      setSettingError('Only the project owner can delete this project.');
+      return;
     }
-    if (!window.confirm(`Delete "${project.title}"? This cannot be undone.`)) return
+    if (!window.confirm(`Delete "${project.title}"? This cannot be undone.`)) return;
 
-    setSettingDeleting(true)
-    setSettingError('')
+    setSettingDeleting(true);
+    setSettingError('');
 
     try {
       const { data, error: deleteError } = await supabase.from('projects')
@@ -419,40 +541,40 @@ export default function Project() {
         .eq('id', project.id)
         .eq('author_id', session.user.id)
         .select('id')
-        .maybeSingle()
+        .maybeSingle();
 
-      if (deleteError) throw new Error(deleteError.message)
-      if (!data) throw new Error('The project could not be deleted.')
+      if (deleteError) throw new Error(deleteError.message);
+      if (!data) throw new Error('The project could not be deleted.');
 
-      setSettingOpen(false)
-      navigate('/')
+      setSettingOpen(false);
+      navigate('/');
     } catch (deleteError) {
-      setSettingError(deleteError instanceof Error ? deleteError.message : String(deleteError))
+      setSettingError(deleteError instanceof Error ? deleteError.message : String(deleteError));
     } finally {
-      setSettingDeleting(false)
+      setSettingDeleting(false);
     }
   }
 
-  const threads = buildThreads(comments)
+  const threads = buildThreads(comments);
   const sortedThreads = [...threads].sort((left, right) => {
-    const leftTime = new Date(left.created_at).getTime()
-    const rightTime = new Date(right.created_at).getTime()
+    const leftTime = new Date(left.created_at).getTime();
+    const rightTime = new Date(right.created_at).getTime();
     if (commentSort === 'top') {
-      const voteDifference = (right.upvotes - right.downvotes) - (left.upvotes - left.downvotes)
-      return voteDifference || rightTime - leftTime
+      const voteDifference = (right.upvotes - right.downvotes) - (left.upvotes - left.downvotes);
+      return voteDifference || rightTime - leftTime;
     }
     if (commentSort === 'trending') {
       const trendScore = comment => {
-        const ageHours = Math.max(0, (Date.now() - new Date(comment.created_at).getTime()) / 3600000)
-        return (comment.upvotes - comment.downvotes + 1) / Math.pow(ageHours + 2, 0.6)
-      }
-      return trendScore(right) - trendScore(left) || rightTime - leftTime
+        const ageHours = Math.max(0, (Date.now() - new Date(comment.created_at).getTime()) / 3600000);
+        return (comment.upvotes - comment.downvotes + 1) / Math.pow(ageHours + 2, 0.6);
+      };
+      return trendScore(right) - trendScore(left) || rightTime - leftTime;
     }
-    return rightTime - leftTime
-  })
+    return rightTime - leftTime;
+  });
 
   if (loading) {
-    return <main className="project-page"><p className="state-message">Loading project…</p></main>
+    return <main className="project-page"><p className="state-message">Loading project…</p></main>;
   }
   if (error || !project) {
     return (
@@ -463,7 +585,22 @@ export default function Project() {
           <Link className="button-primary" to="/">Browse</Link>
         </section>
       </main>
-    )
+    );
+  }
+
+  function VoteUpButton ({userId, project, voted, vote_count}) {
+    const isAuthor = userId === project.author_id;
+    return (
+      <button 
+        className='button-primary' 
+        disabled={voted || isAuthor} 
+        onClick={voteUpProject}>
+        {
+          isAuthor && "Votes • " + vote_count || 
+          (!voted ? "Vote Up" : "Voted Up!") + " • " + vote_count
+        }
+      </button>
+    );
   }
 
   return (
@@ -473,7 +610,7 @@ export default function Project() {
           className="project-settings-backdrop"
           role="presentation"
           onMouseDown={event => {
-            if (event.target === event.currentTarget) closeSettings()
+            if (event.target === event.currentTarget) closeSettings();
           }}
         >
           <section
@@ -562,12 +699,20 @@ export default function Project() {
       {project.is_published && (
         <section className="project-lower-section">
           <div className="project-visitor-actions">
-            <button 
-              className='button-primary' 
-              disabled={voted} 
-              onClick={voteUpProject}>
-              {(!voted ? "Vote Up" : "Voted Up!") + " • " + 0}
+            <button
+              type="button"
+              className="button-secondary project-star-button"
+              onClick={toggleStar}
+              disabled={starSaving}
+              aria-pressed={starred}
+              aria-label={starred ? 'Remove this program from starred programs' : 'Star this program'}
+            >
+              <svg className="project-star-icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M12 2.8l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 17.02l-5.56 2.9 1.06-6.2L3 9.33l6.22-.9L12 2.8z" />
+              </svg>
+              {starred ? 'Starred' : 'Star'}
             </button>
+            <VoteUpButton userId={currentUserId} project={project} voted={voted} vote_count={project.vote_count ?? 0}/>
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (
@@ -593,11 +738,11 @@ export default function Project() {
                 id={`discussion-tab-${tab.id}`}
                 key={tab.id}
                 onClick={() => {
-                  setDiscussionTab(tab.id)
-                  setCommentSort('recent')
-                  setReplyTo(null)
-                  setCommentText('')
-                  setDiscussionActionError('')
+                  setDiscussionTab(tab.id);
+                  setCommentSort('recent');
+                  setReplyTo(null);
+                  setCommentText('');
+                  setDiscussionActionError('');
                 }}
                 role="tab"
                 aria-selected={discussionTab === tab.id}
@@ -672,8 +817,12 @@ export default function Project() {
                         key={comment.id}
                         comment={comment}
                         isModerator={isModerator}
+                        currentUserId={currentUserId}
                         pendingVoteId={pendingVote}
                         deletingCommentId={deletingCommentId}
+                        editingCommentId={editingCommentId}
+                        editingCommentText={editingCommentText}
+                        submittingEdit={submittingEdit}
                         replyToId={replyTo?.id}
                         replyText={commentText}
                         replyAvatarUrl={session?.user.user_metadata?.avatar_url || session?.user.user_metadata?.picture}
@@ -682,11 +831,15 @@ export default function Project() {
                         onReplyTextChange={setCommentText}
                         onReplySubmit={submitComment}
                         onReplyCancel={() => {
-                          setReplyTo(null)
-                          setCommentText('')
+                          setReplyTo(null);
+                          setCommentText('');
                         }}
                         onVote={voteOnComment}
                         onDelete={deleteComment}
+                        onEdit={editComment}
+                        onEditTextChange={setEditingCommentText}
+                        onEditSubmit={submitCommentEdit}
+                        onEditCancel={cancelCommentEdit}
                       />
                     ))}
                   </div>)}
@@ -793,9 +946,30 @@ export default function Project() {
               </ul>
 
               <h2 id="4tg">4. Tutorial Guidelines</h2>
-              Left blank for now. It is undecided whether this site will have tutorials as a native feature.
-
-              <h2 id="5ai">5. AI Content</h2>
+                Left blank for now. It is undecided whether this site will have tutorials as a native feature.
+                
+              <h2 id="5ai">5. AI Content</h2> <br />
+              AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it. <br />
+              Things AI CAN do
+              <ul>
+                <li>Explain code, functions, and programming concepts.</li>
+                <li>Help users understand and fix errors in their code.</li>
+                <li>Suggest improvements to existing code.</li>
+                <li>Help brainstorm project ideas and features.</li>
+                <li>Teach users new programming techniques.</li>
+                <li>Help users understand unfamiliar code.</li>
+                <li>Provide examples that users can learn from.</li>
+                <li>Help users optimize code and improve performance.</li>
+              </ul>
+              Things AI SHOULDN'T do
+              <ul>
+                <li>Generate entire projects for users to publish as their own work.</li>
+                <li>Replace the user's effort in learning and understanding code.</li>
+                <li>Complete assignments or challenges without user involvement.</li>
+                <li>Generate mass quantities of low-effort content.</li>
+                <li>Cheat in contests where other users are working hard for what they have</li>
+                <li>Cheat in contests or competitions by using AI to do work that participants are expected to complete themselves.</li>
+              </ul>
             </section>
           )}
           {projectTab === 'spin-offs' && (
@@ -818,7 +992,7 @@ export default function Project() {
               {hasSpinOffData && !spinOffData.error && spinOffData.projects.length > 0 && (
                 <div className="project-grid">
                   {spinOffData.projects.map(spinOff => {
-                    const author = getProfile(spinOff.profiles)
+                    const author = getProfile(spinOff.profiles);
                     return (
                       <article className="project-card" key={spinOff.id}>
                         <Link className="project-card-preview" to={`/project/${spinOff.id}`} aria-label={spinOff.title}>
@@ -831,7 +1005,7 @@ export default function Project() {
                           </Link>
                         </div>
                       </article>
-                    )
+                    );
                   })}
                 </div>
               )}
@@ -841,5 +1015,5 @@ export default function Project() {
         </section>
       )}
     </main>
-  )
+  );
 }

@@ -51,6 +51,35 @@
   padding-left: 0;
 }
 
+.profile-project-tabs {
+  display: flex;
+  gap: 4px;
+  margin-top: 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.profile-project-tab {
+  min-height: 42px;
+  padding: 10px 14px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.profile-project-tab:hover {
+  color: var(--primary);
+}
+
+.profile-project-tab.is-active {
+  border-bottom-color: var(--primary);
+  color: var(--primary);
+}
+
 .profile-avatar {
   position: relative;
   display: inline-flex;
@@ -64,8 +93,8 @@
 }
 
 .profile-avatar svg {
-  width: 75%;
-  height: 75%;
+  width: 40%;
+  height: 40%;
   fill: #fff;
   stroke: #fff;
   stroke-width: 3;
@@ -239,7 +268,6 @@
   font-size: 13px;
   font-weight: 700;
   max-height: 40px;
-  box-shadow: 0 0 10px var(--shadow);
 }
 
 .button-secondary:hover {

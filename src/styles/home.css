@@ -127,3 +127,28 @@
   color: #b42318;
 }
 
+.project-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.project-pagination button {
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.project-pagination button:hover:not(:disabled) {
+  border-color: var(--mint);
+}
+
+.project-pagination button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+

@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import RoleBadges from '../components/RoleBadges'
-import { supabase } from '../lib/supabase'
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import RoleBadges from '../components/RoleBadges';
+import { supabase } from '../lib/supabase';
+
+const PAGE_SIZE = 12;
 
 const CONTEST_PREFIXES = ['contest:']
 
@@ -11,51 +13,61 @@ function isContestProject(title) {
 }
 
 export default function Home() {
-  const [projects, setProjects] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-
-  const [search, setSearch] = useState('')
-  const [searchType, setSearchType] = useState('project')
-  const [category, setCategory] = useState('all')
-  const [sort, setSort] = useState('newest')
+  const [projects, setProjects] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [sort, setSort] = useState('newest');
+  const [page, setPage] = useState(1);
 
 
   useEffect(() => {
     supabase.from('projects')
-      .select('id,title,created_at,thumbnail:code->>thumbnail,profiles(id,username,project_moderators(role))')
-      .eq('is_published', true)
-      .order('created_at', { ascending: false }).limit(50)
+      .select('id,title,created_at,vote_count,thumbnail:code->>thumbnail,profiles(id,username,project_moderators(role))')
+      .eq('is_published', true).limit(100)
       .then(({ data, error: queryError }) => {
         if (queryError) {
-          setError(queryError.message)
+          setError(queryError.message);
         } else {
-          setProjects(data ?? [])
+          setProjects(data ?? []);
         }
-        setLoading(false)
-      })
-  }, [])
+        setLoading(false);
+      });
+  }, []);
 
-  const term = search.trim().toLowerCase()
+  const term = search.trim().toLowerCase();
   const visibleProj = projects
     .filter(project => {
       const contest = isContestProject(project.title)
-      if (category === 'contests' && !contest) return false
-      if (category === 'regular' && contest) return false
+      if (category === 'contests' && !contest) return false;
+      if (category === 'regular' && contest) return false;
 
-      if (!term) return true
-      const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
-      const author = (profile?.username || 'Member').toLowerCase()
+      if (!term) return true;
+      const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles;
+      const author = (profile?.username || 'Member').toLowerCase();
       if (searchType === 'project') {
-        return (project.title || '').toLowerCase().includes(term)
+        return (project.title || '').toLowerCase().includes(term);
       }
-      return author.includes(term)
+      return author.includes(term);
     })
     .sort((a, b) => {
-      if (sort === 'oldest') return new Date(a.created_at) - new Date(b.created_at)
-      if (sort === 'title') return (a.title || '').localeCompare(b.title || '')
-      return new Date(b.created_at) - new Date(a.created_at)
-    })
+      if (sort === 'oldest') return new Date(a.created_at) - new Date(b.created_at);
+      if (sort === 'title') return (a.title || '').localeCompare(b.title || '');
+      if (sort === 'votes') {
+        return (b.vote_count ?? 0) - (a.vote_count ?? 0) || new Date(b.created_at) - new Date(a.created_at);
+      }
+      if (sort === 'hot') {
+        const ageA = Math.max(0, (Date.now() - new Date(a.created_at).getTime()) / 3600000);
+        const ageB = Math.max(0, (Date.now() - new Date(b.created_at).getTime()) / 3600000);
+        const scoreA = ((a.vote_count ?? 0) + 1) / Math.pow(ageA + 2, 1.5);
+        const scoreB = ((b.vote_count ?? 0) + 1) / Math.pow(ageB + 2, 1.5);
+        return scoreB - scoreA;
+      }
+      return new Date(b.created_at) - new Date(a.created_at);
+    });
+
+  const totalPages = Math.max(1, Math.ceil(visibleProj.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const paginatedProj = visibleProj.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
 
   return (
@@ -69,12 +81,18 @@ export default function Home() {
                 placeholder={"Search " + searchType + "s"}
                 aria-label="Search programs"
                 value={search}
-                onChange={event => setSearch(event.target.value)}
+                onChange={event => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
               />
-              <select 
+              <select
                 aria-label="Search type"
                 value={searchType}
-                onChange={event => setSearchType(event.target.value)}
+                onChange={event => {
+                  setSearchType(event.target.value);
+                  setPage(1);
+                }}
               >
                 <option value="project">Project</option>
                 <option value="author">Author</option>  
@@ -91,9 +109,14 @@ export default function Home() {
               <select
                 aria-label="Sort programs"
                 value={sort}
-                onChange={event => setSort(event.target.value)}
+                onChange={event => {
+                  setSort(event.target.value);
+                  setPage(1);
+                }}
               >
-                <option value="newest">Newest</option>
+                <option value="hot">Hot</option>
+                <option value="recent">Recent</option>
+                <option value="votes">Votes</option>
                 <option value="oldest">Oldest</option>
                 <option value="title">A–Z</option>
               </select>
@@ -112,9 +135,9 @@ export default function Home() {
 
 
           <div className="project-grid">
-            {visibleProj.map(project => {
-              const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
-              const username = profile?.username || 'Member'
+            {paginatedProj.map(project => {
+              const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles;
+              const username = profile?.username || 'Member';
 
               return (
                 <article className="project-card" key={project.id}>
@@ -135,10 +158,32 @@ export default function Home() {
                       : <span className="project-card-author">{username}</span>}
                   </div>
                 </article>
-              )
+              );
             })}
           </div>
+
+          {!loading && !error && visibleProj.length > 0 && (
+            <nav className="project-pagination" aria-label="Project pages">
+              <button
+                class='button-secondary'
+                type="button"
+                onClick={() => setPage(current => Math.max(1, current - 1))}
+                disabled={currentPage === 1}
+              >
+                Previous
+              </button>
+              <span>Page {currentPage} of {totalPages}</span>
+              <button
+               class='button-secondary'
+                type="button"
+                onClick={() => setPage(current => Math.min(totalPages, current + 1))}
+                disabled={currentPage === totalPages}
+              >
+                Next
+              </button>
+            </nav>
+          )}
         </section>
     </main>
-  )
+  );
 }

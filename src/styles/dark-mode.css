@@ -1,5 +1,3 @@
-/* There were a lot of css I'd have to override to make the dark-mode so at the bottom here is all the different properties that are only overidden if the user wants dark mode. At the top, you can adjust the colors as needed and can just ignore all of this completely. - Classic Noah */
-
 :root.dark {
   color-scheme: dark;
   color: var(--dark-ink);
@@ -45,7 +43,6 @@
 :root.dark .editor-preview-panel {
   background: var(--dark-surface);
   border-color: var(--dark-border);
-  box-shadow: 0 0 10px var(--dark-shadow);
 }
 
 :root.dark .project-card-preview {
@@ -54,7 +51,7 @@
 
 :root.dark .project-card:hover,
 :root.dark .workspace-panel {
-  box-shadow: 0 8px 24px var(--dark-shadow);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .2);
 }
 
 :root.dark .state-error,
@@ -75,12 +72,8 @@
   color: #9abaff;
 }
 
-:root.dark .unpublished-badge {
+:root.dark .draft-badge {
   color: var(--dark-warning);
-}
-
-:root.dark .published-badge {
-  color: var(--dark-success);
 }
 
 :root.dark .panel-title,
@@ -169,3 +162,110 @@
   color: var(--dark-primary);
   box-shadow: 0 0 0 2px rgba(99, 196, 138, .16);
 }
+
+:root.dark .nav-account summary,
+:root.dark .nav-account-menu > a,
+:root.dark .nav-account-menu > button {
+  color: var(--dark-muted);
+}
+
+:root.dark .nav-account-menu,
+:root.dark .nav-account-menu > a,
+:root.dark .nav-account-menu > button {
+  border-color: var(--dark-border);
+  background: var(--dark-surface);
+}
+
+:root.dark .nav-account-menu > a:hover,
+:root.dark .nav-account-menu > button:hover {
+  background: var(--dark-surface-hover);
+  color: var(--dark-primary);
+}
+
+:root.dark .nav-account-menu .nav-account-notifications {
+  border-bottom-color: var(--dark-border);
+  color: var(--dark-ink);
+}
+
+:root.dark .notifications-card {
+  border-color: var(--dark-border);
+  background: var(--dark-surface);
+}
+
+:root.dark .notifications-heading {
+  border-bottom-color: var(--dark-border);
+}
+
+:root.dark .notifications-heading h1,
+:root.dark .notifications-empty h1,
+:root.dark .notification-open {
+  color: var(--dark-ink);
+}
+
+:root.dark .notifications-back,
+:root.dark .notification-copy time {
+  color: var(--dark-muted);
+}
+
+:root.dark .notifications-mark-all {
+  color: var(--dark-link);
+}
+
+:root.dark .notification-item {
+  border-bottom-color: var(--dark-border);
+}
+
+:root.dark .notification-item.is-unread {
+  background: var(--dark-surface-hover);
+}
+
+:root.dark .notification-excerpt {
+  color: var(--dark-muted);
+}
+
+:root.dark .project-tab-message a {
+  color: var(--dark-link);
+}
+
+:root.dark .editor-page {
+  background: var(--dark-bg);
+}
+
+:root.dark .project-reload-action,
+:root.dark .project-help-action {
+  background: var(--bg);
+  color: var(--dark-ink);
+}
+
+:root.dark .project-tab-message, 
+:root.dark .project-main-tab, 
+:root.dark .project-save-note, 
+:root.dark .comments-toolbar,
+:root.dark .comment-composer-label,
+:root.dark .spin-offs-intro > p,
+:root.dark .reply-cancel
+{
+  color: var(--dark-ink)
+}
+
+:root.dark .thread-reply-composer-main > label {
+  color: var(--dark-ink)
+}
+
+:root.dark .comment-replies {
+  background: var(--dark-surface-hover)
+}
+
+:root.dark #comment-sort {
+  background-color: var(--dark-surface);
+  color: var(--dark-ink)
+}
+
+:root.dark .thread-reply-composer textarea, 
+:root.dark .comment-edit-form textarea
+{
+  background-color: var(--dark-surface);
+  color: var(--dark-ink);
+  border-color: var(--dark-subtle)
+}
+
