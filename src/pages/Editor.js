@@ -1,9 +1,10 @@
-import { useRef, useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
-import CodeEditor from '../components/CodeEditor';
-import { supabase } from '../lib/supabase';
-import { useAuth } from '../lib/AuthContext';
-import { useProfileStatus } from '../App';
+import { useRef, useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import CodeEditor from '../components/CodeEditor'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../lib/AuthContext'
+import { useProfileStatus } from '../App'
+import Nav from '../components/Nav'
 
 const starterHtml = `<!doctype html>
 <html>
@@ -16,19 +17,19 @@ const starterHtml = `<!doctype html>
 <body>
   <h1>Hello!</h1>
 </body>
-</html>`;
+</html>`
 
 export default function Editor() {
-  const { session, loading: authLoading } = useAuth();
-  const nav = useNavigate();
-  const [title, setTitle] = useState('Untitled');
-  const [singleHtml, setSingleHtml] = useState(starterHtml);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
-  const previewRef = useRef(null);
-  const previewCode = { format: 'single', source: singleHtml };
-  const editorReady = !authLoading;
-  const profileStatus = useProfileStatus(session?.user.id);
+  const { session, loading: authLoading } = useAuth()
+  const nav = useNavigate()
+  const [title, setTitle] = useState('Untitled')
+  const [singleHtml, setSingleHtml] = useState(starterHtml)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const previewRef = useRef(null)
+  const previewCode = { format: 'single', source: singleHtml }
+  const editorReady = !authLoading
+  const profileStatus = useProfileStatus(session?.user.id)
 
   const [project, setProject] = useState({
     author_id: session?.user.id,
@@ -59,15 +60,15 @@ export default function Editor() {
 
   async function saveProject() {
     if (!session) {
-      setSaveError('Sign in before saving a project.');
-      return;
+      setSaveError('Sign in before saving a project.')
+      return
     }
 
-    setSaving(true);
-    setSaveError('');
+    setSaving(true)
+    setSaveError('')
     try {
-      const thumbnail = await previewRef.current?.captureThumbnail();
-      if (!thumbnail) throw new Error('Could not capture the project preview.');
+      const thumbnail = await previewRef.current?.captureThumbnail()
+      if (!thumbnail) throw new Error('Could not capture the project preview.')
 
       const { data, error } = await supabase.from('projects')
         .insert({
@@ -76,22 +77,24 @@ export default function Editor() {
           code: { ...previewCode, thumbnail },
           is_published: true,
         })
-        .select().single();
+        .select().single()
       if (error) {
-        setSaveError(`Couldn’t save project: ${error.message}`);
-        return;
+        setSaveError(`Couldn’t save project: ${error.message}`)
+        return
       }
-      nav(`/project/${data.id}`);
+      nav(`/project/${data.id}`)
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : String(error));
+      setSaveError(error instanceof Error ? error.message : String(error))
     } finally {
-      setSaving(false);
+      setSaving(false)
     }
   }
 
   /*
   return (
     <main className="editor-page">
+
+      <Nav />
       <div className="editor-workspace">
         <section className="editor-code-panel">
           <div className="editor-toolbar">
@@ -122,7 +125,7 @@ export default function Editor() {
         </section>
         <section className="editor-preview-panel" aria-label="Preview">
           <h2>Preview</h2>
-          <SandboxPreview ref={previewRef} {...previewCode} captureEnabled />
+          <SandboxPreview ref={previewRef} {...previewCode} style={{ width: "600px", height: "600px" }} captureEnabled />
         </section>
       </div>
     </main>
@@ -132,5 +135,5 @@ export default function Editor() {
     <main className="project-page">
       <CodeEditor project={project} setProject={setProject} currentUserId={session?.user.id} openHelpRequests={false} />
     </main>
-  );
+  )
 }
