@@ -161,6 +161,9 @@ function Nav() {
 function Footer() {
   return (
     <footer className="site-footer">
+      <svg id = "footer-svg" viewBox="0 0 500 50">
+        <polygon points = '0,50 500,50 500,0' fill = "black"/>
+      </svg>
       <p>
         <strong>KACL</strong> — Open-source community coding platform (MIT License).
       </p>
