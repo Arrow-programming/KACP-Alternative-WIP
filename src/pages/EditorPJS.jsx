@@ -40,7 +40,7 @@ const wrapPJS = (width, height, title, pjs) => {
         </style>
     </head>
     <body>
-        <canvas class="sketch"></canvas>
+        <canvas class="sketch" width="${width}" height="${height}"></canvas>
         
         <!-- Load PJS -->
         <script type="text/javascript" src="${baseURL}/processing.js"></script>
