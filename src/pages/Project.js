@@ -809,7 +809,9 @@ export default function Project() {
               Left blank for now. It is undecided whether this site will have tutorials as a native feature.
 
               <h2 id="5ai">5. AI Content</h2>
-              AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it. Things AI SHOULD do
+              AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it. 
+              
+              Things AI CAN do
               <ul>
                 <li>Explain code, functions, and programming concepts.</li>
                 <li>Help users understand and fix errors in their code.</li>
