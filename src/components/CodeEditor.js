@@ -328,13 +328,9 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       </section>
 
       <div className="project-action-bar">
-        
         <HelpRequestButton userId={currentUserId} project={project} openHelpRequests={openHelpRequests}/>
-
         <SettingsButton userId={currentUserId} project={project} openSettings={openSettings}/>
-        
         <div className="project-action-right">
-          
           <RestartButton restartProgram={restartProgram}/>
           <SpinoffButton project={project} editorReady={editorReady} saveProgram={saveProgram}/>
           <SaveButton userId={currentUserId} project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={saveProgram}/>
