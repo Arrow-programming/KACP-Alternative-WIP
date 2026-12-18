@@ -1,0 +1,261 @@
+@media (max-width: 760px) {
+  .site-header {
+    height: 64px;
+    padding: 0 18px;
+  }
+
+  .notifications-page {
+    top: 64px;
+    right: 16px;
+    width: min(460px, calc(100% - 24px));
+    max-height: calc(100vh - 76px);
+  }
+
+  .site-nav {
+    gap: 14px;
+    font-size: 12px;
+  }
+
+  .site-nav .nav-create {
+    padding: 9px 11px;
+  }
+
+  .home-page,
+  .project-page,
+  .profile-page {
+    width: min(100% - 32px, 600px);
+  }
+
+  .preview-frame {
+    height: 340px;
+  }
+
+  .project-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-action-bar {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .project-action-right {
+    flex-wrap: wrap;
+  }
+
+
+  .code-content {
+    height: 280px;
+  }
+
+  .discussion-tabs {
+    gap: 20px;
+    padding: 0 17px;
+  }
+
+  .discussion-heading {
+    padding: 20px 17px 15px;
+  }
+
+  .profile-wrapper {
+    display : flex;
+    flex-direction : column;
+    flex-wrap : no-wrap;
+    box-sizing : border-box;
+    width : 100vw;
+  }
+  
+  .comment-thread {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 12px;
+    margin-left: calc(var(--thread-level) * 16px);
+  }
+
+  .comment-thread > .profile-avatar-comment {
+    width: 48px;
+    height: 48px;
+  }
+
+  .comment-replies {
+    padding: 16px;
+  }
+
+  .thread-reply-composer {
+    grid-template-columns: 40px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .thread-reply-composer > .profile-avatar-comment {
+    width: 40px;
+    height: 40px;
+  }
+
+  .comment-header {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
+  .comment-header a {
+    font-size: 15px;
+  }
+
+  .comment-header time {
+    font-size: 13px;
+  }
+
+  .comment-body {
+    font-size: 15px;
+  }
+
+  .comment-actions {
+    gap: 12px;
+  }
+
+  .profile-hero {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 23px;
+  }
+
+  .profile-avatar-large {
+    width: 78px;
+    height: 78px;
+  }
+
+  .profile-edit-link {
+    margin-left: 0;
+  }
+
+  .profile-form-card {
+    padding: 24px;
+  }
+
+  .editor-page {
+    padding: 18px 16px 26px;
+  }
+
+  .editor-preview-panel {
+    height: 320px;
+    min-height: 0;
+  }
+
+  .editor-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+
+  .source-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .source-column+.source-column {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+
+  .code-content {
+    height: 220px;
+  }
+
+  .comment-composer {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .comment-composer > .profile-avatar-comment {
+    width: 48px;
+    height: 48px;
+  }
+
+  .comments-toolbar {
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .comments-toolbar select {
+    min-width: 0;
+    flex: 1;
+    max-width: 220px;
+  }
+
+  .comment-composer .button-primary {
+    justify-self: end;
+  }
+
+  .comment-vote-total {
+    margin-left: 0;
+  }
+
+  .editor-code-panel .cm-editor {
+    min-height: 220px;
+    max-height: 320px;
+  }
+}
+
+@media (max-width: 420px) {
+  .site-nav {
+    gap: 10px;
+  }
+
+  .nav-account summary {
+    gap: 4px;
+  }
+
+  .nav-account summary > span {
+    max-width: 76px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .nav-account summary > .profile-avatar-small {
+    width: 25px;
+    height: 25px;
+  }
+
+  .site-nav .nav-create {
+    padding: 8px;
+  }
+
+  .home-page,
+  .project-page, .profile-page {
+    width: calc(100% - 24px);
+  }
+
+  .section-heading {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  .site-header {
+    padding: 0 12px;
+  }
+
+  .site-nav {
+    gap: 8px;
+    font-size: 11px;
+  }
+
+  .profile-form-actions,
+  .profile-signin-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .editor-toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .editor-actions {
+    justify-content: flex-end;
+  }
+
+  .editor-actions .button-secondary,
+  .editor-actions .button-primary {
+    padding: 9px 11px;
+  }
+}
+

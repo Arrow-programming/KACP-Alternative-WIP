@@ -1,0 +1,317 @@
+:root {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  color: #092328;
+  background: #f4f8f5;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+  --radius: 9px;
+  --bigger-radius: 18px;
+
+  --ink: #092328;
+  --muted: #58716c;
+  --primary: #2A835F;
+  --primary-hover: #12544F;
+  --mint: #8BBB92;
+  --border: #dce8e0;
+  --surface: #fff;
+  --shadow: rgba(34, 57, 91, .11);
+
+  --warning: #865900;
+  --success: #267a45;
+
+  /* For dark mode */
+  --dark-bg: #0e1714;
+  --dark-surface: #17231f;
+  --dark-surface-hover: #1d2c27;
+  --dark-surface-code: #111b18;
+  --dark-border: #2c4038;
+  --dark-shadow: rgba(0, 0, 0, .3);
+
+  --dark-ink: #e7f0ec;
+  --dark-muted: #a6b7b0;
+  --dark-subtle: #7e928a;
+
+  --dark-primary: #63c48a;
+  --dark-primary-hover: #7ed69f;
+  --dark-primary-text: #0b1a14;
+  --dark-mint-glow: rgba(139, 187, 146, 0.14);
+
+  --dark-link: #79a8ff;
+  --dark-error: #ff8a80;
+  --dark-warning: #e6b45c;
+  --dark-success: #63c48a;
+}
+
+:root.dark {
+  --bg: var(--dark-bg);
+  --surface: var(--dark-surface);
+  --border: var(--dark-border);
+  --ink: var(--dark-ink);
+  --muted: var(--dark-muted);
+  --primary: var(--dark-primary);
+  --primary-hover: var(--dark-primary-hover);
+  --surface-hover: var(--dark-surface-hover);
+}
+
+* {
+  box-sizing: border-box;
+  /* transition for dark mode */
+  transition: .3s ease;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 82% 0%, rgba(139, 187, 146, .2), transparent 34rem),
+    #f4f8f5;
+}
+
+button,
+a {
+  font: inherit;
+}
+
+a {
+  color: default;
+  text-decoration: none;
+}
+
+button {
+  cursor: pointer;
+}
+
+.site-header {
+  position: sticky;
+  z-index: 40;
+  top: 0;
+  height: 72px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 max(6vw, 24px);
+  border-bottom: 1px solid rgba(220, 232, 224, .85);
+  background: rgba(255, 255, 255, .8);
+}
+
+.site-header a {
+  color: inherit;
+}
+
+.brand {
+  color: var(--primary);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -1.5px;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  color: #5b6678;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.site-nav a:hover,
+.back-link:hover {
+  color: var(--primary);
+}
+
+.nav-notifications {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.nav-account {
+  position: relative;
+}
+
+.nav-account summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  line-height: 1;
+  color: #356dff;
+  cursor: pointer;
+  list-style: none;
+}
+
+.nav-account summary::-webkit-details-marker {
+  display: none;
+}
+
+.nav-account summary > .profile-avatar-small {
+  width: 30px;
+  height: 30px;
+}
+
+.nav-account summary > svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.nav-unread-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 8px;
+  border-radius: 50%;
+  background: #356dff;
+  vertical-align: middle;
+}
+
+.nav-account-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 13px);
+  right: 0;
+  display: grid;
+  width: min(450px, calc(100vw - 24px));
+  padding: 0 16px;
+  border: 1px solid #d5d8dc;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .12);
+  color: #356dff;
+}
+
+.nav-account-menu > a,
+.nav-account-menu > button {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 12px 4px;
+  border: 0;
+  border-bottom: 1px solid #e1e3e6;
+  background: #fff;
+  color: #356dff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.nav-account-menu > a:last-child,
+.nav-account-menu > button:last-child {
+  border-bottom: 0;
+}
+
+.nav-account-menu > a:hover,
+.nav-account-menu > button:hover {
+  color: #174bc9;
+}
+
+.nav-account-menu .nav-account-notifications {
+  min-height: 68px;
+  justify-content: space-between;
+  border-bottom-color: #d5d8dc;
+  color: #202a3a;
+  font-size: 17px;
+  font-weight: 650;
+}
+
+.nav-account-notifications > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-account-notifications > svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.notification-count {
+  display: inline-flex;
+  min-width: 18px;
+  height: 18px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #e5484d;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
+}
+
+.nav-account-notifications > .notification-count {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+
+.site-nav .nav-create,
+.button-primary {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: #fff;
+}
+
+.site-nav .nav-create:hover,
+.button-primary:hover {
+  background: var(--primary-hover);
+  color: #fff;
+}
+.button-primary:disabled {
+  background: var(--primary-hover);
+  color: #fff;
+  cursor : not-allowed;
+}
+
+.nav-auth {
+  border: 0;
+  background: none;
+  color: #5b6678;
+  font-weight: 600;
+}
+
+.nav-auth.dark-mode {
+  display: inline-flex;
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  margin-left: 2rem;
+}
+
+.nav-auth.dark-mode:hover {
+  color: var(--primary)
+}
+
+
+.home-page,
+.project-page,
+.profile-page {
+  width: min(1120px, calc(100% - 48px));
+  margin: 0 auto;
+}
+
+.home-page {
+  padding: 32px 0 72px;
+}
+
+.project-heading h1 {
+  margin: 0;
+  color: var(--ink);
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: clamp(32px, 5vw, 48px);
+  letter-spacing: -1.8px;
+}

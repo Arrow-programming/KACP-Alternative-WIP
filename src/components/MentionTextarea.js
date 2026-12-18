@@ -1,30 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
-import ProfileAvatar from './ProfileAvatar'
-import { supabase } from '../lib/supabase'
+import { useEffect, useRef, useState } from 'react';
+import ProfileAvatar from './ProfileAvatar';
+import { supabase } from '../lib/supabase';
 
 function getActiveMention(value, cursor) {
-  const beforeCursor = value.slice(0, cursor)
-  const match = beforeCursor.match(/(^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]*)$/)
-  if (!match) return null
+  const beforeCursor = value.slice(0, cursor);
+  const match = beforeCursor.match(/(^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]*)$/);
+  if (!match) return null;
   return {
     query: match[2],
     start: cursor - match[2].length - 1,
-  }
+  };
 }
 
 export default function MentionTextarea({ value, onChange, ...props }) {
-  const textareaRef = useRef(null)
-  const [cursor, setCursor] = useState(0)
-  const [activeIndex, setActiveIndex] = useState(0)
-  const [suggestions, setSuggestions] = useState([])
-  const [lookupError, setLookupError] = useState('')
-  const activeMention = getActiveMention(value, cursor)
-  const mentionQuery = activeMention?.query ?? null
-  const mentionStart = activeMention?.start ?? null
+  const textareaRef = useRef(null);
+  const [cursor, setCursor] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [suggestions, setSuggestions] = useState([]);
+  const [lookupError, setLookupError] = useState('');
+  const activeMention = getActiveMention(value, cursor);
+  const mentionQuery = activeMention?.query ?? null;
+  const mentionStart = activeMention?.start ?? null;
 
   useEffect(() => {
-    let active = true
-    if (mentionQuery === null) return () => { active = false }
+    let active = true;
+    if (mentionQuery === null) return () => { active = false; };
 
     const timer = window.setTimeout(async () => {
       try {
@@ -32,58 +32,58 @@ export default function MentionTextarea({ value, onChange, ...props }) {
           .select('id,username,avatar_url')
           .ilike('username', `${mentionQuery}%`)
           .order('username')
-          .limit(8)
+          .limit(8);
 
-        if (!active) return
-        setSuggestions({ query: mentionQuery, profiles: error ? [] : data ?? [] })
-        setLookupError(error?.message ?? '')
-        setActiveIndex(0)
+        if (!active) return;
+        setSuggestions({ query: mentionQuery, profiles: error ? [] : data ?? [] });
+        setLookupError(error?.message ?? '');
+        setActiveIndex(0);
       } catch (error) {
         if (active) {
-          setSuggestions({ query: mentionQuery, profiles: [] })
-          setLookupError(error instanceof Error ? error.message : String(error))
+          setSuggestions({ query: mentionQuery, profiles: [] });
+          setLookupError(error instanceof Error ? error.message : String(error));
         }
       }
-    }, 120)
+    }, 120);
 
     return () => {
-      active = false
-      window.clearTimeout(timer)
-    }
-  }, [mentionQuery, mentionStart])
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [mentionQuery, mentionStart]);
 
   const visibleSuggestions = mentionQuery !== null && suggestions?.query === mentionQuery
     ? suggestions.profiles
-    : []
+    : [];
   function chooseSuggestion(profile) {
-    if (!activeMention) return
-    const nextValue = `${value.slice(0, activeMention.start)}@${profile.username} ${value.slice(cursor)}`
-    const nextCursor = activeMention.start + profile.username.length + 2
-    onChange(nextValue)
-    setSuggestions(null)
+    if (!activeMention) return;
+    const nextValue = `${value.slice(0, activeMention.start)}@${profile.username} ${value.slice(cursor)}`;
+    const nextCursor = activeMention.start + profile.username.length + 2;
+    onChange(nextValue);
+    setSuggestions(null);
     window.requestAnimationFrame(() => {
-      textareaRef.current?.focus()
-      textareaRef.current?.setSelectionRange(nextCursor, nextCursor)
-      setCursor(nextCursor)
-    })
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(nextCursor, nextCursor);
+      setCursor(nextCursor);
+    });
   }
 
   function handleKeyDown(event) {
     if (visibleSuggestions.length && activeMention) {
       if (event.key === 'ArrowDown') {
-        event.preventDefault()
-        setActiveIndex(index => (index + 1) % visibleSuggestions.length)
+        event.preventDefault();
+        setActiveIndex(index => (index + 1) % visibleSuggestions.length);
       } else if (event.key === 'ArrowUp') {
-        event.preventDefault()
-        setActiveIndex(index => (index + visibleSuggestions.length - 1) % visibleSuggestions.length)
+        event.preventDefault();
+        setActiveIndex(index => (index + visibleSuggestions.length - 1) % visibleSuggestions.length);
       } else if (event.key === 'Enter' || event.key === 'Tab') {
-        event.preventDefault()
-        chooseSuggestion(visibleSuggestions[activeIndex])
+        event.preventDefault();
+        chooseSuggestion(visibleSuggestions[activeIndex]);
       } else if (event.key === 'Escape') {
-        setSuggestions(null)
+        setSuggestions(null);
       }
     }
-    props.onKeyDown?.(event)
+    props.onKeyDown?.(event);
   }
 
   return (
@@ -93,8 +93,8 @@ export default function MentionTextarea({ value, onChange, ...props }) {
         ref={textareaRef}
         value={value}
         onChange={event => {
-          onChange(event.target.value)
-          setCursor(event.target.selectionStart)
+          onChange(event.target.value);
+          setCursor(event.target.selectionStart);
         }}
         onClick={event => setCursor(event.target.selectionStart)}
         onKeyDown={handleKeyDown}
@@ -120,5 +120,5 @@ export default function MentionTextarea({ value, onChange, ...props }) {
         </div>
       )}
     </div>
-  )
+  );
 }

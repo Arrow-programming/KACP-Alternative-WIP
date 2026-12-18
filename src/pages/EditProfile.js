@@ -1,99 +1,99 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import ProfileAvatar from '../components/ProfileAvatar'
-import { avatarOptions } from '../lib/avatars'
-import { useAuth, signIn } from '../lib/AuthContext'
-import { supabase } from '../lib/supabase'
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import ProfileAvatar from '../components/ProfileAvatar';
+import { avatarOptions } from '../lib/avatars';
+import { useAuth, signIn } from '../lib/AuthContext';
+import { supabase } from '../lib/supabase';
 
-const defaultAvatar = avatarOptions[0].value
+const defaultAvatar = avatarOptions[0].value;
 
 export default function EditProfile() {
-  const { session, loading: authLoading } = useAuth()
+  const { session, loading: authLoading } = useAuth();
   const [profile, setProfile] = useState({
     username: '',
     bio: '',
     avatar_url: defaultAvatar,
-  })
-  const [loading, setLoading] = useState(true)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [saved, setSaved] = useState(false)
-  const [loadedForUser, setLoadedForUser] = useState()
+  });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [loadedForUser, setLoadedForUser] = useState();
 
   useEffect(() => {
-    if (authLoading) return
-    let active = true
+    if (authLoading) return;
+    let active = true;
 
     async function loadProfile() {
       if (!session) {
-        setError('')
-        setLoading(false)
-        setLoadedForUser(null)
-        return
+        setError('');
+        setLoading(false);
+        setLoadedForUser(null);
+        return;
       }
 
       try {
         const { data, error: queryError } = await supabase.from('profiles')
           .select('username,bio,avatar_url')
           .eq('id', session.user.id)
-          .maybeSingle()
+          .maybeSingle();
 
-        if (!active) return
+        if (!active) return;
         if (queryError) {
-          setError(queryError.message)
-          setProfile({ username: '', bio: '', avatar_url: defaultAvatar })
+          setError(queryError.message);
+          setProfile({ username: '', bio: '', avatar_url: defaultAvatar });
         } else if (!data) {
-          setError('Profile unavailable.')
-          setProfile({ username: '', bio: '', avatar_url: defaultAvatar })
+          setError('Profile unavailable.');
+          setProfile({ username: '', bio: '', avatar_url: defaultAvatar });
         } else {
-          setError('')
+          setError('');
           setProfile({
             username: data.username ?? '',
             bio: data.bio ?? '',
             avatar_url: data.avatar_url ?? defaultAvatar,
-          })
+          });
         }
-        setLoading(false)
-        setLoadedForUser(session.user.id)
+        setLoading(false);
+        setLoadedForUser(session.user.id);
       } catch (loadError) {
-        if (!active) return
-        setError(`Couldn’t load your profile: ${loadError instanceof Error ? loadError.message : String(loadError)}`)
-        setProfile({ username: '', bio: '', avatar_url: defaultAvatar })
-        setLoading(false)
-        setLoadedForUser(session.user.id)
+        if (!active) return;
+        setError(`Couldn’t load your profile: ${loadError instanceof Error ? loadError.message : String(loadError)}`);
+        setProfile({ username: '', bio: '', avatar_url: defaultAvatar });
+        setLoading(false);
+        setLoadedForUser(session.user.id);
       }
     }
 
-    void loadProfile()
-    return () => { active = false }
-  }, [authLoading, session])
+    void loadProfile();
+    return () => { active = false; };
+  }, [authLoading, session]);
 
   async function saveProfile(event) {
-    event.preventDefault()
-    if (!session) return
+    event.preventDefault();
+    if (!session) return;
 
-    const username = profile.username.trim()
+    const username = profile.username.trim();
     if (!/^[a-zA-Z0-9_]{3,24}$/.test(username)) {
-      setError('Username must be 3–24 characters and use only letters, numbers, or underscores.')
-      setSaved(false)
-      return
+      setError('Username must be 3–24 characters and use only letters, numbers, or underscores.');
+      setSaved(false);
+      return;
     }
 
-    setSaving(true)
-    setError('')
-    setSaved(false)
+    setSaving(true);
+    setError('');
+    setSaved(false);
     try {
-      const usernamePattern = username.replace(/[\\%_]/g, '\\$&')
+      const usernamePattern = username.replace(/[\\%_]/g, '\\$&');
       const { data: matches, error: checkError } = await supabase.from('profiles')
         .select('id')
         .ilike('username', usernamePattern)
         .neq('id', session.user.id)
-        .limit(1)
+        .limit(1);
 
       if (checkError) {
-        setError(`Couldn’t check username availability: ${checkError.message}`)
+        setError(`Couldn’t check username availability: ${checkError.message}`);
       } else if (matches?.length) {
-        setError('That username is already taken.')
+        setError('That username is already taken.');
       } else {
         const { data, error: updateError } = await supabase.from('profiles')
           .update({
@@ -103,28 +103,28 @@ export default function EditProfile() {
           })
           .eq('id', session.user.id)
           .select('id')
-          .single()
+          .single();
 
         if (updateError) {
           setError(updateError.code === '23505'
             ? 'That username is already taken.'
-            : `Couldn’t save your profile: ${updateError.message}`)
+            : `Couldn’t save your profile: ${updateError.message}`);
         } else if (!data) {
-          setError('Profile not updated.')
+          setError('Profile not updated.');
         } else {
-          setProfile(current => ({ ...current, username }))
-          setSaved(true)
+          setProfile(current => ({ ...current, username }));
+          setSaved(true);
         }
       }
     } catch (saveError) {
-      setError(`Couldn’t save your profile: ${saveError instanceof Error ? saveError.message : String(saveError)}`)
+      setError(`Couldn’t save your profile: ${saveError instanceof Error ? saveError.message : String(saveError)}`);
     } finally {
-      setSaving(false)
+      setSaving(false);
     }
   }
 
   if (authLoading || loading || loadedForUser !== (session?.user.id ?? null)) {
-    return <main className="profile-page"><p className="state-message">Loading profile settings…</p></main>
+    return <main className="profile-page"><p className="state-message">Loading profile settings…</p></main>;
   }
   if (!session) {
     return (
@@ -137,7 +137,7 @@ export default function EditProfile() {
           </div>
         </section>
       </main>
-    )
+    );
   }
 
   return (
@@ -158,8 +158,8 @@ export default function EditProfile() {
               required
               value={profile.username}
               onChange={event => {
-                setProfile(current => ({ ...current, username: event.target.value }))
-                setSaved(false)
+                setProfile(current => ({ ...current, username: event.target.value }));
+                setSaved(false);
               }}
             />
           </label>
@@ -171,8 +171,8 @@ export default function EditProfile() {
               rows={4}
               value={profile.bio}
               onChange={event => {
-                setProfile(current => ({ ...current, bio: event.target.value }))
-                setSaved(false)
+                setProfile(current => ({ ...current, bio: event.target.value }));
+                setSaved(false);
               }}
             />
             <small className="bio-count">{profile.bio.length}/160</small>
@@ -188,8 +188,8 @@ export default function EditProfile() {
                   className={`avatar-option${profile.avatar_url === option.value ? ' is-selected' : ''}`}
                   key={option.id}
                   onClick={() => {
-                    setProfile(current => ({ ...current, avatar_url: option.value }))
-                    setSaved(false)
+                    setProfile(current => ({ ...current, avatar_url: option.value }));
+                    setSaved(false);
                   }}
                   type="button"
                 >
@@ -211,5 +211,5 @@ export default function EditProfile() {
         </form>
       </section>
     </main>
-  )
+  );
 }
