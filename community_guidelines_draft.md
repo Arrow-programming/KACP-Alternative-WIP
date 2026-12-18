@@ -49,7 +49,8 @@ _Add content here_
 
 # 4. AI Content
 AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it.
-Things AI SHOULD do
+
+Things AI CAN do
 - Explain code, functions, and programming concepts.
 - Help users understand and fix errors in their code.
 - Suggest improvements to existing code.
