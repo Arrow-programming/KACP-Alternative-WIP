@@ -373,14 +373,14 @@ export default function Project() {
     setPendingVote(comment.id);
     setDiscussionActionError('');
     const currentVote = comment.project_comment_votes?.[0]?.value;
-
+    
     try {
       let result;
       if (currentVote === value) {
         result = await supabase.from('project_comment_votes')
           .delete()
           .eq('comment_id', comment.id)
-          .eq('user_id', session.user.id);
+          .eq('user_id', session.user.id); 
       } else if (currentVote === 1 || currentVote === -1) {
         result = await supabase.from('project_comment_votes')
           .update({ value })
@@ -401,6 +401,7 @@ export default function Project() {
     } finally {
       setPendingVote('');
     }
+      
   }
 
   async function deleteComment(comment) {
