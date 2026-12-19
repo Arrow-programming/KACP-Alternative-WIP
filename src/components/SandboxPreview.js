@@ -26,7 +26,7 @@ const SandboxPreview = forwardRef(function SandboxPreview(
 ) {
   const captureScript = `<script>
 window.addEventListener('message', async event => {
-  if (event.data?.type !== 'kacl:capture-thumbnail') return;
+  if (event.data?.type !== 'clovercode:capture-thumbnail') return;
   const requestId = event.data.requestId;
   if (typeof requestId !== 'string') return;
   try {
@@ -95,10 +95,10 @@ window.addEventListener('message', async event => {
         0, 0, thumbnail.width, thumbnail.height
       );
     }
-    parent.postMessage({ type: 'kacl:thumbnail', requestId, data: thumbnail.toDataURL('image/jpeg', 0.68) }, '*');
+    parent.postMessage({ type: 'clovercode:thumbnail', requestId, data: thumbnail.toDataURL('image/jpeg', 0.68) }, '*');
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    parent.postMessage({ type: 'kacl:thumbnail-error', requestId, message: message.slice(0, 200) }, '*');
+    parent.postMessage({ type: 'clovercode:thumbnail-error', requestId, message: message.slice(0, 200) }, '*');
   }
 });
 </script>`;
@@ -164,9 +164,9 @@ window.addEventListener('message', async event => {
             if (!event.data || typeof event.data !== 'object') return;
             const message = event.data;
             if (message.requestId !== requestId) return;
-            if (message.type === 'kacl:thumbnail-error') {
+            if (message.type === 'clovercode:thumbnail-error') {
               finish(new Error(typeof message.message === 'string' ? message.message : 'Thumbnail capture failed.'));
-            } else if (message.type === 'kacl:thumbnail') {
+            } else if (message.type === 'clovercode:thumbnail') {
               if (typeof message.data !== 'string' ||
                 message.data.length > MAX_THUMBNAIL_LENGTH ||
                 !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(message.data)) {
@@ -181,7 +181,7 @@ window.addEventListener('message', async event => {
           }, 15000);
 
           window.addEventListener('message', onMessage);
-          target.postMessage({ type: 'kacl:capture-thumbnail', requestId }, '*');
+          target.postMessage({ type: 'clovercode:capture-thumbnail', requestId }, '*');
         });
       } finally {
         captureFrame.remove();

@@ -32,7 +32,7 @@ SOFTWARE.
 	(function() {
 		let warnedFirefox = !navigator.userAgent.toLowerCase().includes('firefox') || localStorage.getItem('warnedFirefox');
 		if (!warnedFirefox) {
-			alert("This game uses Processing.js, which has poor performance in Firefox. It is strongly recommended you open this in Chrome.");
+			console.warn("This program uses Processing.js, which may have lower performance in Firefox.");
 			localStorage.setItem('warnedFirefox', true);
 		}
 	})();
@@ -197,7 +197,9 @@ SOFTWARE.
 			}
 		})(canvas);
 		// Subsribe to various events to update the layout.
-		screen.orientation.addEventListener("change", layout.update);
+		if (typeof screen !== 'undefined' && screen.orientation && typeof screen.orientation.addEventListener === 'function') {
+			screen.orientation.addEventListener("change", layout.update);
+		}
 		window.addEventListener("resize", layout.update);
 		window.addEventListener("load", layout.update);
 		// To fix an issue where Processing.js throws an error on mobile and breaks the layout

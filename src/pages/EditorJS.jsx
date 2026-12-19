@@ -1,88 +1,106 @@
-import { useState, useRef, useCallback } from 'react'
-import SandboxPreview from '../components/SandboxPreview'
-import CodeMirror from '@uiw/react-codemirror'
-import { javascript } from "@codemirror/lang-javascript";
-import buildJs from '../lib/JSCodeBuilder';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import SandboxPreview from '../components/SandboxPreview';
+import CodeMirror from '@uiw/react-codemirror';
+import { html as htmlLang } from '@codemirror/lang-html';
+import { javascript } from '@codemirror/lang-javascript';
+import buildJs, { STARTER_HTML, STARTER_P5, STARTER_PJS } from '../lib/JSCodeBuilder';
 
-const samplePJS = `// renderer:pjs or renderer:legacy makes the environment use PJS for rendering,
-// which is outdated but will always be compatible with programs from KA.
-// You MUST use three slashes and no space to enable it.
-///renderer:pjs
-
-background(0, 0, 0);
-
-fill(255, 0, 0);
-ellipse(200, 200, 100, 100);`;
-
-const sampleP5 = `// you can load fonts using "///font:font name" (case sensitive).
-// ANY font from Google Fonts is supported.
-///font:Jura
-
-// setup runs once on program start
-function setup() {
-    createCanvas(400, 400);
-    textAlign(LEFT, TOP);
-    textFont("Jura", 20)
-}
-
-// draw runs once per frame
-function draw() {
-    background(0, 0, 0);
-    fill(255, 0, 0);
-    ellipse(200, 200, 100, 100);
-    fill(255);
-    text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
-}`;
+const MODE_LABELS = {
+  html: 'HTML',
+  pjs: 'PJS (Processing.js 1.6.6)',
+  p5: 'JS (p5.js)',
+};
 
 export default function EditorJS() {
-    const [JSCode, setJSCode] = useState(sampleP5);
-    const [title, setTitle] = useState("Untitled");
-    const [wrappedUserCode, setWrappedUserCode] =
-        useState(buildJs(400, 400, title, sampleP5));
-    const previewCode = { format: 'single', source: wrappedUserCode };
-    const previewRef = useRef(null);
+  const [mode, setMode] = useState('pjs');
+  const [title, setTitle] = useState('Untitled');
+  const [drafts, setDrafts] = useState({
+    html: STARTER_HTML,
+    pjs: STARTER_PJS,
+    p5: STARTER_P5,
+  });
+  const previewRef = useRef(null);
+  const currentCode = drafts[mode] ?? '';
 
-    const updateHtml = useCallback((val) => {
-        setJSCode(val);
-        setWrappedUserCode(buildJs(400, 400, title, val));
-    }, []);
+  const builtSource = useMemo(() => {
+    if (mode === 'html') return currentCode;
+    return buildJs(400, 400, title, currentCode, mode);
+  }, [mode, title, currentCode]);
 
-    return (
-        <main className="editor-page">
-            <div className="editor-workspace">
-                <section className="editor-code-panel">
-                    <div className="editor-toolbar">
-                        <input
-                             className="editor-title-input"
-                             aria-label="Project title"
-                            //   disabled={!editorReady}
-                             value={title}
-                             onChange={e => setTitle(e.target.value)}
-                            />
-                        <div className="editor-actions">
-                          {/* <button className="button-primary" disabled={saving || !editorReady} onClick={saveProject}>
-                            {saving ? 'Saving…' : 'Save'}
-                          </button> */}
-                        </div>
-                      </div>
-                          {/* {saveError && <p className="editor-save-error" role="alert">{saveError}</p>} */}
-                          <section className="editor-language-panel editor-single-panel"
-                                   aria-label="Single JavaScript editor">
-                            <h2 className="editor-language-label">JS</h2>
-                            <CodeMirror
-                              value={JSCode}
-                              height="55vh"
-                              extensions={[javascript()]}
-                            //   editable={editorReady}
-                              onChange={updateHtml}
-                            />
-                          </section>
-                        </section>
-            <section className="editor-preview-panel" aria-label="Preview">
-                <h2>Preview</h2>
-                <SandboxPreview ref={previewRef} {...previewCode} captureEnabled />
-            </section>
-            </div>
-        </main>
-        );
-};
+  const [previewSource, setPreviewSource] = useState(builtSource);
+  const lastModeRef = useRef(mode);
+  const [previewKey, setPreviewKey] = useState(0);
+
+  useEffect(() => {
+    if (lastModeRef.current !== mode || mode === 'html') {
+      lastModeRef.current = mode;
+      setPreviewSource(builtSource);
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      setPreviewSource(builtSource);
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [builtSource, mode]);
+
+  const previewCode = useMemo(
+    () => ({ format: 'single', source: previewSource }),
+    [previewSource],
+  );
+
+  const extensions = mode === 'html' ? [htmlLang()] : [javascript()];
+
+  function handleModeChange(event) {
+    const nextMode = event.target.value;
+    setMode(nextMode);
+    setPreviewKey(k => k + 1);
+  }
+
+  function handleCodeChange(val) {
+    setDrafts(current => ({ ...current, [mode]: val }));
+  }
+
+  return (
+    <main className="editor-page">
+      <div className="editor-workspace">
+        <section className="editor-code-panel">
+          <div className="editor-toolbar">
+            <select
+              className="project-editor-mode"
+              aria-label="Program type"
+              value={mode}
+              onChange={handleModeChange}
+            >
+              <option value="html">HTML</option>
+              <option value="pjs">PJS</option>
+              <option value="p5">p5.js</option>
+            </select>
+            <input
+              className="editor-title-input"
+              aria-label="Project title"
+              value={title}
+              onChange={e => setTitle(e.target.value)}
+            />
+          </div>
+          <section
+            className="editor-language-panel editor-single-panel"
+            aria-label={`${MODE_LABELS[mode]} editor`}
+          >
+            <h2 className="editor-language-label">{MODE_LABELS[mode]}</h2>
+            <CodeMirror
+              value={currentCode}
+              height="55vh"
+              extensions={extensions}
+              onChange={handleCodeChange}
+            />
+          </section>
+        </section>
+        <section className="editor-preview-panel" aria-label="Preview">
+          <h2>Preview</h2>
+          <SandboxPreview key={previewKey} ref={previewRef} {...previewCode} captureEnabled />
+        </section>
+      </div>
+    </main>
+  );
+}

@@ -18,11 +18,14 @@ const jsWithJsx = {
 }
 
 export default defineConfig({
-  base: '/KACP-Alternative-WIP/',
+  base: '/',
   devtools: {
     apply: 'serve',
   },
   server: {
+    host: '0.0.0.0',
+    port: 3000,
+    allowedHosts: true,
     forwardConsole: {
       unhandledErrors: true,
       logLevels: ['log', 'info', 'warn', 'error', 'debug'],

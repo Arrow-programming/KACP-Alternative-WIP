@@ -98,7 +98,9 @@
 :root.dark .comment-composer textarea,
 :root.dark .profile-field input,
 :root.dark .profile-field textarea,
-:root.dark .editor-title-input {
+:root.dark .editor-title-input,
+:root.dark .project-editor-title,
+:root.dark .project-editor-mode {
   border-color: var(--dark-border);
   background: var(--dark-surface-code);
   color: var(--dark-ink);

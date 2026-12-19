@@ -97,6 +97,26 @@
   gap: 12px;
 }
 
+.project-editor-mode {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border: 1px solid #d5d8dc;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  outline: none;
+}
+
+.project-editor-mode:focus,
+.project-editor-title:focus {
+  border-color: var(--mint);
+  box-shadow: 0 0 0 3px rgba(139, 187, 146, .2);
+}
+
 .project-editor-title {
   width: min(100%, 360px);
   min-width: 0;
@@ -460,13 +480,21 @@
   font-weight: 700;
 }
 
+.preview-panel {
+  display: flex;
+  flex-direction: column;
+}
+
 .preview-frame {
-  height: 430px;
+  flex: 1;
+  min-height: 430px;
   background: #fff;
 }
 
 .preview-frame iframe {
   display: block;
+  width: 100%;
+  height: 100%;
 }
 
 .source-grid {

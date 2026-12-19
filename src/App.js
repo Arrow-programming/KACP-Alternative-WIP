@@ -27,12 +27,12 @@ export function useProfileStatus(userId) {
       .then(({ data, error }) => {
         if (active) {
           setProfileStatus({
-            userId: data.id ?? '',
-            username: data.username ?? '',
-            bio: data.bio ?? '',
-            avatar_url: data.avatar_url ?? '',
-            project_moderators: data.project_moderators ?? {},
-            error: error ?? ''
+            userId: data?.id ?? userId,
+            username: data?.username ?? '',
+            bio: data?.bio ?? '',
+            avatar_url: data?.avatar_url ?? '',
+            project_moderators: data?.project_moderators ?? {},
+            error: error?.message ?? error ?? ''
           });
         }
       })
@@ -116,7 +116,7 @@ function Nav() {
   return (
     <>
       <header className="site-header">
-        <Link className="brand" to="/">KACL</Link>
+        <Link className="brand" to="/">CloverCode</Link>
         <nav className="site-nav" aria-label="Main navigation">
           <Link to="/">Browse</Link>
           <button
@@ -248,7 +248,7 @@ function Footer() {
 
      <footer className="site-footer">
       <p>
-        <strong>KACL</strong> — Open-source community coding platform (MIT License).
+        <strong>CloverCode</strong> — Open-source community coding platform (MIT License).
       </p>
       <p>
         
