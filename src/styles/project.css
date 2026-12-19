@@ -124,6 +124,29 @@
   font: inherit;
 }
 
+.editor-open-fullscreen-action {
+  min-height: 30px;
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.editor-open-fullscreen-action:hover {
+  background: #f5f7ff;
+}
+
+.editor-open-fullscreen-action:disabled {
+  cursor: wait;
+  opacity: .55;
+}
+
 .editor-format-action {
   min-height: 30px;
   flex: 0 0 auto;
