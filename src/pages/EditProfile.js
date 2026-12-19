@@ -32,7 +32,7 @@ export default function EditProfile() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [loadedForUser, setLoadedForUser] = useState();
-  const [selectedColor, setSelectedColor] = useState("Blue");
+  const [selectedColor, setSelectedColor] = useState("Yellow");
   const profileStatus = useProfileStatus(session?.user.id);
 
   const [curAvatars, setCurAvatars] = useState(avatarOptions.filter(
@@ -252,6 +252,10 @@ export default function EditProfile() {
                   onClick={() => updateAvatars("Purple")}
                   name="Purple"
                   color="#da79d2" />
+                <ColorOption 
+                  onClick={() => updateAvatars("Yellow")}
+                  name="Yellow"
+                  color="#dad479" />
               </div>
             </fieldset>
 
