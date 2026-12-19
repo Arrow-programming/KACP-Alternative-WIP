@@ -12,7 +12,7 @@ create table if not exists public.project_votes (
   primary key (project_id, user_id)
 );
 
-create index project_votes_user_id_idx on public.project_votes (user_id);
+create index if not exists project_votes_user_id_idx on public.project_votes (user_id);
 
 alter table public.project_votes enable row level security;
 
@@ -21,6 +21,7 @@ alter table public.project_votes enable row level security;
 grant select, delete on public.project_votes to authenticated;
 grant insert (project_id, user_id) on public.project_votes to authenticated;
 
+drop policy if exists "Users can view their own project votes" on public.project_votes;
 create policy "Users can view their own project votes"
   on public.project_votes
   for select
@@ -28,6 +29,7 @@ create policy "Users can view their own project votes"
   using (user_id = (select auth.uid()));
 
 -- Vote only as yourself, only on published projects, and not on your own project.
+drop policy if exists "Users can vote on published projects they do not own" on public.project_votes;
 create policy "Users can vote on published projects they do not own"
   on public.project_votes
   for insert
@@ -44,6 +46,7 @@ create policy "Users can vote on published projects they do not own"
   );
 
 -- Lets a person take their vote back (remove this policy if votes should be permanent).
+drop policy if exists "Users can remove their own project votes" on public.project_votes;
 create policy "Users can remove their own project votes"
   on public.project_votes
   for delete
@@ -71,7 +74,7 @@ begin
 end;
 $$;
 
-create trigger project_votes_update_count
+create or replace trigger project_votes_update_count
   after insert or delete
   on public.project_votes
   for each row
@@ -92,7 +95,7 @@ begin
 end;
 $$;
 
-create trigger projects_protect_vote_count
+create or replace trigger projects_protect_vote_count
   before update of vote_count
   on public.projects
   for each row
