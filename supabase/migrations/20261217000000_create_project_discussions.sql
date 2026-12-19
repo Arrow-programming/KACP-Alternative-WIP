@@ -43,7 +43,7 @@ create table if not exists public.project_comments (
     on delete cascade
 );
 
-create index project_comments_project_category_created_at_idx
+create index if not exists project_comments_project_category_created_at_idx
   on public.project_comments (project_id, category, created_at);
 
 alter table public.project_comments enable row level security;
@@ -53,6 +53,7 @@ grant insert (project_id, author_id, parent_id, category, body)
   on public.project_comments to authenticated;
 grant delete on public.project_comments to authenticated;
 
+drop policy if exists "Comments visible on viewable projects" on public.project_comments;
 create policy "Comments visible on viewable projects"
   on public.project_comments
   for select
@@ -69,6 +70,7 @@ create policy "Comments visible on viewable projects"
     )
   );
 
+drop policy if exists "Signed-in users can comment on published projects" on public.project_comments;
 create policy "Signed-in users can comment on published projects"
   on public.project_comments
   for insert
@@ -83,6 +85,7 @@ create policy "Signed-in users can comment on published projects"
     )
   );
 
+drop policy if exists "Moderators can delete comments" on public.project_comments;
 create policy "Moderators can delete comments"
   on public.project_comments
   for delete
@@ -143,7 +146,7 @@ begin
 end;
 $$;
 
-create trigger project_comments_validate_parent
+create or replace trigger project_comments_validate_parent
   before insert or update of parent_id, project_id, category
   on public.project_comments
   for each row
@@ -166,12 +169,14 @@ grant update (comment_id, user_id, value)
   on public.project_comment_votes to authenticated;
 grant delete on public.project_comment_votes to authenticated;
 
+drop policy if exists "Users can view their own votes" on public.project_comment_votes;
 create policy "Users can view their own votes"
   on public.project_comment_votes
   for select
   to authenticated
   using (user_id = (select auth.uid()));
 
+drop policy if exists "Users can vote on published project comments" on public.project_comment_votes;
 create policy "Users can vote on published project comments"
   on public.project_comment_votes
   for insert
@@ -187,6 +192,7 @@ create policy "Users can vote on published project comments"
     )
   );
 
+drop policy if exists "Users can change their own votes" on public.project_comment_votes;
 create policy "Users can change their own votes"
   on public.project_comment_votes
   for update
@@ -203,6 +209,7 @@ create policy "Users can change their own votes"
     )
   );
 
+drop policy if exists "Users can remove their own votes" on public.project_comment_votes;
 create policy "Users can remove their own votes"
   on public.project_comment_votes
   for delete
@@ -253,7 +260,7 @@ begin
 end;
 $$;
 
-create trigger project_comment_votes_update_counts
+create or replace trigger project_comment_votes_update_counts
   after insert or update of comment_id, value or delete
   on public.project_comment_votes
   for each row
