@@ -1,4 +1,4 @@
-import { HashRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { HashRouter, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext';
 import { useEffect, useState } from 'react';
 import { supabase } from './lib/supabase';
@@ -53,8 +53,10 @@ export function useProfileStatus(userId) {
 
 function Nav() {
   const { session } = useAuth();
+  const nav = useNavigate();
   const userId = session?.user.id;
   const location = useLocation();
+  const [newMenuOpen, setNewMenuOpen] = useState(false);
   const notificationBackground = location.pathname === '/notifications'
     ? location.state?.backgroundLocation ??
       { ...location, pathname: '/', search: '', hash: '', state: null }
@@ -100,14 +102,34 @@ function Nav() {
     };
   }, [userId, location.key]);
 
+  useEffect(() => {
+    if (!newMenuOpen) return undefined;
+
+    function closeOnEscape(event) {
+      if (event.key === 'Escape') setNewMenuOpen(false);
+    }
+
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [newMenuOpen]);
+
   return (
-    <header className="site-header">
-      <Link className="brand" to="/">KACL</Link>
-      <nav className="site-nav" aria-label="Main navigation">
-        <Link to="/">Browse</Link>
-        <Link className="nav-create" to="/new">New</Link>
-        {session
-          ? <details className="nav-account">
+    <>
+      <header className="site-header">
+        <Link className="brand" to="/">KACL</Link>
+        <nav className="site-nav" aria-label="Main navigation">
+          <Link to="/">Browse</Link>
+          <button
+            className="nav-create"
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={newMenuOpen}
+            onClick={() => setNewMenuOpen(true)}
+          >
+            New
+          </button>
+          {session
+            ? <details className="nav-account">
               <summary
                 aria-label="Open account menu"
                 title={profileStatus?.error || undefined}
@@ -152,13 +174,68 @@ function Nav() {
                 <button className="nav-auth" onClick={signOut}>Sign out</button>
               </div>
             </details>
-          : <>
-            <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
-            <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
-          </>}
-        <DarkModeBtn></DarkModeBtn>  
-      </nav>
-    </header>
+            : <>
+              <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
+              <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
+            </>}
+          <DarkModeBtn />
+        </nav>
+      </header>
+
+      {newMenuOpen && (
+        <div
+          className="new-project-backdrop"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) setNewMenuOpen(false);
+          }}
+        >
+          <section
+            className="new-project-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="new-project-title"
+          >
+            <div className="new-project-heading">
+              <h2 id="new-project-title">Create a new project</h2>
+              <button
+                className="discrete-btn new-project-close"
+                type="button"
+                aria-label="Close"
+                onClick={() => setNewMenuOpen(false)}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+            <p>Choose a language to start with.</p>
+            <div className="new-project-options">
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
+                  nav('/new/html');
+                }}
+              >
+                <strong>HTML</strong>
+                <span>HTML, CSS, and JavaScript</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
+                  nav('/new/js');
+                }}
+              >
+                <strong>JavaScript</strong>
+                <span>Canvas and Processing</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+    </>
   );
 }
 
