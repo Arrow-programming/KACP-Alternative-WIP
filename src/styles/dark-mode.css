@@ -187,6 +187,26 @@
   color: var(--dark-ink);
 }
 
+:root.dark .new-project-modal {
+  border-color: var(--dark-border);
+  background: var(--dark-surface);
+  box-shadow: 0 16px 48px var(--dark-shadow);
+}
+
+:root.dark .new-project-heading,
+:root.dark .new-project-options button {
+  border-color: var(--dark-border);
+}
+
+:root.dark .new-project-options button {
+  background: var(--dark-surface);
+}
+
+:root.dark .new-project-options button:hover,
+:root.dark .new-project-close:hover {
+  background: var(--dark-surface-hover);
+}
+
 :root.dark .notifications-card {
   border-color: var(--dark-border);
   background: var(--dark-surface);
@@ -269,3 +289,11 @@
   border-color: var(--dark-subtle)
 }
 
+:root.dark .site-footer
+{
+  background-color: var(--dark-surface);
+}
+
+:root.dark #footer-svg polygon {
+  fill: var(--dark-surface)
+}

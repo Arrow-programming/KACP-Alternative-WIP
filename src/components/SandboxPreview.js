@@ -192,7 +192,7 @@ window.addEventListener('message', async event => {
   return (
     <iframe
       title="Project preview"
-      sandbox="allow-scripts"
+      sandbox="allow-scripts allow-same-origin"
       srcDoc={doc}
       style={{ width: '100%', height: '100%', border: 0, background: '#fff' }}
     />
