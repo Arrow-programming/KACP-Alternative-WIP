@@ -197,12 +197,12 @@
     background: #000814;
       padding: 10px 20px;
     }
-    h1 { 
+    h1 {
         color: gold
     }
-    p { 
+    p {
         color: #fff;
-        line-height: 1.5; 
+        line-height: 1.5;
     }
   </style>
 </head>
@@ -214,7 +214,7 @@
 
             const previewFrame = document.getElementById("code-preview-frame");
             const renderPreview = () => {
-                const policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\">";
+                const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:;">`;
                 previewFrame.srcdoc = "<!DOCTYPE html>" + policy + editor.getValue();
             };
             renderPreview();
@@ -224,9 +224,9 @@
             "particles": {
                 "number": {
                   "value": 120,
-                  "density": { 
+                  "density": {
                     "enable": true,
-                    "value_area": 800 
+                    "value_area": 800
                   }
                 },
                 "color": {
@@ -275,7 +275,7 @@
         <script>
             function checkScroll() {
             var scrollElements = document.querySelectorAll('.scroll-element');
-        
+
             scrollElements.forEach(function(element) {
                 if (element.getBoundingClientRect().top < window.innerHeight) {
                     element.classList.add('scrolled');

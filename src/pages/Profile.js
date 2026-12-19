@@ -4,9 +4,10 @@ import ProfileAvatar from '../components/ProfileAvatar'
 import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+import pencil from '../assets/pencil.png';
 
 
-function SubscribeButton ({isOwnProfile, subscribed, subscribers, handleSubscribe}) {
+function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
   const [isHovered, setIsHovered] = useState(false);
   const disabled = subscribed || isOwnProfile;
   const label = subscribed
@@ -16,14 +17,15 @@ function SubscribeButton ({isOwnProfile, subscribed, subscribers, handleSubscrib
       : "Subscribers • " + subscribers;
 
   return (
-    <button 
+    <button
       className="button-primary profile-subscribe"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       disabled={disabled}
-      onClick={handleSubscribe}>
-        {label}
-      </button>
+      onClick={handleSubscribe}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -225,7 +227,7 @@ export default function Profile() {
           {isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
           </div>
           {session?.user.id === profile.id &&
-            <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
+            <Link className="button-secondary profile-edit-link" to="/profile/edit"><img src={pencil} alt="Edit profile" style={{ width: '20px' }} /></Link>}
         </section>
         <section className="profile-projects">
           <div className="section-heading">
