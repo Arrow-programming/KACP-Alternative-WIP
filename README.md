@@ -1,4 +1,4 @@
-# KACL
+# CloverCode
 
 A community coding project built with React, JavaScript, and Vite.
 

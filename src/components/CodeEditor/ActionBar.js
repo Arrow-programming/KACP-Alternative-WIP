@@ -1,0 +1,35 @@
+
+import SettingsButton from './Buttons/SettingsButton';
+import HelpRequestButton from './Buttons/HelpRequestButton';
+import RestartButton from './Buttons/RestartButton';
+import SpinoffButton from './Buttons/SpinoffButton';
+import SaveButton from './Buttons/SaveButton';
+
+export default function ActionBar ({ data }) {
+
+	const userId = data.currentUserId;
+	const project = data.project;
+
+	const openHelpRequests = data.openHelpRequests;
+	const openSettings = data.openSettings;
+	const restartProgram = data.restartProgram;
+	const editorReady = data.editorReady;
+	const save = data.save;
+	const savingProject = data.savingProject;
+
+	return (
+		<div className="project-action-bar">
+
+			<HelpRequestButton userId={userId} project={project} openHelpRequests={openHelpRequests}/>
+			<SettingsButton userId={userId} project={project} openSettings={openSettings}/>
+
+			<div className="project-action-right">
+
+				<RestartButton restartProgram={restartProgram}/>
+				<SpinoffButton project={project} editorReady={editorReady} saveProgram={save}/>
+				<SaveButton userId={userId} project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={save}/>
+
+			</div>
+		</div>
+	)
+}
