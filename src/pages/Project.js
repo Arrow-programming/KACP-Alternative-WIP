@@ -3,13 +3,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeMirror from '@uiw/react-codemirror';
 import { html as htmlLang } from '@codemirror/lang-html';
 import CommentThread from '../components/CommentThread';
-import MentionTextarea from '../components/MentionTextarea';
-import ProfileAvatar from '../components/ProfileAvatar';
-import RoleBadges from '../components/RoleBadges';
-import SandboxPreview from '../components/SandboxPreview';
-import CodeEditor from '../components/CodeEditor';
+import Comment from '../components/Comment';
+import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import { useProfileStatus } from '../App';
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
@@ -82,8 +80,6 @@ export default function Project() {
   const [editingCommentId, setEditingCommentId] = useState('');
   const [editingCommentText, setEditingCommentText] = useState('');
   const [submittingEdit, setSubmittingEdit] = useState(false);
-  const [previewVersion, setPreviewVersion] = useState(0);
-  const [spinning, setSpinning] = useState(false);//For the restart icon spinning
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
@@ -111,6 +107,8 @@ export default function Project() {
   const discussionError = discussionActionError || discussionLoadError;
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator);
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : '';
+
+  const profile = useProfileStatus(session?.user?.id);
 
   useEffect(() => {
     if (!settingOpen) return;
@@ -759,39 +757,25 @@ export default function Project() {
                   ? replyTo
                     ? null
                     : (discussionTab !== 'help' || canStartHelpRequest)
-                      ? <form className="comment-composer" onSubmit={submitComment}>
-                        <ProfileAvatar
-                          avatarUrl={session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture}
-                          size="comment"
-                        />
-                        <div className="comment-composer-main">
-                          <label className="comment-composer-label" htmlFor="project-comment-input">
-                            {discussionTab === 'questions'
-                              ? 'Ask a question'
-                              : discussionTab === 'help'
-                                ? 'Request help'
-                                : 'Add a comment'}
-                          </label>
-                          <MentionTextarea
-                            aria-label={discussionTab === 'questions' ? 'Ask a question' : 'Write a comment'}
-                            id="project-comment-input"
-                            maxLength={5000}
-                            onChange={setCommentText}
-                            placeholder={discussionTab === 'questions'
-                              ? 'Ask a question…'
-                              : discussionTab === 'help'
-                                ? 'Describe what you need help with…'
-                                : 'Write a comment…'}
-                            required
-                            rows={3}
-                            value={commentText}
-                          />
-                          <button className="button-primary" disabled={submittingComment} type="submit">
-                            {submittingComment ? 'Posting…' : 'Post'}
-                          </button>
-                        </div>
-                      </form>
-                      : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
+                      ? <Comment
+                        profile={profile}
+                        comment={{ author_id: session.user.id }}
+                        isForm
+                        form={{
+                          formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
+                            discussionTab === 'help' ? 'Request help' : 'Add a comment'),
+                          formAriaLabel: discussionTab === 'questions' ? 'Ask a question' : (
+                            discussionTab === 'help' ? 'Request help' : 'Write a comment'),
+                          formId: "project-comment-input",
+                          formPlaceholder: discussionTab === 'questions' ? 'Ask a question…' : (
+                            discussionTab === 'help' ? 'Describe what you need help with…' : 'Write a comment…'),
+                          onSubmit: submitComment,
+                          onCancel: null,
+                          onTextChange: setCommentText,
+                          text: commentText,
+                          submitting: submittingComment
+                        }}
+                      /> : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
                   : <button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in</button>}
                 {!discussionLoadError && !commentsLoading && threads.length > 0 && (
                   <div className="comments-toolbar">
@@ -814,6 +798,7 @@ export default function Project() {
                     : <div className="comment-list">
                       {sortedThreads.map(comment => (
                         <CommentThread
+                          currentProfile={profile}
                           key={comment.id}
                           comment={comment}
                           isModerator={isModerator}

@@ -1,39 +1,224 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <script>
-    //rerout traffic
-    if (location.hostname.endsWith('.github.io')) {
-      location.replace('https://clovercode.org/' + location.search + location.hash)
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <title>clovercode | A home for the Khan Academy CS community</title>
+        <meta name="description" content="clovercode (KACL) is a community coding platform: write HTML, CSS and JavaScript, share programs, and learn alongside other Khan Academy computer science learners.">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+        <script>
+            (function () {
+                // The old GitHub Pages address now lives at clovercode.org
+                if (location.hostname.endsWith('.github.io')) {
+                    location.replace('https://clovercode.org/' + location.search + location.hash)
+                    return
+                }
+                // Links and sign-in returns that belong to the app (old /#/project/1 links,
+                // ?code= / #access_token= after logging in) are passed along to /app/
+                var h = location.hash, s = location.search
+                if (h.indexOf('#/') === 0 || /access_token|error_description/.test(h) || /[?&](code|error)=/.test(s)) {
+                    location.replace(new URL('app/', location.href).pathname + s + h)
+                }
+            })()
+        </script>
+        <link rel="stylesheet" href="/src/styles/cover.css">
+        <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    </head>
+    <body>
+        <header class="hero">
+            <div class="content">
+                <h1 class="logo">clovercode</h1>
+                <p>A fresh home for the Khan Academy computer science community, with hands-on projects, peer learning, and a community that keeps creating together.</p>
+                <div class="buttons">
+                    <button class="btn secondary" onclick="location.href='app/'">Log in</button>
+                    or
+                    <button class="btn primary" onclick="location.href='app/'">Sign Up</button>
+                </div>
+                <div class="orbs">
+                    <a class="orb discord" href="https://discord.gg/NuDj8RXNS">
+                        <img src="https://cdn.simpleicons.org/discord/ffffff" alt="discord logo">
+                    </a>
+                    <a class="orb khan" href="https://www.khanacademy.org/computing">
+                        <img src="https://cdn.simpleicons.org/khanacademy/ffffff" alt="khan academy logo">
+                    </a>
+                    <a class="orb github" href="https://github.com/Arrow-programming/KACP-Alternative-WIP">
+                        <img src="https://cdn.simpleicons.org/github/ffffff" alt="github logo">
+                    </a>
+                </div>
+            </div>
+            <div class="particles-js" id="hero-bg"></div>
+        </header>
+        <section class="editor-preview">
+            <div class="header">
+                <div>
+                    <h2 id="editor-preview-title">A Quality Code Editor, At Your Fingertips</h2>
+                    <p>Use clovercode's code editor to write and preview HTML, CSS, and JavaScript in real time. Experiment freely, see your changes instantly, and build interactive projects as you learn and practice your skills alongside other learners, whether you're trying your first lines of code or polishing a larger idea to share with the community.</p>
+                    <div>
+                        <button class="btn standard" onclick="location.href='app/#/new'">Create New Program</button>
+                        <button class="btn standard" onclick="location.href='app/#/'">Browse Projects</button>
+                    </div>
+                </div>
+                <div class="stats-section">
+                    <div>
+                        <h2>500+</h2>
+                        <p>Projects</p>
+                    </div>
+                    <div>
+                        <h2>99,000+</h2>
+                        <p>Lines of Code</p>
+                    </div>
+                    <div>
+                        <h2>100+</h2>
+                        <p>Users</p>
+                    </div>
+                </div>
+            </div>
+            <div class="editor">
+                <div class="editor-pane">
+                    <div id="code-editor" aria-label="HTML code editor"></div>
+                </div>
+                <div class="output-pane">
+                    <iframe id="code-preview-frame" title="Rendered HTML preview" sandbox></iframe>
+                </div>
+            </div>
+        </section>
+        <br/>
+        <br/>
+        <section class="dark">
+            <div class="explore-header">
+                <h2>Discover our community</h2>
+                <p>Explore what other learners are creating, find inspiration in their projects, and get to know the people sharing ideas on clovercode.</p>
+            </div>
+            <div class="page-changers">
+                <div>
+                    <h2>Explore user-made projects</h2>
+                    <p>Discover and contribute to projects created by the community.</p>
+                    <button onclick="location.href='app/#/'">Browse Projects</button>
+                </div>
+                <div>
+                    <h2>Contribute your knowledge</h2>
+                    <p>Share your knowledge and help others learn.</p>
+                    <button onclick="location.href='app/#/new'">Create Program</button>
+                </div>
+                <div>
+                    <h2>Preserve the community</h2>
+                    <p>Help keep open computer science resources available for everyone.</p>
+                    <button onclick="location.href='https://github.com/Arrow-programming/KACP-Alternative-WIP'">Learn More</button>
+                </div>
+                <div>
+                    <h2>Explore user-made projects</h2>
+                    <p>Discover and contribute to projects created by the community.</p>
+                    <button onclick="location.href='app/#/'">Browse Projects</button>
+                </div>
+                <div>
+                    <h2>Contribute your knowledge</h2>
+                    <p>Share your knowledge and help others learn.</p>
+                    <button onclick="location.href='app/#/new'">Create Program</button>
+                </div>
+                <div>
+                    <h2>Preserve the community</h2>
+                    <p>Help keep open computer science resources available for everyone.</p>
+                    <button onclick="location.href='https://github.com/Arrow-programming/KACP-Alternative-WIP'">Learn More</button>
+                </div>
+            </div>
+        </section>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.6/ace.min.js"></script>
+        <script type="text/javascript">
+            ace.config.set("basePath", "https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.6/");
+            const editor = ace.edit("code-editor");
+            editor.setTheme("ace/theme/monokai");
+            editor.session.setMode("ace/mode/html");
+            editor.setOptions({
+                fontSize: "15px",
+                showPrintMargin: false,
+                tabSize: 2,
+                useSoftTabs: true,
+                wrap: true,
+            });
+            editor.setValue(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+    background: #000814;
+      padding: 10px 20px;
     }
-  </script>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>KACL | Community Coding</title>
-    <style>
-      html { background: #f4f8f5; }
-      html.dark { background: #0e1714; }
-      html.theme-loading * { transition: none !important; } /* Initializing dark mode to prevent problems */
-    </style>
-    <script>
-      (function () {
-        var root = document.documentElement
-        var theme = localStorage.getItem('theme')
-        if (theme !== 'light' && theme !== 'dark') {
-          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-          localStorage.setItem('theme', theme)
-        }
-        root.classList.add('theme-loading')
-        if (theme === 'dark') root.classList.add('dark')
-        window.addEventListener('load', function () { root.classList.remove('theme-loading') })
-      })() // Initialize dark mode to prevent some problems
-    </script>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/eruda"></script>
-    <script>eruda.init();</script>
-  </body>
+    h1 { 
+        color: gold
+    }
+    p { 
+        color: #fff;
+        line-height: 1.5; 
+    }
+  <\/style>
+<\/head>
+<body>
+    <h1>Hello, world!<\/h1>
+    <p>This is a live preview<\/p>
+<\/body>
+<\/html>`, -1);
+
+            const previewFrame = document.getElementById("code-preview-frame");
+            const renderPreview = () => {
+                const policy = "<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\">";
+                previewFrame.srcdoc = "<!DOCTYPE html>" + policy + editor.getValue();
+            };
+            renderPreview();
+            editor.session.on("change", renderPreview);
+
+            particlesJS("hero-bg", {
+            "particles": {
+                "number": {
+                  "value": 120,
+                  "density": { 
+                    "enable": true,
+                    "value_area": 800 
+                  }
+                },
+                "color": {
+                  "value": ["#00ff65","#00ff65","#00ff65","#9aff00"]
+                },
+                "opacity": {
+                  "value": 0.3,
+                  "random": true
+                },
+                "size": {
+                  "value": 6,
+                  "random": true
+                },
+                "line_linked": {
+                    "enable": false,
+                    "distance": 150,
+                    "color": "#ffffff",
+                    "opacity": 0.4,
+                    "width": 1
+                },
+                "move": {
+                  "enable": true,
+                    "speed": 0.2,
+                    "direction": "top",
+                    "random": false,
+                    "straight": false,
+                    "out_mode": "bounce",
+                    "bounce": false,
+                    "attract": {
+                        "enable": false,
+                        "rotateX": 1200,
+                        "rotateY": 1200
+                    }
+                }
+            },
+            "interactivity": {
+                "detect_on": "canvas",
+                "events": {
+                    "onhover": { "enable": false, "mode": "repulse" },
+                    "onclick": { "enable": false, "mode": "push" },
+                    "resize": true
+                }
+            }
+        });
+        </script>
+    </body>
 </html>

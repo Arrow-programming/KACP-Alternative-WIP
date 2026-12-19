@@ -22,7 +22,8 @@
 
   .home-page,
   .project-page,
-  .profile-page {
+  .profile-page,
+  .subscriptions-page {
     width: min(100% - 32px, 600px);
   }
 
@@ -130,6 +131,12 @@
     padding: 24px;
   }
 
+  .subscriptions-body {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: 23px;
+  }
+
   .editor-page {
     padding: 18px 16px 26px;
   }
@@ -220,7 +227,7 @@
   }
 
   .home-page,
-  .project-page, .profile-page {
+  .project-page, .profile-page, .subscriptions-page {
     width: calc(100% - 24px);
   }
 

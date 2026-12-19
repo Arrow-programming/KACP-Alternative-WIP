@@ -6,6 +6,7 @@ import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
 import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
+import Subscriptions from './pages/Subscriptions'
 import Project from './pages/Project';
 import Profile from './pages/Profile';
 import EditProfile from './pages/EditProfile';
@@ -13,22 +14,25 @@ import Notifications from './pages/Notifications';
 import DarkModeBtn from './components/DarkModeButton';
 
 export function useProfileStatus(userId) {
-  const [profileStatus, setProfileStatus] = useState({ userId: null, username: '', error: '' });
+  const [profileStatus, setProfileStatus] = useState(null);
 
   useEffect(() => {
     let active = true;
     if (!userId) return () => { active = false; };
 
     supabase.from('profiles')
-      .select('username')
+      .select('id,username,bio,avatar_url,project_moderators(role)')
       .eq('id', userId)
       .maybeSingle()
       .then(({ data, error }) => {
         if (active) {
           setProfileStatus({
-            userId,
-            username: data?.username ?? '',
-            error: error?.message ?? '',
+            userId: data.id ?? '',
+            username: data.username ?? '',
+            bio: data.bio ?? '',
+            avatar_url: data.avatar_url ?? '',
+            project_moderators: data.project_moderators ?? {},
+            error: error ?? ''
           });
         }
       })
@@ -44,8 +48,7 @@ export function useProfileStatus(userId) {
 
     return () => { active = false; };
   }, [userId]);
-
-  return profileStatus.userId === userId ? profileStatus : null;
+  return profileStatus?.userId === userId ? profileStatus : null;
 }
 
 function Nav() {
@@ -281,6 +284,7 @@ function AppContent() {
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
+        <Route path="/subscriptions/:id" element={<Subscriptions />} />
       </Routes>
       {isNotificationsOpen && (
         <Routes location={location}>

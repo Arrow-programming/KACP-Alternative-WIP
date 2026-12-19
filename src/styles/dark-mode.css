@@ -289,3 +289,11 @@
   border-color: var(--dark-subtle)
 }
 
+:root.dark .site-footer
+{
+  background-color: var(--dark-surface);
+}
+
+:root.dark #footer-svg polygon {
+  fill: var(--dark-surface)
+}
