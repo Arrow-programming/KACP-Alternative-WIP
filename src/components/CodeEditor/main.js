@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import buildJs from '../../lib/JSCodeBuilder';
 
 
 import CommentThread from '../CommentThread';
@@ -38,19 +39,44 @@ function toSingleHtml(code) {
 </html>`;
 }
 
+const sampleP5 = `// you can load fonts using "///font:font name" (case sensitive).
+// ANY font from Google Fonts is supported.
+///font:Jura
+
+// setup runs once on program start
+function setup() {
+  createCanvas(400, 400);
+  textAlign(LEFT, TOP);
+  textFont("Jura", 20)
+}
+
+// draw runs once per frame
+function draw() {
+  background(0, 0, 0);
+  fill(255, 0, 0);
+  ellipse(200, 200, 100, 100);
+  fill(255);
+  text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
+}`;
+
+
+
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
-  
   const { session } = useAuth();
   const navigate = useNavigate();
   const [savingProject, setSavingProject] = useState(false);
-  const [editedSource, setEditedSource] = useState(toSingleHtml(project?.code));
-  const liveCode = { format: 'single', source: editedSource };
+  const [editedSource, setEditedSource] = useState(project?.type === "js" ? (project?.code ?? sampleP5) : toSingleHtml(project?.code));
   const editorReady = Boolean(project);
   const [editorTitle, setEditorTitle] = useState(project?.title ?? "New Project");
   const previewRef = useRef(null);
   const [previewVersion, setPreviewVersion] = useState(0);
   const [saveProjectError, setSaveProjectError] = useState('');
   const [saveProjectStatus, setSaveProjectStatus] = useState('');
+  
+  const liveCode = {
+    format: 'single',
+    source: project?.type === "js" ? buildJs(400, 400, editorTitle, editedSource) : editedSource
+  };
 
   useEffect(() => {
     setEditorTitle(project?.title || "New Project");
@@ -61,7 +87,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     setPreviewVersion(version => version + 1);
   }
 
-  function save (spinoff = false) {
+  function save(spinoff = false) {
     return saveProgram({
       session, project, supabase,
 
@@ -71,13 +97,13 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     });
   }
 
-  function getActionBarData () {
+  function getActionBarData() {
     return {
       currentUserId, project, openSettings, openHelpRequests, savingProject, save, editorReady, restartProgram,
     };
   }
 
-  function getWorkspaceData () {
+  function getWorkspaceData() {
     return {
       editorTitle, setEditorTitle, editorReady, editedSource, setEditedSource, setSaveProjectError, setSaveProjectStatus, previewVersion, previewRef, liveCode,
     };
@@ -85,13 +111,9 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   return (
     <div>
-      
       <Heading project={project} />     
-
-      <Workspace data={ getWorkspaceData() } />
-
-      <ActionBar data={ getActionBarData() } />
-
+      <Workspace type={project.type ?? "html"} data={getWorkspaceData()} />
+      <ActionBar data={getActionBarData()} />
       {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
       {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
     </div>
