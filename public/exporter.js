@@ -182,13 +182,8 @@ SOFTWARE.
 				let parentRect = parent.getBoundingClientRect();
 				var parentWidth = parentRect.right - parentRect.left;
 				var parentHeight = parentRect.bottom - parentRect.top;
-				var scaleX = parentWidth / canvas.width;
-				var scaleY = parentHeight / canvas.height;
-				if (Math.min(scaleX, scaleY) > 1) {
-					canvas.style.scale = 1;
-					return;
-				}
-				canvas.style.scale = Math.min(scaleX, scaleY);
+				canvas.style.width = parentWidth + "px";
+				canvas.style.height = parentHeight + "px";
 			};
 			return {
 				update: function() {
@@ -256,14 +251,21 @@ SOFTWARE.
 		processing.size = function(w, h) {
 			processing.width = w;
 			processing.height = h;
-			var w = window.parent !== window.top ? document.body.clientWidth : screen.width;
-			var h = window.parent !== window.top ? document.body.clientHeight : screen.height;
-			var targetW = w;
-			var targetH = h;
-			resize(targetW, targetH);
+			var targetW = document.documentElement.clientWidth || window.innerWidth;
+			var targetH = document.documentElement.clientHeight || window.innerHeight;
+			canvas.width = targetW;
+			canvas.height = targetH;
+			canvasScaleX = targetW / processing.width;
+			canvasScaleY = targetH / processing.height;
+			old.resetMatrix();
+			processing.scale(canvasScaleX, canvasScaleY);
 			layout.update();
 			processing.background(255);
 		};
+		processing.size(window.innerWidth, window.innerHeight);
+		window.addEventListener("resize", () => {
+			processing.size(processing.width, processing.height);
+		});
 		// Sets the title for the project
 		processing.title = function(value) {
 			document.title = value;

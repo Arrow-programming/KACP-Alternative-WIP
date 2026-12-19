@@ -232,7 +232,17 @@ function Nav() {
                 }}
               >
                 <strong>JavaScript</strong>
-                <span>Canvas and Processing</span>
+                <span>p5.js canvas</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
+                  nav('/new/pjs');
+                }}
+              >
+                <strong>Khan Processing</strong>
+                <span>KA-compatible Processing.js</span>
               </button>
             </div>
           </section>
@@ -309,6 +319,7 @@ function AppContent() {
         <Route path="/new/html" element={<Editor />} />
         <Route path="/login" element={<Login />} />
         <Route path="/new/js" element={<EditorJS />} />
+        <Route path="/new/pjs" element={<EditorJS renderer="pjs" />} />
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
