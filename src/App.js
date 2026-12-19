@@ -1,16 +1,17 @@
-import { HashRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
-import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext'
-import { useEffect, useState } from 'react'
-import { supabase } from './lib/supabase'
-import ProfileAvatar from './components/ProfileAvatar'
-import Home from './pages/Home'
-import Editor from './pages/Editor'
-import Project from './pages/Project'
-import Profile from './pages/Profile'
+import { HashRouter, Routes, Route, Link, useLocation } from 'react-router-dom';
+import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext';
+import { useEffect, useState } from 'react';
+import { supabase } from './lib/supabase';
+import ProfileAvatar from './components/ProfileAvatar';
+import Home from './pages/Home';
+import Editor from './pages/Editor';
+import EditorJS from './pages/EditorJS';
 import Subscriptions from './pages/Subscriptions'
-import EditProfile from './pages/EditProfile'
-import Notifications from './pages/Notifications'
-import DarkModeBtn from './components/DarkModeButton'
+import Project from './pages/Project';
+import Profile from './pages/Profile';
+import EditProfile from './pages/EditProfile';
+import Notifications from './pages/Notifications';
+import DarkModeBtn from './components/DarkModeButton';
 
 export function useProfileStatus(userId) {
   const [profileStatus, setProfileStatus] = useState(null);
@@ -201,7 +202,8 @@ function AppContent() {
       <Nav />
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<Home />} />
-        <Route path="/new" element={<Editor />} />
+        <Route path="/new/html" element={<Editor />} />
+        <Route path="/new/js" element={<EditorJS />} />
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
