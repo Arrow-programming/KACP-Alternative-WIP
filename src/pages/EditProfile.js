@@ -208,6 +208,7 @@ export default function EditProfile() {
             </button>
             <Link className="button-secondary" to={`/profile/${session.user.id}`}>Cancel</Link>
           </div>
+          <p>Close and reopen tab when profile is saved to be updated across website</p>
         </form>
       </section>
     </main>

@@ -1,3 +1,5 @@
+console.log('APP.JSX v2 loaded');
+document.title = 'APP.JSX v2';
 import { HashRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext'
 import { useEffect, useState } from 'react'
@@ -11,16 +13,15 @@ import Subscriptions from './pages/Subscriptions'
 import EditProfile from './pages/EditProfile'
 import Notifications from './pages/Notifications'
 import DarkModeBtn from './components/DarkModeButton'
-
 export function useProfileStatus(userId) {
-  const [profileStatus, setProfileStatus] = useState({ userId: null, username: '', error: '' });
+  const [profileStatus, setProfileStatus] = useState({ userId: null, username: '', avatarUrl: '', error: '' });
 
   useEffect(() => {
     let active = true;
     if (!userId) return () => { active = false; };
 
     supabase.from('profiles')
-      .select('username')
+      .select('username, avatar_url')
       .eq('id', userId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -28,6 +29,7 @@ export function useProfileStatus(userId) {
           setProfileStatus({
             userId,
             username: data?.username ?? '',
+            avatarUrl: data?.avatar_url ?? '',
             error: error?.message ?? '',
           });
         }
@@ -37,6 +39,7 @@ export function useProfileStatus(userId) {
           setProfileStatus({
             userId,
             username: '',
+            avatarUrl: '',
             error: error instanceof Error ? error.message : String(error),
           });
         }
@@ -110,7 +113,7 @@ function Nav() {
                 title={profileStatus?.error || undefined}
               >
                 <ProfileAvatar
-                  avatarUrl={session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture}
+                  avatarUrl={profileStatus?.avatarUrl}
                   size="small"
                 />
                 <span>{communityUsername}</span>

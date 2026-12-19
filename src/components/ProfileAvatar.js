@@ -8,6 +8,7 @@ export default function ProfileAvatar({
   profileId,
   link,
 }) {
+  console.log('ProfileAvatar render', avatarUrl);
   const preset = getAvatarPreset(avatarUrl);
 
   const linkTo = typeof link === 'string'
