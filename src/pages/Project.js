@@ -4,7 +4,7 @@ import CodeMirror from '@uiw/react-codemirror';
 import { html as htmlLang } from '@codemirror/lang-html';
 import CommentThread from '../components/CommentThread';
 import Comment from '../components/Comment';
-import CodeEditor from '../components/CodeEditor';
+import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { useProfileStatus } from '../App';
