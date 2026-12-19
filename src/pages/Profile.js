@@ -219,12 +219,14 @@ export default function Profile() {
           <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
           <div className="profile-details">
             <h1>
-            {profile.username || 'New creator'}
-            <RoleBadges roles={profile.project_moderators} />
-          </h1>
+              {profile.username || 'New creator'}
+              <RoleBadges roles={profile.project_moderators} />
+            </h1>
             {profile.bio && <p className="profile-bio">{profile.bio}</p>}
-          <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
-          {isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
+            <div className="profile-subscribing">
+              <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
+              {isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
+            </div>
           </div>
           {session?.user.id === profile.id &&
             <Link className="button-secondary profile-edit-link" to="/profile/edit"><img src={pencil} alt="Edit profile" style={{ width: '20px' }} /></Link>}

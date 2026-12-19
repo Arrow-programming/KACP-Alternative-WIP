@@ -38,9 +38,20 @@
   overflow-wrap: anywhere;
 }
 
+/* This is for spreading the buttons in the profile hero */
+.profile-subscribing {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+
+  margin-top: 1em;
+}
+
 .profile-subscribe {
+  margin: auto;
   min-width : 9em;
-  transition : width 0.5 ease;
+  transition : width 0.5s ease;
 }
 .profile-subscribe:hover {
   width : fit-content;
