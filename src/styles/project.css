@@ -125,7 +125,11 @@
 }
 
 .editor-open-fullscreen-action {
+  display: inline-flex;
   min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   flex: 0 0 auto;
   padding: 5px 9px;
   border: 1px solid var(--border);
