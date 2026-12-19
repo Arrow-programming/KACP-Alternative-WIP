@@ -62,8 +62,6 @@ export default function CommentThread({
   const [repliesExpanded, setRepliesExpanded] = useState(true);
   const showReplies = repliesExpanded || replyToId === comment.id;
 
-  const { session } = useAuth();
-
   return (
     <article
       className="comment-thread"
@@ -151,53 +149,6 @@ export default function CommentThread({
               }}
             />
           )}
-          <span className="comment-vote-total">({voteCount} {voteCount === 1 ? 'vote' : 'votes'})</span>
-          {comment.author_id !== session?.user.id && (
-            <>
-              <button
-                className={`comment-vote${vote === 1 ? ' is-selected' : ''}`}
-                aria-label="Upvote"
-                aria-pressed={vote === 1}
-                disabled={pendingVoteId === comment.id && comment.author_id !== session?.user.id}
-                onClick={() => onVote(comment, 1)}
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17L12 4Z" /></svg>
-                <span>Upvote</span>
-              </button>
-              <button
-                className={`comment-vote${vote === -1 ? ' is-selected' : ''}`}
-                aria-label="Downvote"
-                aria-pressed={vote === -1}
-                disabled={pendingVoteId === comment.id && comment.author_id !== session?.user.id}
-                onClick={() => onVote(comment, -1)}
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3.5 5 8.5 15L20.5 5h-17Z" /></svg>
-                <span>Downvote</span>
-              </button>
-            </>
-          )}
-          
-          {comment.author_id === currentUserId && (
-            <button
-              className="comment-action"
-              type="button"
-              onClick={() => onEdit(comment)}
-            >
-              Edit
-            </button>
-          )}
-          {(isModerator || comment.author_id === currentUserId) && (
-            <button
-              className="comment-action comment-delete"
-              disabled={deletingCommentId === comment.id}
-              title="Delete comment"
-              onClick={() => onDelete(comment)}
-              type="button"
-            >
-              {deletingCommentId === comment.id ? 'Deleting…' : 'Delete'}
-            </button>
-          )}
-
         </div>
       )}
     </article>
