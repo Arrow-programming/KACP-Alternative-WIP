@@ -399,7 +399,7 @@
 }
 
 .comment-vote:disabled {
-  color: rgba(255, 255, 255, 0.3);
+  color: aaadb0;
 }
 
 .comment-vote svg {
@@ -412,6 +412,11 @@
 }
 
 .comment-vote:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
+.comment-vote:disabled.comment-vote-wait {
   cursor: wait;
   opacity: .6;
 }

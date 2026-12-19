@@ -28,6 +28,7 @@ function formatTimeAgo(value) {
 }
 
 export default function Comment({
+  currentProfile,
   profile,
   comment,
   isForm,
@@ -37,6 +38,7 @@ export default function Comment({
   vote: { onVote, vote, pendingVoteId, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
+  console.log(comment, currentProfile?.userId)
   return (
     <div className="comment">
       <ProfileAvatar
@@ -50,7 +52,7 @@ export default function Comment({
         <header className="comment-header">
           {!isForm && (
             <div className="comment-info">
-              <Link to={`/profile/${comment.authorId}`}>
+              <Link to={`/profile/${comment.author_id}`}>
                 {profile?.username || 'Member'}
                 <RoleBadges roles={profile?.project_moderators} />
               </Link>
@@ -81,10 +83,10 @@ export default function Comment({
               )}
 
               <button
-                className={`comment-vote${vote === 1 ? ' is-selected' : ''}`}
+                className={`comment-vote${vote === 1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
                 aria-label="Upvote"
                 aria-pressed={vote === 1}
-                disabled={pendingVoteId === comment?.id}
+                disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
                 onClick={() => onVote(comment, 1)}
               >
                 {/* upvote */}
@@ -95,7 +97,7 @@ export default function Comment({
                 className={`comment-vote${vote === -1 ? ' is-selected' : ''}`}
                 aria-label="Downvote"
                 aria-pressed={vote === -1}
-                disabled={pendingVoteId === comment?.id}
+                disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
                 onClick={() => onVote(comment, -1)}
               >
                 {/* downvote */}
