@@ -1,5 +1,3 @@
-console.log('APP.JSX v2 loaded');
-document.title = 'APP.JSX v2';
 import { HashRouter, Routes, Route, Link, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext'
 import { useEffect, useState } from 'react'
