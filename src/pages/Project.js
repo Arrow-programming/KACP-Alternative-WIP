@@ -82,6 +82,8 @@ export default function Project() {
   const [editingCommentId, setEditingCommentId] = useState('');
   const [editingCommentText, setEditingCommentText] = useState('');
   const [submittingEdit, setSubmittingEdit] = useState(false);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [spinning, setSpinning] = useState(false);//For the restart icon spinning
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
@@ -376,6 +378,10 @@ export default function Project() {
     const currentVote = comment.project_comment_votes?.[0]?.value;
 
     try {
+      if (comment.author_id === session?.user.id) {
+        console.error("You cannot upvote or downvote your own comment");
+        return;
+      }
       let result;
       if (currentVote === value) {
         result = await supabase.from('project_comment_votes')
