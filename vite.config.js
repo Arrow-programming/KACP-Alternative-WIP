@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react'
+import { fileURLToPath } from 'node:url'
 import { defineConfig, transformWithOxc } from 'vite'
 
 const jsWithJsx = {
@@ -22,4 +23,13 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [jsWithJsx, react()],
+  build: {
+    rollupOptions: {
+      // Two pages: the cover page at the site root, and the app at /app/
+      input: {
+        cover: fileURLToPath(new URL('./index.html', import.meta.url)),
+        app: fileURLToPath(new URL('./app/index.html', import.meta.url)),
+      },
+    },
+  },
 })
