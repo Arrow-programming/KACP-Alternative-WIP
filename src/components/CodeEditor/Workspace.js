@@ -17,6 +17,7 @@ export default function Workspace ({ data }) {
 	const previewRef = data.previewRef;
 
 	const liveCode = data.liveCode;
+	const setEditorTitle = data.setEditorTitle;
 
 	return (
 		<section className="project-workspace" aria-label="Program">
