@@ -7,6 +7,7 @@ import Comment from '../components/Comment';
 import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
 import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
 
@@ -144,18 +145,30 @@ export default function Project() {
       if (!active) return;
       if (queryError) {
         setError(queryError.message);
-      } else if (!data || !isProjectRecord(data) ||
-        (!data.is_published && data.author_id !== session?.user.id)) {
+      } else if (!data || (!data.is_published && data.author_id !== currentUserId)) {
         setError('This project doesn’t exist or isn’t available to you.');
       } else {
-        setProject(data);
+        try {
+          const stored = isStoredProject(data.code);
+          const storageSession = stored && !data.is_published
+            ? (await supabase.auth.getSession()).data.session
+            : null;
+          const code = await getProjectCode(data, storageSession);
+          if (!active) return;
+          const loaded = { ...data, code, code_storage: stored ? 'spektor' : 'supabase' };
+          if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
+          setProject(loaded);
+        } catch (loadError) {
+          if (!active) return;
+          setError(loadError instanceof Error ? loadError.message : String(loadError));
+        }
       }
-      setLoading(false);
+      if (active) setLoading(false);
     }
 
     void loadProject();
     return () => { active = false; };
-  }, [authLoading, id, session?.user.id]);
+  }, [authLoading, id, currentUserId]);
 
   useEffect(() => {
     if (!projectId || projectTab !== 'spin-offs') return;
@@ -551,6 +564,12 @@ export default function Project() {
 
       if (deleteError) throw new Error(deleteError.message);
       if (!data) throw new Error('The project could not be deleted.');
+
+      try {
+        await deleteProjectCode(project.id, session);
+      } catch (storageError) {
+        console.warn('Project code cleanup failed:', storageError);
+      }
 
       setSettingOpen(false);
       navigate('/');

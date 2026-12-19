@@ -10,7 +10,7 @@ import ProfileAvatar from '../ProfileAvatar';
 
 import { signIn, useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
-import { hostDataUrl } from '../../lib/storage';
+import { uploadDataUrl } from '../../lib/storage';
 
 // Components
 import Heading from './Heading';
@@ -122,7 +122,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
       previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
 
-      setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, hostDataUrl, navigate, setEditorTitle,
+      setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, navigate, setEditorTitle,
     });
   }
 
