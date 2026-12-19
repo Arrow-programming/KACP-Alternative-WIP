@@ -199,7 +199,7 @@
 
 .avatar-options {
   display: grid;
-  grid-template-columns: repeat(5, 100px);
+  grid-template-columns: repeat(6, 80px);
   justify-content: center;
   gap: 20px;
 }
