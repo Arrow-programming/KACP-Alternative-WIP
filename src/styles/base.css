@@ -59,8 +59,12 @@
 
 * {
   box-sizing: border-box;
-  /* transition for dark mode */
-  transition: background .3s ease, color .3s ease;
+  /* transition for light/dark mode */
+  transition:
+    background-color .4s cubic-bezier(.4, 0, .2, 1),
+    color            .4s cubic-bezier(.4, 0, .2, 1),
+    border-color     .4s cubic-bezier(.4, 0, .2, 1),
+    box-shadow       .4s cubic-bezier(.4, 0, .2, 1);
 }
 
 body {
