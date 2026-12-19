@@ -398,10 +398,6 @@
   color: #356dff;
 }
 
-.comment-vote:disabled {
-  color: aaadb0;
-}
-
 .comment-vote svg {
   width: 21px;
   height: 21px;
@@ -412,11 +408,6 @@
 }
 
 .comment-vote:disabled {
-  cursor: not-allowed;
-  opacity: .6;
-}
-
-.comment-vote:disabled.comment-vote-wait {
   cursor: wait;
   opacity: .6;
 }
@@ -511,4 +502,3 @@
   font-size: 14px;
   font-weight: 600;
 }
-

@@ -252,10 +252,6 @@
   color: var(--dark-ink)
 }
 
-:root.dark .comment-replies {
-  background: var(--dark-surface-hover)
-}
-
 :root.dark #comment-sort {
   background-color: var(--dark-surface);
   color: var(--dark-ink)

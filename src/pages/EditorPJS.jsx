@@ -131,51 +131,48 @@ export const EditorPJS = () => {
 
     // console.log(wrapPJS(title, samplePJS));
     return (
-        <>
-            <Nav />
-            <main className="editor-page">
-                <div className="editor-workspace">
-                    <section className="editor-code-panel">
-                        <div className="editor-toolbar">
-                            <input
-                                className="editor-title-input"
-                                aria-label="Project title"
-                                disabled={!editorReady}
-                                value={title}
-                                onChange={(e) => setTitle(e.target.value)}
-                            />
-                            <div className="editor-actions">
-                                <button className="button-primary" disabled={saving || !editorReady} onClick={saveProject}>
-                                {saving ? 'Saving…' : 'Save'}
-                            </button>
-                            </div>
+        <main className="editor-page">
+            <div className="editor-workspace">
+                <section className="editor-code-panel">
+                    <div className="editor-toolbar">
+                        <input
+                            className="editor-title-input"
+                            aria-label="Project title"
+                            disabled={!editorReady}
+                            value={title}
+                            onChange={(e) => setTitle(e.target.value)}
+                        />
+                        <div className="editor-actions">
+                            <button className="button-primary" disabled={saving || !editorReady} onClick={saveProject}>
+                            {saving ? 'Saving…' : 'Save'}
+                        </button>
                         </div>
-                        {saveError && <p className="editor-save-error" role="alert">{saveError}</p>}
-                        <section
-                            className="editor-language-panel editor-single-panel"
-                            aria-label="Single HTML editor"
-                        >
-                            <h2 className="editor-language-label">PJS</h2>
-                            <CodeMirror
-                                value={PJSCode}
-                                height="55vh"
-                                extensions={[javascript()]}
-                                //   editable={editorReady}
-                                onChange={updateHtml}
-                            />
-                        </section>
-                    </section>
-                    <section className="editor-preview-panel" aria-label="Preview">
-                        <h2>Preview</h2>
-                        <SandboxPreview
-                            ref={previewRef}
-                            {...previewCode}
-                            captureEnabled
+                    </div>
+                    {saveError && <p className="editor-save-error" role="alert">{saveError}</p>}
+                    <section
+                        className="editor-language-panel editor-single-panel"
+                        aria-label="Single HTML editor"
+                    >
+                        <h2 className="editor-language-label">PJS</h2>
+                        <CodeMirror
+                            value={PJSCode}
+                            height="55vh"
+                            extensions={[javascript()]}
+                            //   editable={editorReady}
+                            onChange={updateHtml}
                         />
                     </section>
-                </div>
-            </main>
-        </>
+                </section>
+                <section className="editor-preview-panel" aria-label="Preview">
+                    <h2>Preview</h2>
+                    <SandboxPreview
+                        ref={previewRef}
+                        {...previewCode}
+                        captureEnabled
+                    />
+                </section>
+            </div>
+        </main>
     );
 };
 

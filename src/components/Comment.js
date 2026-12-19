@@ -38,7 +38,6 @@ export default function Comment({
   vote: { onVote, vote, pendingVoteId, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
-  console.log(comment, currentProfile?.userId)
   return (
     <div className="comment">
       <ProfileAvatar
