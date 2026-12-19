@@ -18,6 +18,7 @@ export default async function saveProgram(data) {
   const setProject = data.setProject;
   const hostDataUrl = data.hostDataUrl;
   const navigate = data.navigate;
+  const setEditorTitle = data.setEditorTitle;
 
 
   if (!session) {

@@ -15,15 +15,9 @@ import { signIn, useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { hostDataUrl } from '../../lib/storage';
 
-// Buttons
-import SettingsButton from './Buttons/SettingsButton';
-import HelpRequestButton from './Buttons/HelpRequestButton';
-import RestartButton from './Buttons/RestartButton';
-import SpinoffButton from './Buttons/SpinoffButton';
-import SaveButton from './Buttons/SaveButton';
-
 // Components
-import Heading from './Heading'
+import Heading from './Heading';
+import ActionBar from './ActionBar';
 
 // Save
 
@@ -74,23 +68,18 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   function save (spinoff = false) {
     return saveProgram({
-      session,
-      project,
-      supabase,
+      session, project, supabase,
 
-      previewRef,
-      editorTitle,
-      liveCode,
-      shouldSaveAsSpinOff: spinoff,
+      previewRef, editorTitle, liveCode, shouldSaveAsSpinOff: spinoff,
 
-      setSavingProject,
-      setSaveProjectError,
-      setSaveProjectStatus,
-      setProject,
-      editorReady,
-      hostDataUrl,
-      navigate,
+      setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, hostDataUrl, navigate, setEditorTitle,
     });
+  }
+
+  function getActionBarData () {
+    return {
+      currentUserId, project, openSettings, openHelpRequests, savingProject, save, editorReady, restartProgram,
+    }
   }
 
   return (
@@ -139,19 +128,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
         </section>
       </section>
 
-      <div className="project-action-bar">
-        
-        <HelpRequestButton userId={currentUserId} project={project} openHelpRequests={openHelpRequests}/>
-        <SettingsButton userId={currentUserId} project={project} openSettings={openSettings}/>
-
-        <div className="project-action-right">
-
-          <RestartButton restartProgram={restartProgram}/>
-          <SpinoffButton project={project} editorReady={editorReady} saveProgram={save}/>
-          <SaveButton userId={currentUserId} project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={save}/>
-
-        </div>
-      </div>
+      <ActionBar data={ getActionBarData() } />
 
       {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
       {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}

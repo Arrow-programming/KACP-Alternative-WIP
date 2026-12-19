@@ -1,7 +1,6 @@
 
 // Display the settings button, with conditions
 export default function SettingsButton({ userId, project, openSettings }) {
-  
   if (!project) return null;
   if (project.newly_made) return null;
   if (userId !== project.author_id) return null;
