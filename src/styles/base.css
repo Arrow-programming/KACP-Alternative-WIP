@@ -23,6 +23,7 @@
 
   --warning: #865900;
   --success: #267a45;
+  --beta-notice-height: 42px;
 
   /* For dark mode */
   --dark-bg: #0e1714;
@@ -102,7 +103,11 @@ button {
 }
 
 .beta-notice {
-  padding: 10px 24px;
+  display: flex;
+  min-height: var(--beta-notice-height);
+  align-items: center;
+  justify-content: center;
+  padding: 8px 24px;
   background: #e8f4eb;
   color: #234a35;
   font-size: 14px;

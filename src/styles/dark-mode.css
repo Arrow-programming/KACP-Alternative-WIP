@@ -306,3 +306,11 @@
 :root.dark #footer-svg polygon {
   fill: var(--dark-surface)
 }
+
+:root.dark .mention-text {
+  color: var(--dark-link);
+}
+
+:root.dark .mention-error {
+  color: var(--dark-error);
+}
