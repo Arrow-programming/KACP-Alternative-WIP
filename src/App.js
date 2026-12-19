@@ -6,6 +6,7 @@ import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
 import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
+import Login from './pages/Login';
 import Subscriptions from './pages/Subscriptions'
 import Project from './pages/Project';
 import Profile from './pages/Profile';
@@ -118,6 +119,8 @@ function Nav() {
       <header className="site-header">
         <Link className="brand" to="/">CloverCode</Link>
         <nav className="site-nav" aria-label="Main navigation">
+
+          <Link to="/login">Login</Link>
           <Link to="/">Browse</Link>
           <button
             className="nav-create"
@@ -304,6 +307,7 @@ function AppContent() {
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<Home />} />
         <Route path="/new/html" element={<Editor />} />
+        <Route path="/login" element={<Login />} />
         <Route path="/new/js" element={<EditorJS />} />
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />
