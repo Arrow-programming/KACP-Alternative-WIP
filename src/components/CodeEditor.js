@@ -34,46 +34,6 @@ function toSingleHtml(code) {
 </html>`;
 }
 
-function formatHtml(source) {
-  if (!source.trim()) return '';
-
-  const voidElements = new Set([
-    'area', 'base', 'br', 'col', 'doctype', 'embed', 'hr', 'img', 'input',
-    'link', 'meta', 'param', 'source', 'track', 'wbr',
-  ]);
-  const tokens = source
-    .replace(/>\s+</g, '><')
-    .split(/(<[^>]+>)/g)
-    .map(token => token.trim())
-    .filter(Boolean);
-  let depth = 0;
-  const lines = [];
-
-  for (const token of tokens) {
-    if (!token.startsWith('<')) {
-      lines.push(`${'  '.repeat(depth)}${token}`);
-      continue;
-    }
-
-    if (/^<!--/.test(token)) {
-      lines.push(`${'  '.repeat(depth)}${token}`);
-      continue;
-    }
-
-    const tagMatch = /^<\s*(\/?)\s*([a-zA-Z0-9-]+)/.exec(token);
-    if (!tagMatch) continue;
-
-    const isClosing = Boolean(tagMatch[1]);
-    const tagName = tagMatch[2].toLowerCase();
-    if (isClosing) depth = Math.max(0, depth - 1);
-    lines.push(`${'  '.repeat(depth)}${token}`);
-    if (!isClosing && !voidElements.has(tagName) && !/^<[^>]+\/>$/.test(token)) {
-      depth += 1;
-    }
-  }
-
-  return lines.join('\n');
-}
 
 // Display the settings button, with conditions
 function SettingsButton({ userId, project, openSettings }) {
