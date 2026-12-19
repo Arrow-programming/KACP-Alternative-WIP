@@ -224,3 +224,10 @@
   opacity: .45;
 }
 
+.loading-votes {
+    width: 5em;
+}
+
+.loading-author {
+    width: 100%;
+}

@@ -446,3 +446,42 @@ button {
   font-size: clamp(32px, 5vw, 48px);
   letter-spacing: -1.8px;
 }
+
+.loading {
+  position: relative;
+  overflow: hidden;
+  background-color:var(--ink);
+}
+
+.loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.2) 50%,
+    transparent 100%
+  );
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading::after {
+    animation: none;
+  }
+}
+
+.loading-text {
+    border: none;
+    height: 1em;
+    background: none;
+    border-radius: 5px;
+}
