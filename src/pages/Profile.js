@@ -13,8 +13,8 @@ export default function Profile() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [loadedId, setLoadedId] = useState()
-  const [projectTab, setProjectTab] = useState('all')
-  const [starredProjects, setStarredProjects] = useState([])
+  const [projectTab, setProjectTab] = useState('all');
+  const [starredProjects, setStarredProjects] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -161,6 +161,7 @@ export default function Profile() {
             <RoleBadges roles={profile.project_moderators} />
           </h1>
             {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+          {/*<SubscribeButton session={session} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />*/}
           </div>
           {session?.user.id === profile.id &&
             <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
