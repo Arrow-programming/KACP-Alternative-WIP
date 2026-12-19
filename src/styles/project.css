@@ -112,6 +112,10 @@
   min-height: 360px;
   max-height: 520px;
   font-size: 13px;
+  /* dark theme messes with code editor theme. */
+  /* this prevents that. reading light gray on white sucks. */
+  /* I'm honestly not sure why the editor doesn't set a color for the base text itself. */
+  color: #232323;
 }
 
 .project-action-bar {

@@ -62,8 +62,14 @@
 
 * {
   box-sizing: border-box;
-  /* transition for dark mode */
-  transition: .3s ease;
+}
+*:not(.cm-editor, .cm-editor *) {
+  /* transition for light/dark mode */
+  transition:
+    background-color .4s ease-in-out,
+    color            .2s ease,
+    border-color     .4s cubic-bezier(.4, 0, .2, 1),
+    box-shadow       .2s ease;
 }
 
 body {
