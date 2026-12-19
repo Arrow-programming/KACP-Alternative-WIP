@@ -8,19 +8,19 @@
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <link rel="icon" type="image/svg+xml" href="/favicon.svg">
         <script>
-            (function () {
-                // The old GitHub Pages address now lives at clovercode.org
-                if (location.hostname.endsWith('.github.io')) {
-                    location.replace('https://clovercode.org/' + location.search + location.hash)
-                    return
-                }
-                // Links and sign-in returns that belong to the app (old /#/project/1 links,
-                // ?code= / #access_token= after logging in) are passed along to /app/
-                var h = location.hash, s = location.search
-                if (h.indexOf('#/') === 0 || /access_token|error_description/.test(h) || /[?&](code|error)=/.test(s)) {
-                    location.replace(new URL('app/', location.href).pathname + s + h)
-                }
-            })()
+            // (function () {
+            //     // The old GitHub Pages address now lives at clovercode.org
+            //     if (location.hostname.endsWith('.github.io')) {
+            //         location.replace('https://clovercode.org/' + location.search + location.hash)
+            //         return
+            //     }
+            //     // Links and sign-in returns that belong to the app (old /#/project/1 links,
+            //     // ?code= / #access_token= after logging in) are passed along to /app/
+            //     var h = location.hash, s = location.search
+            //     if (h.indexOf('#/') === 0 || /access_token|error_description/.test(h) || /[?&](code|error)=/.test(s)) {
+            //         location.replace(new URL('app/', location.href).pathname + s + h)
+            //     }
+            // })()
         </script>
         <link rel="stylesheet" href="/src/styles/cover.css">
         <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
