@@ -1,20 +1,20 @@
-import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import ProfileAvatar from '../components/ProfileAvatar';
-import RoleBadges from '../components/RoleBadges';
-import { useAuth } from '../lib/AuthContext';
-import { supabase } from '../lib/supabase';
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import ProfileAvatar from '../components/ProfileAvatar'
+import RoleBadges from '../components/RoleBadges'
+import { useAuth } from '../lib/AuthContext'
+import { supabase } from '../lib/supabase'
 
 export default function Profile() {
-  const { id } = useParams();
-  const { session } = useAuth();
-  const [profile, setProfile] = useState(null);
-  const [projects, setProjects] = useState([]);
-  const [starredProjects, setStarredProjects] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [loadedId, setLoadedId] = useState();
+  const { id } = useParams()
+  const { session } = useAuth()
+  const [profile, setProfile] = useState(null)
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [loadedId, setLoadedId] = useState()
   const [projectTab, setProjectTab] = useState('all');
+  const [starredProjects, setStarredProjects] = useState([]);
 
   useEffect(() => {
     let active = true;
@@ -48,7 +48,7 @@ export default function Profile() {
           return;
         }
 
-        setProfile(data);
+        setProfile(data)
 
         let projectData, projectError;
 
@@ -161,6 +161,7 @@ export default function Profile() {
             <RoleBadges roles={profile.project_moderators} />
           </h1>
             {profile.bio && <p className="profile-bio">{profile.bio}</p>}
+          {/*<SubscribeButton session={session} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />*/}
           </div>
           {session?.user.id === profile.id &&
             <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
