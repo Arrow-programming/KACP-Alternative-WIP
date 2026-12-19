@@ -214,8 +214,8 @@
 
 .avatar-options {
   display: grid;
-  grid-template-columns: repeat(4, 100px);
-  justify-content: start;
+  grid-template-columns: repeat(6, 80px);
+  justify-content: center;
   gap: 20px;
 }
 
