@@ -15,6 +15,10 @@ npm run dev
 
 Create a production build with `npm run build`, preview it with `npm run preview`, and run lint with `npm run lint`.
 
+## Project storage
+
+New saves upload thumbnails and code to the storage server. Supabase keeps the project ID, owner, title, publication setting, and thumbnail URL. Older projects without a storage marker still load their code from Supabase; saving one moves its code to storage. The default storage endpoint is `https://storage.64-130-34-143.sslip.io`; set `VITE_PROJECT_STORAGE_URL` to use another endpoint during development. A failed upload stops the save without writing code to Supabase.
+
 ## Hosting deployment
 
 The existing `deploy.yml` workflow continues to publish the GitHub Pages beta under `/KACP-Alternative-WIP/`. `deploy-clovercode.yml` builds separately with `DEPLOY_BASE_PATH=/` and uploads the result to CloverCode's Namecheap hosting account after each push to `main`. It can also be started manually from GitHub Actions.

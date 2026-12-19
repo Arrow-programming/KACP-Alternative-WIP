@@ -1,4 +1,6 @@
 
+import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../../lib/project-storage';
+
 export default async function saveProgram(data) {
 
   const session = data.session;
@@ -12,12 +14,11 @@ export default async function saveProgram(data) {
   const editedSource = data.editedSource;
   const shouldSaveAsSpinOff = data.shouldSaveAsSpinOff;
 
-  // Functions
   const setSavingProject = data.setSavingProject;
   const setSaveProjectError = data.setSaveProjectError;
   const setSaveProjectStatus = data.setSaveProjectStatus;
   const setProject = data.setProject;
-  const hostDataUrl = data.hostDataUrl;
+  const uploadThumbnail = data.uploadThumbnail;
   const navigate = data.navigate;
   const setEditorTitle = data.setEditorTitle;
   const projectType = project.type
@@ -45,64 +46,56 @@ export default async function saveProgram(data) {
   try {
     const capturedThumbnail = await previewRef.current?.captureThumbnail();
     if (!capturedThumbnail) throw new Error('Could not capture the program preview.');
-    const thumbnail = await hostDataUrl('thumbnails', capturedThumbnail);
+    const thumbnail = await uploadThumbnail('thumbnails', capturedThumbnail);
     let title = editorTitle.trim() || project.title;
 
     const code = projectType === 'js'
       ? { format: 'pjs', source: editedSource, thumbnail }
       : { ...liveCode, thumbnail };
 
+    async function createProject(fields) {
+      const id = crypto.randomUUID();
+      await putProjectCode(id, code, session);
+      const { data: created, error: insertError } = await supabase.from('projects')
+        .insert({ ...fields, id, author_id: session.user.id,
+          code: storedCodeMetadata(code), is_published: false })
+        .select('id')
+        .single();
+      if (insertError || !created) {
+        try { await deleteProjectCode(id, session); }
+        catch (cleanupError) { console.warn('Project code cleanup failed:', cleanupError); }
+        throw new Error(insertError?.message || 'Could not create the project.');
+      }
+      navigate(`/project/${created.id}`);
+    }
+
     if (shouldSaveAsSpinOff) {
       setSaveProjectError('');
-      setSaveProjectStatus('Your changes have been saved as a new unpublished spin-off.');
-
       if (/^Spin-off of "(.*)"$/.test(project.title)) title = project.title;
       else title = `Spin-off of "${project.title}"`;
       setEditorTitle(title);
-      const { data, error: insertError } = await supabase.from('projects')
-        .insert({
-          author_id: session.user.id,
-          parent_project_id: project.id,
-          title,
-          code,
-          is_published: false,
-        })
-        .select('id')
-        .single();
-
-      if (insertError) throw new Error(insertError.message);
-      navigate(`/project/${data.id}`);
+      await createProject({ parent_project_id: project.id, title });
       return;
     }
 
     if (project.newly_made) {
-      const { data, error } = await supabase.from('projects')
-        .insert({
-          author_id: session.user.id,
-          title,
-          code,
-          is_published: false,
-        })
-        .select().single();
-      if (error) throw new Error(`Couldn’t save project: ${error.message}`);
-      navigate(`/project/${data.id}`);
+      await createProject({ title });
       return;
     } else {
-      const { data, error: updateError } = await supabase.from('projects')
-        .update({ title, code, is_published: project.is_published })
+      await putProjectCode(project.id, code, session);
+      const { data: updated, error: updateError } = await supabase.from('projects')
+        .update({ title, code: storedCodeMetadata(code) })
         .eq('id', project.id)
         .eq('author_id', session.user.id)
         .select('id')
         .maybeSingle();
-
       if (updateError) throw new Error(updateError.message);
-      if (!data) throw new Error('The program was not saved. You may not have permission to edit it.');
+      if (!updated) throw new Error('The program was saved, but its details could not be updated.');
     }
 
-    setProject(current => ({ ...current, title, code, type: projectType }));
+    setProject(current => ({ ...current, title, code, type: projectType, code_storage: 'spektor' }));
     setSaveProjectStatus('Saved!');
   } catch (saveError) {
-    console.log(saveError);
     setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError));
   } finally {
     setSavingProject(false);
