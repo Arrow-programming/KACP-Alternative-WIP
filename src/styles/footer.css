@@ -2,33 +2,52 @@
   position: sticky;
   z-index: 40;
   top: 0;
-  height: 72px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  /* height: 72px; */
   padding: 0 max(6vw, 24px);
   border-bottom: 1px solid rgba(220, 232, 224, .85);
   background: var(--primary);
+  margin-bottom: 0px;
+
 }
 
-.site-footer a {
-  color: var(--mint);
+#footer-flexbox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
 }
-.site-footer a:hover {
-  color: var(--mint);
+
+.footer-link {
+  color: var(--mint2);
+  margin-top: 5px;
+  margin-bottom: 5px;
+}
+.footer-link:hover {
   text-decoration: underline;
 }
 
 #footer-svg {
-  margin-bottom: -4px;
-  width: 100VW;
+  margin-bottom: -6px;
+  width: 100%;
   height: 25px;
   top: -23px;
   pointer-events: none;
   padding: 0, 0;
   margin: 0, 0;
+  overflow-x: hidden;
 }
 
 #footer-svg polygon {
   fill: var(--primary);
+}
+
+#footer-hr {
+  height: 2px;
+  background-color: var(--mint2);
+  border: none;
+  margin: 3px 0;
+  width: 100%;
+  display: block;
+  border: 0;
+  opacity: 1;
 }

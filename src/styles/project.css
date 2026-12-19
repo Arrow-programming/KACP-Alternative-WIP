@@ -36,6 +36,22 @@
   color: var(--primary);
 }
 
+.project-above-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.project-above-bar .project-byline {
+  margin-top: 0;
+}
+
+.project-created-at {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .role-badges {
   display: inline-flex;
   align-items: center;
@@ -108,10 +124,76 @@
   font: inherit;
 }
 
+.editor-open-fullscreen-action {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.editor-open-fullscreen-action:hover {
+  background: #f5f7ff;
+}
+
+.editor-open-fullscreen-action:disabled {
+  cursor: wait;
+  opacity: .55;
+}
+
+.editor-format-action {
+  min-height: 30px;
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid #b6bbc3;
+  border-radius: var(--radius);
+  background: #fff;
+  color: #356dff;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.editor-format-action:hover {
+  background: #f5f7ff;
+}
+
+.editor-format-action:disabled {
+  cursor: wait;
+  opacity: .55;
+}
+
+.editor-status-bar {
+  display: flex;
+  height: 32px;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  padding: 0 12px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .project-editor-panel .cm-editor {
   min-height: 360px;
   max-height: 520px;
   font-size: 13px;
+  /* dark theme messes with code editor theme. */
+  /* this prevents that. reading light gray on white sucks. */
+  /* I'm honestly not sure why the editor doesn't set a color for the base text itself. */
+  color: #232323;
 }
 
 .project-action-bar {
@@ -452,6 +534,36 @@
   align-items: center;
   padding: 0 14px;
   border-bottom: 1px solid var(--border);
+}
+
+.preview-panel .panel-heading {
+  justify-content: space-between;
+}
+
+.preview-fullscreen-action {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border: 1px solid #b6bbc3;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.preview-fullscreen-action:hover {
+  background: #f5f7ff;
+}
+
+.preview-fullscreen-action:disabled {
+  cursor: wait;
+  opacity: .55;
 }
 
 .panel-title {

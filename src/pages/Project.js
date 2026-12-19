@@ -3,13 +3,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeMirror from '@uiw/react-codemirror';
 import { html as htmlLang } from '@codemirror/lang-html';
 import CommentThread from '../components/CommentThread';
-import MentionTextarea from '../components/MentionTextarea';
-import ProfileAvatar from '../components/ProfileAvatar';
-import RoleBadges from '../components/RoleBadges';
-import SandboxPreview from '../components/SandboxPreview';
-import CodeEditor from '../components/CodeEditor';
+import Comment from '../components/Comment';
+import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import Guidelines from '../components/Guidelines';
+import { useProfileStatus } from '../App';
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
@@ -55,6 +54,7 @@ function isProjectRecord(value) {
   if (typeof project.author_id !== 'string' || typeof project.is_published !== 'boolean') return false;
   if (!project.code || typeof project.code !== 'object') return false;
   const code = project.code;
+  if (code.format === 'pjs') return typeof code.source === 'string';
   if (code.format === 'single') return typeof code.source === 'string';
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
 }
@@ -82,8 +82,6 @@ export default function Project() {
   const [editingCommentId, setEditingCommentId] = useState('');
   const [editingCommentText, setEditingCommentText] = useState('');
   const [submittingEdit, setSubmittingEdit] = useState(false);
-  const [previewVersion, setPreviewVersion] = useState(0);
-  const [spinning, setSpinning] = useState(false);//For the restart icon spinning
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
@@ -112,6 +110,8 @@ export default function Project() {
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator);
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : '';
 
+  const profile = useProfileStatus(session?.user?.id);
+
   useEffect(() => {
     if (!settingOpen) return;
 
@@ -135,7 +135,7 @@ export default function Project() {
       }
 
       const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,code,profiles(id,username,project_moderators(role))')
+        .select('id,title,author_id,is_published,vote_count,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
         .eq('id', id)
         .maybeSingle();
 
@@ -759,39 +759,25 @@ export default function Project() {
                   ? replyTo
                     ? null
                     : (discussionTab !== 'help' || canStartHelpRequest)
-                      ? <form className="comment-composer" onSubmit={submitComment}>
-                        <ProfileAvatar
-                          avatarUrl={session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture}
-                          size="comment"
-                        />
-                        <div className="comment-composer-main">
-                          <label className="comment-composer-label" htmlFor="project-comment-input">
-                            {discussionTab === 'questions'
-                              ? 'Ask a question'
-                              : discussionTab === 'help'
-                                ? 'Request help'
-                                : 'Add a comment'}
-                          </label>
-                          <MentionTextarea
-                            aria-label={discussionTab === 'questions' ? 'Ask a question' : 'Write a comment'}
-                            id="project-comment-input"
-                            maxLength={5000}
-                            onChange={setCommentText}
-                            placeholder={discussionTab === 'questions'
-                              ? 'Ask a question…'
-                              : discussionTab === 'help'
-                                ? 'Describe what you need help with…'
-                                : 'Write a comment…'}
-                            required
-                            rows={3}
-                            value={commentText}
-                          />
-                          <button className="button-primary" disabled={submittingComment} type="submit">
-                            {submittingComment ? 'Posting…' : 'Post'}
-                          </button>
-                        </div>
-                      </form>
-                      : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
+                      ? <Comment
+                        profile={profile}
+                        comment={{ author_id: session.user.id }}
+                        isForm
+                        form={{
+                          formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
+                            discussionTab === 'help' ? 'Request help' : 'Add a comment'),
+                          formAriaLabel: discussionTab === 'questions' ? 'Ask a question' : (
+                            discussionTab === 'help' ? 'Request help' : 'Write a comment'),
+                          formId: "project-comment-input",
+                          formPlaceholder: discussionTab === 'questions' ? 'Ask a question…' : (
+                            discussionTab === 'help' ? 'Describe what you need help with…' : 'Write a comment…'),
+                          onSubmit: submitComment,
+                          onCancel: null,
+                          onTextChange: setCommentText,
+                          text: commentText,
+                          submitting: submittingComment
+                        }}
+                      /> : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
                   : <button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in</button>}
                 {!discussionLoadError && !commentsLoading && threads.length > 0 && (
                   <div className="comments-toolbar">
@@ -814,6 +800,7 @@ export default function Project() {
                     : <div className="comment-list">
                       {sortedThreads.map(comment => (
                         <CommentThread
+                          currentProfile={profile}
                           key={comment.id}
                           comment={comment}
                           isModerator={isModerator}
@@ -851,155 +838,7 @@ export default function Project() {
                 <p>No documentation has been added for this program yet.</p>
               </section>
             )}
-            {projectTab === 'guidelines' && (
-              <section className="project-tab-message">
-                <h1>Guidelines</h1>
-                <h2 id="1gc">1. General Conduct</h2>
-
-                <h3 id="1gc-respectful">Treat other users respectfully.</h3>
-                <p>
-                  __NAME__ is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> use discriminatory or offensive language.</li>
-                  <li>Do <strong>not</strong> attack a person because of their race, ethnicity, biological sex, gender identity, sexual orientation, religion, disability, or any other personal characteristic.</li>
-                </ul>
-
-                <h3 id="1gc-constructive">Phrase your criticism constructively.</h3>
-                <p>
-                  Everyone on __NAME__ is learning. On a project, feel free to say something you like about it and offer suggestions, but do <strong>not</strong> be rude or condescending.
-                </p>
-                <ul>
-                  <li>For example, instead of: "There are so many things wrong with your project: ..."</li>
-                  <li>Try this: "Great work! [something you appreciate] I have a few suggestions though: ..."</li>
-                </ul>
-
-                <h3 id="1gc-appropriate">Keep all language appropriate for all ages.</h3>
-                <p>
-                  Do <strong>not</strong> use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on __NAME__, including but not limited to:
-                </p>
-                <ul>
-                  <li>Usernames</li>
-                  <li>Project titles</li>
-                  <li>Program content</li>
-                  <li>Comments</li>
-                  <li>Forum posts</li>
-                </ul>
-
-                <h3 id="1gc-private">Keep personal information private.</h3>
-                <p>
-                  Avoid sharing or requesting:
-                </p>
-                <ul>
-                  <li>Real names</li>
-                  <li>Phone numbers</li>
-                  <li>Addresses</li>
-                  <li>Hometowns</li>
-                  <li>Any other details that may reveal details about you outside of __NAME__.</li>
-                </ul>
-
-                <h3 id="1gc-divisive">Stay away from divisive and inflammatory topics.</h3>
-                <p>
-                  Debating politics, religion, or other inflammatory topics only serves to divide the community, disrespecting its purpose which is to provide a welcoming environment for all programmers to flourish. As such:
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> post projects, discussions, or any other content that may create heated debates about inflammatory topics.</li>
-                  <li>If you encounter an inflammatory post, do <strong>not</strong> engage with it; simply flag it and move on.</li>
-                </ul>
-                <p>Religious expression is allowed on __NAME__; just remember to be respectful about it.</p>
-                
-                <h2 id="2dg">2. Discussion Guidelines</h2>
-
-                <h3 id="2dg-respectful">Keep all discussions respectful.</h3>
-                <p>All discussions must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).</p>
-
-                <h3 id="2dg-low-quality">Do not post low-quality discussions.</h3>
-                <p>
-                  This includes:
-                </p>
-                <ul>
-                  <li>Repeated posts (spamming)</li>
-                  <li>Vote soliciting</li>
-                  <li>Rude, offensive, or inappropriate language (see <a href="#1gc-appropriate">1. General Conduct § Keep all language appropriate for all ages</a>)</li>
-                  <li>Irrelevant comments</li>
-                  <li>Follow-for-follow or follow-on-request</li>
-                  <li>Content that violates the AI Content guidelines (see <a href="#5ai">5. AI Content</a>)</li>
-                </ul>
-
-                <h3 id="2dg-advertising">Advertising</h3>
-                <p>
-                  Advertising is only permitted where it is explicitly allowed.
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> post unsolicited advertisements on projects, profiles, or in forums.</li>
-                  <li>You may advertise on a project or profile if its creator explicitly permits it.</li>
-                  <li>The Show and Tell forum is specifically intended for sharing and promoting your own projects and creations.</li>
-                </ul>
-                <p>
-                  When making a suggestion, you may link to an example project or tutorial if it is relevant to the discussion; this does not count as unsolicited advertising. Do not use these exceptions as an excuse to spam or repeatedly promote your content.
-                </p>
-                
-                <h2 id="3pg">3. Project Guidelines</h2>
-
-                <h3 id="3pg-respectful">Keep all projects respectful.</h3>
-                <p>All projects must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).</p>
-
-                <h3 id="3pg-plagiarism">Do not post plagiarized content.</h3>
-                <p>
-                  Plagiarism is the act of misrepresenting someone else's work as your own. This includes:
-                </p>
-                  <ul>
-                    <li>Copying code from another project without proper attribution</li>
-                    <li>Copying code from a community-made tutorial in this site without proper attribution</li>
-                    <li>Copying code from a third-party source without proper attribution or without accordance with its license</li>
-                    <li>Using AI-generated content without proper attribution (see <a href="#5ai">5. AI Content</a>)</li>
-                  </ul>
-                <p>
-                  This site has a dedicated feature ("Spin-offs") for creating new projects based on existing ones. If you want to build on someone else's project, use the spin-off feature instead of copying their code.
-                </p>
-
-                <h3 id="3pg-copyright">Do not post content that violates copyright.</h3>
-                <p>
-                  Copyright infringement is the act of using someone else's copyrighted material without permission. Copyright violation can <strong>have legal consequences</strong>. This includes:
-                </p>
-                <ul>
-                  <li>Using images, music, or other media from another source without proper attribution or without accordance with its license</li>
-                  <li>Creating derivative works based on copyrighted material without proper attribution or without accordance with its license</li>
-                </ul>
-
-                <h2 id="4tg">4. Tutorial Guidelines</h2>
-                <p>Left blank for now. It is undecided whether this site will have tutorials as a native feature.</p>
-
-                <h2 id="5ai">5. AI Content</h2>
-                <p>
-                  AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it.
-                </p>
-                <p>
-                  <b>Things AI CAN do:</b>
-                </p>
-                <ul>
-                  <li>Explain code, functions, and programming concepts.</li>
-                  <li>Help users understand and fix errors in their code.</li>
-                  <li>Suggest improvements to existing code.</li>
-                  <li>Help brainstorm project ideas and features.</li>
-                  <li>Teach users new programming techniques.</li>
-                  <li>Help users understand unfamiliar code.</li>
-                  <li>Provide examples that users can learn from.</li>
-                  <li>Help users optimize code and improve performance.</li>
-                </ul>
-                <p>
-                  <b>Things AI SHOULDN'T do:</b>
-                </p>
-                <ul>
-                  <li>Generate entire projects for users to publish as their own work.</li>
-                  <li>Replace the user's effort in learning and understanding code.</li>
-                  <li>Complete assignments or challenges without user involvement.</li>
-                  <li>Generate mass quantities of low-effort content.</li>
-                  <li>Cheat in contests where other users are working hard for what they have</li>
-                  <li>Cheat in contests or competitions by using AI to do work that participants are expected to complete themselves.</li>
-                </ul>
-              </section>
-            )}
+            {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}
             {projectTab === 'spin-offs' && (
               <section className="project-spin-offs">
                 <div className="spin-offs-intro">

@@ -1,37 +1,326 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <script>
-    //rerout traffic
-    if (location.hostname.endsWith('.github.io')) {
-      location.replace('https://clovercode.org/' + location.search + location.hash)
+    <head>
+        <meta charset="utf-8">
+        <meta http-equiv="X-UA-Compatible" content="IE=edge">
+        <title>clovercode | A home for the Khan Academy CS community</title>
+        <meta name="description" content="clovercode (CloverCode) is a community coding platform: write HTML, CSS and JavaScript, share programs, and learn alongside other Khan Academy computer science learners.">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+        <script>
+            // (function () {
+            //     // The old GitHub Pages address now lives at clovercode.org
+            //     if (location.hostname.endsWith('.github.io')) {
+            //         location.replace('https://clovercode.org/' + location.search + location.hash)
+            //         return
+            //     }
+            //     // Links and sign-in returns that belong to the app (old /#/project/1 links,
+            //     // ?code= / #access_token= after logging in) are passed along to /app/
+            //     var h = location.hash, s = location.search
+            //     if (h.indexOf('#/') === 0 || /access_token|error_description/.test(h) || /[?&](code|error)=/.test(s)) {
+            //         location.replace(new URL('app/', location.href).pathname + s + h)
+            //     }
+            // })()
+        </script>
+        <link rel="stylesheet" href="/src/styles/cover.css">
+        <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@12/swiper-bundle.min.css">
+    </head>
+    <body>
+        <header class="hero">
+            <div class="content">
+                <h1 class="logo">clovercode</h1>
+                <p>A fresh home for the Khan Academy computer science community, with hands-on projects, peer learning, and a community that keeps creating together.</p>
+                <div class="buttons">
+                    <button class="btn secondary" onclick="location.href='app/'">Log in</button>
+                    <span>or</span>
+                    <button class="btn primary" onclick="location.href='app/'">Sign Up</button>
+                </div>
+                <div class="orbs">
+                    <a class="orb discord" href="https://discord.gg/NuDj8RXNS">
+                        <img src="https://cdn.simpleicons.org/discord/ffffff" alt="discord logo">
+                    </a>
+                    <a class="orb khan" href="https://www.khanacademy.org/computing">
+                        <img src="https://cdn.simpleicons.org/khanacademy/ffffff" alt="khan academy logo">
+                    </a>
+                    <a class="orb github" href="https://github.com/Arrow-programming/KACP-Alternative-WIP">
+                        <img src="https://cdn.simpleicons.org/github/ffffff" alt="github logo">
+                    </a>
+                </div>
+            </div>
+            <div class="particles-js" id="hero-bg"></div>
+        </header>
+        <section class="editor-preview">
+            <div class="header">
+                <div>
+                    <h2 id="editor-preview-title"  class="scroll-element left">A Quality Code Editor, At Your Fingertips</h2>
+                    <p class="scroll-element left">Use clovercode's code editor to write and preview HTML, CSS, and JavaScript in real time. Experiment freely, see your changes instantly, and build interactive projects as you learn and practice your skills alongside other learners, whether you're trying your first lines of code or polishing a larger idea to share with the community.</p>
+                    <div class="scroll-element left">
+                        <button class="btn standard" onclick="location.href='app/#/new'">Create New Program</button>
+                        <button class="btn standard" onclick="location.href='app/'">Browse Projects</button>
+                    </div>
+                </div>
+                <div class="stats-section scroll-element left">
+                    <div>
+                        <h2>500+</h2>
+                        <p>Projects</p>
+                    </div>
+                    <div>
+                        <h2>99,000+</h2>
+                        <p>Lines of Code</p>
+                    </div>
+                    <div>
+                        <h2>100+</h2>
+                        <p>Users</p>
+                    </div>
+                </div>
+            </div>
+            <div class="editor scroll-element right">
+                <div class="editor-pane">
+                    <div id="code-editor" aria-label="HTML code editor"></div>
+                </div>
+                <div class="output-pane">
+                    <iframe id="code-preview-frame" title="Rendered HTML preview" sandbox></iframe>
+                </div>
+            </div>
+        </section>
+        <section class="dark">
+            <div class="explore-header">
+                <h2 class="editor scroll-element up">Discover our community</h2>
+                <p class="editor scroll-element up">Explore what other learners are creating, find inspiration in their projects, and get to know the people sharing ideas on clovercode.</p>
+            </div>
+            <div class="page-slider swiper" role="region" aria-roledescription="carousel" aria-label="Community resources">
+                <div class="page-changers swiper-wrapper">
+                    <div class="swiper-slide editor scroll-element up">
+                        <div class="card-image">
+                            <img src="https://images.unsplash.com/photo-1498243691581-b145c3f54a5a?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="A quiet study space with bookshelves" loading="lazy">
+                        </div>
+                        <h2>Welcome back</h2>
+                        <p>Pick up where you left off and keep creating with the clovercode community.</p>
+                        <button onclick="location.href='/app'">Log In</button>
+                    </div>
+                <div class="swiper-slide editor scroll-element up">
+                    <div class="card-image">
+                        <img src="https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Close-up of a computer circuit board" loading="lazy">
+                    </div>
+                    <h2>Explore user-made projects</h2>
+                    <p>Discover and contribute to projects created by the community.</p>
+                    <button onclick="location.href='/app/#'">Browse Projects</button>
+                </div>
+                <div class="swiper-slide editor scroll-element up">
+                    <div class="card-image">
+                        <img src="https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Learners collaborating around a table" loading="lazy">
+                    </div>
+                    <h2>Contribute your knowledge</h2>
+                    <p>Share your knowledge and help others learn.</p>
+                    <button onclick="location.href='/app/#/new'">Create Program</button>
+                </div>
+                <div class="swiper-slide editor scroll-element up">
+                    <div class="card-image">
+                        <img src="https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Laptop displaying a code editor" loading="lazy">
+                    </div>
+                    <h2>Preserve the community</h2>
+                    <p>Help keep open computer science resources available for everyone.</p>
+                    <button onclick="location.href=''">Learn More</button>
+                </div>
+                <div class="swiper-slide editor scroll-element up">
+                    <div class="card-image">
+                        <img src="https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="People collaborating around a table" loading="lazy">
+                    </div>
+                    <h2>Make something together</h2>
+                    <p>Create an account to save projects, share ideas, and learn with others.</p>
+                    <button onclick="location.href='/app'">Sign Up</button>
+                </div>
+                <div class="swiper-slide editor scroll-element up">
+                    <div class="card-image">
+                        <img src="https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="A group of friends spending time together" loading="lazy">
+                    </div>
+                    <h2>Join our Discord</h2>
+                    <p>Meet fellow learners, share projects, and get help from the clovercode community.</p>
+                    <button onclick="location.href='https://discord.gg/NuDj8RXNS'">Join our Discord</button>
+                </div>
+                <div class="swiper-slide editor scroll-element up">
+                    <div class="card-image">
+                        <img src="https://images.unsplash.com/photo-1555066931-4365d14bab8c?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="Code visible on a computer screen" loading="lazy">
+                    </div>
+                    <h2>Explore the GitHub project</h2>
+                    <p>Browse the source code, follow development, and contribute ideas to the project.</p>
+                    <button onclick="location.href='https://github.com/Arrow-programming/KACP-Alternative-WIP'">View GitHub</button>
+                </div>
+                <div class="swiper-slide editor scroll-element up">
+                    <div class="card-image">
+                        <img src="https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="A learner studying on a laptop" loading="lazy">
+                    </div>
+                    <h2>Start learning to code</h2>
+                    <p>Build your computer science foundations with interactive lessons and hands-on practice.</p>
+                    <button onclick="location.href='https://www.khanacademy.org/computing'">Learn to Code</button>
+                </div>
+                <div class="swiper-slide editor scroll-element up">
+                    <div class="card-image">
+                        <img src="https://images.unsplash.com/photo-1503676260728-1c00da094a0b?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="A student working on a learning activity" loading="lazy">
+                    </div>
+                    <h2>Khan Academy update</h2>
+                    <p>Read about the updated practice experience and retirement of social features.</p>
+                    <button onclick="location.href='https://support.khanacademy.org/hc/en-us/articles/50921910588557-An-updated-practice-experience-and-retiring-our-social-features'">Read the update</button>
+                </div>
+                </div>
+                <div class="slider-controls scroll-element up">
+                    <button class="slider-arrow slider-arrow-prev" type="button" aria-label="Previous slides">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <div class="slider-dots swiper-pagination" aria-label="Choose a slide group"></div>
+                    <button class="slider-arrow slider-arrow-next" type="button" aria-label="Next slides">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.6/ace.min.js"></script>
+        <script type="text/javascript">
+            ace.config.set("basePath", "https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.6/");
+            const editor = ace.edit("code-editor");
+            editor.setTheme("ace/theme/monokai");
+            editor.session.setMode("ace/mode/html");
+            editor.setOptions({
+                fontSize: "15px",
+                showPrintMargin: false,
+                tabSize: 2,
+                useSoftTabs: true,
+                wrap: true,
+            });
+            editor.setValue(`<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <style>
+    body {
+    background: #000814;
+      padding: 10px 20px;
     }
-  </script>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CloverCode | Community Coding</title>
-    <style>
-      html { background: #f4f8f5; }
-      html.dark { background: #0e1714; }
-      html.theme-loading * { transition: none !important; } /* Initializing dark mode to prevent problems */
-    </style>
-    <script>
-      (function () {
-        var root = document.documentElement
-        var theme = localStorage.getItem('theme')
-        if (theme !== 'light' && theme !== 'dark') {
-          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
-          localStorage.setItem('theme', theme)
+    h1 {
+        color: gold
+    }
+    p {
+        color: #fff;
+        line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+    <h1>Hello, world!</h1>
+    <p>This is a live preview</p>
+</body>
+</html>`, -1);
+
+            const previewFrame = document.getElementById("code-preview-frame");
+            const renderPreview = () => {
+                const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:;">`;
+                previewFrame.srcdoc = "<!DOCTYPE html>" + policy + editor.getValue();
+            };
+            renderPreview();
+            editor.session.on("change", renderPreview);
+
+            particlesJS("hero-bg", {
+            "particles": {
+                "number": {
+                  "value": 120,
+                  "density": {
+                    "enable": true,
+                    "value_area": 800
+                  }
+                },
+                "color": {
+                  "value": ["#00ff65","#00ff65","#00ff65","#9aff00"]
+                },
+                "opacity": {
+                  "value": 0.3,
+                  "random": true
+                },
+                "size": {
+                  "value": 6,
+                  "random": true
+                },
+                "line_linked": {
+                    "enable": false,
+                    "distance": 150,
+                    "color": "#ffffff",
+                    "opacity": 0.4,
+                    "width": 1
+                },
+                "move": {
+                  "enable": true,
+                    "speed": 0.2,
+                    "direction": "top",
+                    "random": false,
+                    "straight": false,
+                    "out_mode": "bounce",
+                    "bounce": false,
+                    "attract": {
+                        "enable": false,
+                        "rotateX": 1200,
+                        "rotateY": 1200
+                    }
+                }
+            },
+            "interactivity": {
+                "detect_on": "canvas",
+                "events": {
+                    "onhover": { "enable": false, "mode": "repulse" },
+                    "onclick": { "enable": false, "mode": "push" },
+                    "resize": true
+                }
+            }
+        });
+        </script>
+        <script>
+            function checkScroll() {
+            var scrollElements = document.querySelectorAll('.scroll-element');
+
+            scrollElements.forEach(function(element) {
+                if (element.getBoundingClientRect().top < window.innerHeight) {
+                    element.classList.add('scrolled');
+                } else {
+                    element.classList.remove('scrolled');
+                }
+            });
         }
-        root.classList.add('theme-loading')
-        if (theme === 'dark') root.classList.add('dark')
-        window.addEventListener('load', function () { root.classList.remove('theme-loading') })
-      })() // Initialize dark mode to prevent some problems
-    </script>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+        checkScroll();
+        document.addEventListener('scroll', checkScroll);
+        </script>
+        <script src="https://cdn.jsdelivr.net/npm/swiper@12/swiper-bundle.min.js"></script>
+        <script>
+            new Swiper(".page-slider", {
+    slidesPerView: 1,
+    slidesPerGroup: 1,
+    spaceBetween: 20,
+    speed: 500,
+    loop: true,
+    breakpoints: {
+        600: {
+            slidesPerView: 2,
+            slidesPerGroup: 2,
+        },
+        900: {
+            slidesPerView: 3,
+            slidesPerGroup: 3,
+        },
+    },
+    navigation: {
+        prevEl: ".slider-arrow-prev",
+        nextEl: ".slider-arrow-next",
+    },
+    pagination: {
+        el: ".slider-dots",
+        clickable: true,
+        bulletClass: "slider-dot",
+        bulletActiveClass: "slider-dot-active",
+        renderBullet(index, className) {
+            return `<button type="button" class="${className}" aria-label="Go to slide group ${index + 1}"></button>`;
+        },
+    },
+});
+
+            window.addEventListener("load", () => window.scrollTo(0, 0));
+        </script>
+    </body>
 </html>

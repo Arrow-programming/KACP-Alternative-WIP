@@ -4,117 +4,97 @@ import ProfileAvatar from '../components/ProfileAvatar'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 
+function SubscriptionPlacard({ id, username, avatar_url, onUnsubscribe }) {
+  return (
+    <div className="subscription-placard">
+      <div>
+        <ProfileAvatar className='sub-avatar' avatarUrl={avatar_url} />
+        <Link className='sub-username' to={`/profile/${id}`}>{username || 'New creator'}</Link>
+      </div>
+      <div>
+        <button className='unsub' onClick={() => onUnsubscribe(id)}>Unsubscribe</button>
+      </div>
+    </div>
+  )
+}
+
 export default function Subscriptions() {
   const { id } = useParams()
-  const { session } = useAuth()
+  const { session, loading: authLoading } = useAuth()
+  const userId = session?.user.id
   const [subscriptions, setSubscriptions] = useState([])
-  const [loading, setLoading] = useState(true)
+  const [loadedFor, setLoadedFor] = useState(null) // which user the loaded list belongs to
   const [error, setError] = useState('')
-  const [loadedId, setLoadedId] = useState()
+  const [actionError, setActionError] = useState('')
 
-  async function handleUnsubscribe(userId) {
-    //if (!session) return;
-    //@ARROW, we would need an unsubscribe backend function here
-    /*const { data, error: subscribeError } = await supabase.rpc('unsubscribe_from_profile', {
-      subscriber_id: session.user.id,
-      profile_id: profile.id
-    })*/
-    setSubscriptions((prev) => prev.filter((sub) => {
-      return sub.id !== userId
-    }));
+  async function handleUnsubscribe(profileId) {
+    setActionError('')
+    const { error: unsubscribeError } = await supabase.rpc('unsubscribe_from_profile', {
+      subscriber_id: userId,
+      profile_id: profileId
+    })
+    if (unsubscribeError) {
+      setActionError(unsubscribeError.message)
+      return
+    }
+    setSubscriptions(previous => previous.filter(sub => sub.id !== profileId))
   }
 
-  function SubscriptionPlacard({id, username, avatar_url}) {
-      
-      return (
-        <div className="subscription-placard">
-          <div>
-            <ProfileAvatar className='sub-avatar' avatarUrl={avatar_url} />
-            <Link className='sub-username' to={`/profile/${id}`}>{username}</Link>
-          </div>
-          <div>
-            <button className='unsub' onClick={() => {handleUnsubscribe(id)}}>Unsubscribe</button>
-          </div>
-        </div>
-      )
-    }
-
   useEffect(() => {
+    // Subscriptions are private: only the owner can open this page
+    if (!userId || userId !== id) return
     let active = true
 
-    async function loadSubscriptions() {
-      try {
-        if (!id) {
-          setError('This profile link is missing an ID.')
-          setLoading(false)
-          setLoadedId(id)
-          return
-        }
-
-        const { data, error: profileError } = {error : null, data : {
-          id : session?.user.id,
-          subscriptions : ['8a9b55b9-a840-4cf9-a805-9ae9f178a227'] // Example subscription IDs
-        }};/*await supabase
-          .from('profiles')
-          .select('id, subscriptions')
-          .eq('id', id)*/
-
+    supabase.from('profile_subscriptions')
+      .select('created_at,profile:profiles!profile_subscriptions_profile_id_fkey(id,username,avatar_url)')
+      .eq('subscriber_id', userId)
+      .order('created_at', { ascending: false })
+      .then(({ data, error: queryError }) => {
         if (!active) return
-        if (profileError) {
-          setError(profileError.message)
-          setLoading(false)
-          setLoadedId(id)
-          return
+        if (queryError) {
+          setError(queryError.message)
+        } else {
+          setError('')
+          setSubscriptions((data ?? [])
+            .map(row => Array.isArray(row.profile) ? row.profile[0] : row.profile)
+            .filter(Boolean))
         }
-        if (!data) {
-          setError('This profile could not be found.')
-          setLoading(false)
-          setLoadedId(id)
-          return
-        }
+        setLoadedFor(userId)
+      })
 
-        Promise.all([...(data?.subscriptions.map(async (userId) => {
-          const { data: userData, error: userError } = await supabase
-            .from('profiles')
-            .select('id,username,avatar_url')
-            .eq('id', userId)
-            .maybeSingle()
-
-          if (userError) {
-            setError(userError.message)
-          } else {
-            return userData
-          }
-        }))]).then((subs) => {
-          setSubscriptions(subs ?? [])
-        })
-      } catch (error) {
-        setError('Failed to load subscriptions.')
-      }
-    }
-
-    void loadSubscriptions()
     return () => { active = false }
-  }, [id, session])
+  }, [id, userId])
 
-  if (error) {
-    return (
-      <main className="profile-page">
-        <p className="state-message state-error" role="alert">{error || 'This profile could not be found.'}</p>
-      </main>
-    )
+  let body
+  if (authLoading || (userId && userId === id && loadedFor !== userId)) {
+    body = <p className="state-message">Loading subscriptions…</p>
+  } else if (!session) {
+    body = <p className="state-message">Log in to see your subscriptions.</p>
+  } else if (userId !== id) {
+    body = <p className="state-message">You can only view your own subscriptions. <Link to={`/subscriptions/${userId}`}>Go to yours</Link></p>
+  } else if (error) {
+    body = <p className="state-message state-error" role="alert">{error}</p>
+  } else if (subscriptions.length === 0) {
+    body = <p className="state-message">You haven’t subscribed to anyone yet. Open a profile and press Subscribe.</p>
+  } else {
+    body = subscriptions.map(userData => (
+      <SubscriptionPlacard
+        key={userData.id}
+        id={userData.id}
+        username={userData.username}
+        avatar_url={userData.avatar_url}
+        onUnsubscribe={handleUnsubscribe}
+      />
+    ))
   }
 
   return (
     <main className="subscriptions-page">
       <section className='subscriptions-body'>
-        <h1>Your Subscriptions </h1>
-        {
-          subscriptions.map((userData) => (
-            <SubscriptionPlacard key={userData.id} id={userData.id} username={userData.username} avatar_url={userData.avatar_url} />
-          ))
-        }
+        <h1>Your Subscriptions</h1>
+        {actionError && <p className="state-message state-error" role="alert">{actionError}</p>}
+        {body}
       </section>
     </main>
-  );
+  )
 }
