@@ -844,7 +844,7 @@ export default function Project() {
 
                 <h3 id="1gc-respectful">Treat other users respectfully.</h3>
                 <p>
-                  __NAME__ is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
+                  CloverCode is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
                 </p>
                 <ul>
                   <li>Do <strong>not</strong> use discriminatory or offensive language.</li>
@@ -853,7 +853,7 @@ export default function Project() {
 
                 <h3 id="1gc-constructive">Phrase your criticism constructively.</h3>
                 <p>
-                  Everyone on __NAME__ is learning. On a project, feel free to say something you like about it and offer suggestions, but do <strong>not</strong> be rude or condescending.
+                  Everyone on CloverCode is learning. On a project, feel free to say something you like about it and offer suggestions, but do <strong>not</strong> be rude or condescending.
                 </p>
                 <ul>
                   <li>For example, instead of: "There are so many things wrong with your project: ..."</li>
@@ -862,7 +862,7 @@ export default function Project() {
 
                 <h3 id="1gc-appropriate">Keep all language appropriate for all ages.</h3>
                 <p>
-                  Do <strong>not</strong> use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on __NAME__, including but not limited to:
+                  Do <strong>not</strong> use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on CloverCode, including but not limited to:
                 </p>
                 <ul>
                   <li>Usernames</li>
@@ -881,7 +881,7 @@ export default function Project() {
                   <li>Phone numbers</li>
                   <li>Addresses</li>
                   <li>Hometowns</li>
-                  <li>Any other details that may reveal details about you outside of __NAME__.</li>
+                  <li>Any other details that may reveal details about you outside of CloverCode.</li>
                 </ul>
 
                 <h3 id="1gc-divisive">Stay away from divisive and inflammatory topics.</h3>
@@ -892,8 +892,8 @@ export default function Project() {
                   <li>Do <strong>not</strong> post projects, discussions, or any other content that may create heated debates about inflammatory topics.</li>
                   <li>If you encounter an inflammatory post, do <strong>not</strong> engage with it; simply flag it and move on.</li>
                 </ul>
-                <p>Religious expression is allowed on __NAME__; just remember to be respectful about it.</p>
-                
+                <p>Religious expression is allowed on CloverCode; just remember to be respectful about it.</p>
+
                 <h2 id="2dg">2. Discussion Guidelines</h2>
 
                 <h3 id="2dg-respectful">Keep all discussions respectful.</h3>
@@ -924,7 +924,7 @@ export default function Project() {
                 <p>
                   When making a suggestion, you may link to an example project or tutorial if it is relevant to the discussion; this does not count as unsolicited advertising. Do not use these exceptions as an excuse to spam or repeatedly promote your content.
                 </p>
-                
+
                 <h2 id="3pg">3. Project Guidelines</h2>
 
                 <h3 id="3pg-respectful">Keep all projects respectful.</h3>
@@ -934,12 +934,12 @@ export default function Project() {
                 <p>
                   Plagiarism is the act of misrepresenting someone else's work as your own. This includes:
                 </p>
-                  <ul>
-                    <li>Copying code from another project without proper attribution</li>
-                    <li>Copying code from a community-made tutorial in this site without proper attribution</li>
-                    <li>Copying code from a third-party source without proper attribution or without accordance with its license</li>
-                    <li>Using AI-generated content without proper attribution (see <a href="#5ai">5. AI Content</a>)</li>
-                  </ul>
+                <ul>
+                  <li>Copying code from another project without proper attribution</li>
+                  <li>Copying code from a community-made tutorial in this site without proper attribution</li>
+                  <li>Copying code from a third-party source without proper attribution or without accordance with its license</li>
+                  <li>Using AI-generated content without proper attribution (see <a href="#5ai">5. AI Content</a>)</li>
+                </ul>
                 <p>
                   This site has a dedicated feature ("Spin-offs") for creating new projects based on existing ones. If you want to build on someone else's project, use the spin-off feature instead of copying their code.
                 </p>
