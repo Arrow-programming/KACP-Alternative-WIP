@@ -39,6 +39,27 @@ function toSingleHtml(code) {
 </html>`;
 }
 
+function getJsSource(code) {
+  if (typeof code === "string") return code;
+  if (code?.format === "pjs" && typeof code.source === "string") return code.source;
+  if (code?.format === "single" && typeof code.source === "string") {
+    const scriptMatch = [...code.source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].at(-1);
+    if (!scriptMatch) return code.source;
+
+    const wrappedCode = scriptMatch[1].trim();
+    const pjsMatch = wrappedCode.match(/^const\s+Program\s*=\s*\(\)\s*=>\s*\{([\s\S]*)\};\s*try\s*\{\s*runPJS\(Program\);/);
+    if (pjsMatch) return pjsMatch[1].trim();
+    return wrappedCode;
+  }
+  return sampleP5;
+}
+
+function isPjsCode(code) {
+  return code?.format === "pjs"
+    || (code?.format === "single" && typeof code.source === "string"
+      && (/processing\.js/.test(code.source) || /runPJS\(Program\)/.test(code.source)));
+}
+
 const sampleP5 = `// you can load fonts using "///font:font name" (case sensitive).
 // ANY font from Google Fonts is supported.
 ///font:Jura
@@ -64,8 +85,12 @@ function draw() {
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
   const { session } = useAuth();
   const navigate = useNavigate();
+  const projectType = project?.type ?? (isPjsCode(project?.code) ? "js" : "html");
   const [savingProject, setSavingProject] = useState(false);
-  const [editedSource, setEditedSource] = useState(project?.type === "js" ? (project?.code ?? sampleP5) : toSingleHtml(project?.code));
+  const initialEditedSource = projectType === "js"
+    ? getJsSource(project.code)
+    : toSingleHtml(project?.code);
+  const [editedSource, setEditedSource] = useState(initialEditedSource);
   const editorReady = Boolean(project);
   const [editorTitle, setEditorTitle] = useState(project?.title ?? "New Project");
   const previewRef = useRef(null);
@@ -75,12 +100,16 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   
   const liveCode = {
     format: 'single',
-    source: project?.type === "js" ? buildJs(400, 400, editorTitle, editedSource) : editedSource
+    source: projectType === "js" ? buildJs(400, 400, editorTitle, editedSource) : editedSource
   };
 
   useEffect(() => {
     setEditorTitle(project?.title || "New Project");
   }, [project?.title]);
+
+  useEffect(() => {
+    setEditedSource(projectType === "js" ? getJsSource(project.code) : toSingleHtml(project?.code));
+  }, [project?.id, projectType, project?.code]);
 
   function restartProgram() {
     // When the restart button is clicked, run this
@@ -91,7 +120,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     return saveProgram({
       session, project, supabase,
 
-      previewRef, editorTitle, liveCode, shouldSaveAsSpinOff: spinoff,
+      previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
 
       setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, hostDataUrl, navigate, setEditorTitle,
     });
@@ -112,7 +141,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   return (
     <div>
       <Heading project={project} />     
-      <Workspace type={project.type ?? "html"} data={getWorkspaceData()} />
+      <Workspace type={projectType} data={getWorkspaceData()} />
       <ActionBar data={getActionBarData()} />
       {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
       {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}

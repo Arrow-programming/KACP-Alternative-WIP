@@ -2,9 +2,11 @@
 import CodeMirror from '@uiw/react-codemirror';
 import SandboxPreview from '../SandboxPreview';
 import { html as htmlLang } from '@codemirror/lang-html';
+import { javascript } from '@codemirror/lang-javascript';
 
 export default function Workspace({ type, data }) {
   const editorTitle = data.editorTitle;
+  const setEditorTitle = data.setEditorTitle;
   const editorReady = data.editorReady;
   const editedSource = data.editedSource;
 
@@ -34,7 +36,7 @@ export default function Workspace({ type, data }) {
         <CodeMirror
           value={editedSource}
           height="55vh"
-          extensions={[htmlLang()]}
+          extensions={[type === "js" ? javascript() : htmlLang()]}
           editable={editorReady}
           onChange={value => {
             setEditedSource(value);

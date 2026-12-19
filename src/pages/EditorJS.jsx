@@ -71,7 +71,6 @@ export default function EditorJS() {
 
   return (
     <main className="project-page">
-      <h1>NOTE: the save button does NOT function properly at this moment.</h1>
       <CodeEditor project={project} setProject={setProject} currentUserId={session?.user.id} openHelpRequests={false} />
     </main>
   );
