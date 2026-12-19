@@ -9,6 +9,7 @@ export default async function saveProgram(data) {
   const previewRef = data.previewRef;
   const editorTitle = data.editorTitle;
   const liveCode = data.liveCode;
+  const editedSource = data.editedSource;
   const shouldSaveAsSpinOff = data.shouldSaveAsSpinOff;
 
   // Functions
@@ -19,6 +20,13 @@ export default async function saveProgram(data) {
   const hostDataUrl = data.hostDataUrl;
   const navigate = data.navigate;
   const setEditorTitle = data.setEditorTitle;
+  const projectType = project.type
+    ?? (project.code?.format === 'pjs'
+      || (project.code?.format === 'single'
+        && typeof project.code.source === 'string'
+        && (/processing\.js/.test(project.code.source) || /runPJS\(Program\)/.test(project.code.source)))
+      ? 'js'
+      : 'html');
 
 
   if (!session) {
@@ -39,8 +47,10 @@ export default async function saveProgram(data) {
     if (!capturedThumbnail) throw new Error('Could not capture the program preview.');
     const thumbnail = await hostDataUrl('thumbnails', capturedThumbnail);
     let title = editorTitle.trim() || project.title;
-    
-    const code = { ...liveCode, thumbnail };
+
+    const code = projectType === 'js'
+      ? { format: 'pjs', source: editedSource, thumbnail }
+      : { ...liveCode, thumbnail };
 
     if (shouldSaveAsSpinOff) {
       setSaveProjectError('');
@@ -89,7 +99,7 @@ export default async function saveProgram(data) {
       if (!data) throw new Error('The program was not saved. You may not have permission to edit it.');
     }
 
-    setProject(current => ({ ...current, title, code }));
+    setProject(current => ({ ...current, title, code, type: projectType }));
     setSaveProjectStatus('Saved!');
   } catch (saveError) {
     console.log(saveError);

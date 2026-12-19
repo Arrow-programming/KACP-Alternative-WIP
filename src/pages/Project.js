@@ -53,6 +53,7 @@ function isProjectRecord(value) {
   if (typeof project.author_id !== 'string' || typeof project.is_published !== 'boolean') return false;
   if (!project.code || typeof project.code !== 'object') return false;
   const code = project.code;
+  if (code.format === 'pjs') return typeof code.source === 'string';
   if (code.format === 'single') return typeof code.source === 'string';
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
 }

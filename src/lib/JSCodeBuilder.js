@@ -11,9 +11,9 @@
 */
 export default function buildJs(width, height, title, baseCode) {
     const baseURL = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
-    console.log(baseURL);
+    // console.log(baseURL);
 
-    console.log("[JS Editor] checking for imports...");
+    // console.log("[JS Editor] checking for imports...");
     
     let useLegacyRenderer = false;
 
@@ -64,7 +64,7 @@ export default function buildJs(width, height, title, baseCode) {
 
     // pjs code requires different imports, a premade canvas element, and some backend wrapping
     if (useLegacyRenderer) {
-        console.log("[JS Editor] Using legacy (PJS) rendering");
+        // console.log("[JS Editor] Using legacy (PJS) rendering");
 
         imports = `<canvas class="sketch" width="${width}" height="${height}"></canvas>
                          <script type="text/javascript" src="${baseURL}/processing.js"></script>
@@ -80,7 +80,7 @@ export default function buildJs(width, height, title, baseCode) {
     }
 
     if (fontNames.length > 0) {
-        console.log(`[JS Editor] Loading fonts: ${fontNames.join(", ")}`);
+        // console.log(`[JS Editor] Loading fonts: ${fontNames.join(", ")}`);
         const linkArg = `family=${fontNames.map((n) => n.split(" ").join("+")).join("&family=")}`;
 
         imports += `
