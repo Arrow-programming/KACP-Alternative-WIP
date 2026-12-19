@@ -211,7 +211,7 @@ export default function Profile() {
             <RoleBadges roles={profile.project_moderators} />
           </h1>
             {profile.bio && <p className="profile-bio">{profile.bio}</p>}
-          {/*<SubscribeButton session={session} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />*/}
+          <SubscribeButton session={session} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
           </div>
           {session?.user.id === profile.id &&
             <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
