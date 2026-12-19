@@ -5,16 +5,62 @@ import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 
+
+function SubscribeButton ({session, subscribed, subscribers, handleSubscribe}) {
+  const [isHovered, setIsHovered] = useState(false);
+
+  return (
+    <button 
+      className="button-primary profile-subscribe"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      disabled={subscribed}
+      onClick={handleSubscribe}>
+        {isHovered ? "Subscribe" : "Subscribers • " + subscribers}
+      </button>
+  );
+}
+
+
 export default function Profile() {
   const { id } = useParams()
   const { session } = useAuth()
   const [profile, setProfile] = useState(null)
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
+  const [subscribers, setSubscribers] = useState(0)
+  const [subscribed, setSubscribed] = useState(false)
   const [error, setError] = useState('')
   const [loadedId, setLoadedId] = useState()
-  const [projectTab, setProjectTab] = useState('all');
-  const [starredProjects, setStarredProjects] = useState([]);
+  const [projectTab, setProjectTab] = useState('all')
+  const [starredProjects, setStarredProjects] = useState([])
+
+
+  async function handleSubscribe () {
+    if (!session) {
+      alert('You must be logged in to subscribe.')
+      return
+    }
+
+    if (session?.user.id === profile?.id) {
+      alert('You cannot subscribe to your own profile.')
+      return
+    }
+
+    /*try {
+      const { data, error: subscribeError } = await supabase.rpc('subscribe_to_profile', {
+        subscriber_id: session.user.id,
+        profile_id: profile.id
+      })
+      data && setSubscribers(data.subscriber_count)
+      data && setSubscribed(data.is_subscribed)
+      subscribeError && setError(subscribeError.message)
+      // Also need to add the profile's ID to the session user's profile so they can keep
+      // track of who they are subscribed to.
+    } catch (error) {
+      setError('Failed to subscribe.')
+    }*/
+  }
 
   useEffect(() => {
     let active = true;
@@ -49,6 +95,10 @@ export default function Profile() {
         }
 
         setProfile(data)
+
+        //let subscriber_ids = profile?.subscribers ?? [];
+        //setSubscribed(subscriber_ids.includes(session?.user.id))
+        //setSubscribers(subscriber_ids.length ?? 0);
 
         let projectData, projectError;
 
