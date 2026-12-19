@@ -86,10 +86,8 @@ function escapeHtml(text) {
 /**
  * Parses user code, determines what needs to be imported, and returns both code and imports wrapped
  * in an html document.
- * @param {number} width The width of the canvas. Only applies to PJS programs, since p5 programs
- *      create their own canvas.
- * @param {number} height The height of the canvas. Only applies to PJS programs, since p5 programs
- *      create their own canvas.
+ * @param {number} width The configured canvas width.
+ * @param {number} height The configured canvas height.
  * @param {string} title The program title.
  * @param {string} baseCode The base code.
  * @returns {string}
@@ -131,8 +129,9 @@ export default function buildJs(width, height, title, baseCode) {
 
     let imports =
         `<script src="https://cdn.jsdelivr.net/npm/p5@2.3.0/lib/p5.min.js"></script>`;
+        
     let codeWithBackend = String(baseCode ?? '');
-
+    
     // pjs code requires different imports, a premade canvas element, and some backend wrapping
     if (useLegacyRenderer) {
         imports = `<canvas class="sketch" width="${width}" height="${height}"></canvas>
@@ -146,6 +145,17 @@ export default function buildJs(width, height, title, baseCode) {
         } catch (err) {
             console.error(err);
         }`;
+    } else {
+        codeWithBackend = `(() => {
+            const originalCreateCanvas = p5.prototype.createCanvas;
+            let configuredCanvas = false;
+            p5.prototype.createCanvas = function (...args) {
+                if (configuredCanvas) return originalCreateCanvas.apply(this, args);
+                configuredCanvas = true;
+                return originalCreateCanvas.call(this, ${width}, ${height}, ...args.slice(2));
+            };
+        })();
+        ${baseCode}`;
     }
 
     if (fontNames.length > 0) {
@@ -168,9 +178,16 @@ export default function buildJs(width, height, title, baseCode) {
         <title>${escapeHtml(title)}</title>
 
         <style>
+            html {
+                width: 100%;
+                height: 100%;
+            }
+
             body {
                 margin: 0;
                 padding: 0;
+                width: 100%;
+                height: 100%;
                 overflow: hidden;
                 width: 100vw;
                 height: 100vh;

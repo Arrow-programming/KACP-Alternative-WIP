@@ -21,7 +21,17 @@ function addToHead(source, content) {
 }
 
 const SandboxPreview = forwardRef(function SandboxPreview(
-  { html, css, js, format, source, captureEnabled = false },
+  {
+    html,
+    css,
+    js,
+    format,
+    source,
+    captureEnabled = false,
+    scaleCanvasToFit = false,
+    viewportWidth = 480,
+    viewportHeight = 480,
+  },
   ref,
 ) {
   const captureScript = `<script>
@@ -34,11 +44,23 @@ window.addEventListener('message', async event => {
     const height = window.innerHeight || 450;
     const thumbnail = document.createElement('canvas');
     thumbnail.width = 480;
-    thumbnail.height = 270;
+    thumbnail.height = 480;
     const context = thumbnail.getContext('2d');
     if (!context) throw new Error('Could not create a thumbnail image.');
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, thumbnail.width, thumbnail.height);
+
+    const drawContained = source => {
+      const scale = Math.min(thumbnail.width / source.width, thumbnail.height / source.height);
+      const drawWidth = source.width * scale;
+      const drawHeight = source.height * scale;
+      context.drawImage(
+        source,
+        0, 0, source.width, source.height,
+        (thumbnail.width - drawWidth) / 2, (thumbnail.height - drawHeight) / 2,
+        drawWidth, drawHeight
+      );
+    };
 
     // Canvas programs (Processing.js style): if one canvas fills most of the
     // page, copy it directly. html2canvas only sees a canvas at one instant
@@ -51,16 +73,7 @@ window.addEventListener('message', async event => {
       .sort((a, b) => b.rect.width * b.rect.height - a.rect.width * a.rect.height)[0];
     if (bigCanvas) {
       try {
-        const canvas = bigCanvas.canvas;
-        const aspect = thumbnail.width / thumbnail.height;
-        const cropWidth = Math.min(canvas.width, canvas.height * aspect);
-        const cropHeight = Math.min(canvas.height, canvas.width / aspect);
-        context.drawImage(
-          canvas,
-          (canvas.width - cropWidth) / 2, (canvas.height - cropHeight) / 2,
-          cropWidth, cropHeight,
-          0, 0, thumbnail.width, thumbnail.height
-        );
+        drawContained(bigCanvas.canvas);
         drewCanvas = true;
       } catch (canvasError) {
         drewCanvas = false;
@@ -85,15 +98,7 @@ window.addEventListener('message', async event => {
         windowHeight: height
       });
       if (!source.width || !source.height) throw new Error('The program has nothing to capture.');
-      const aspect = thumbnail.width / thumbnail.height;
-      const cropWidth = Math.min(source.width, source.height * aspect);
-      const cropHeight = Math.min(source.height, source.width / aspect);
-      context.drawImage(
-        source,
-        (source.width - cropWidth) / 2, (source.height - cropHeight) / 2,
-        cropWidth, cropHeight,
-        0, 0, thumbnail.width, thumbnail.height
-      );
+      drawContained(source);
     }
     parent.postMessage({ type: 'kacl:thumbnail', requestId, data: thumbnail.toDataURL('image/jpeg', 0.68) }, '*');
   } catch (error) {
@@ -126,7 +131,7 @@ window.addEventListener('message', async event => {
       captureFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
       captureFrame.setAttribute('aria-hidden', 'true');
       captureFrame.tabIndex = -1;
-      captureFrame.style.cssText = 'position:fixed;left:0;top:0;z-index:-1;width:800px;height:450px;border:0;opacity:0;pointer-events:none';
+      captureFrame.style.cssText = `position:fixed;left:0;top:0;z-index:-1;width:${viewportWidth}px;height:${viewportHeight}px;border:0;opacity:0;pointer-events:none`;
       captureFrame.src = captureUrl;
       document.body.appendChild(captureFrame);
 
@@ -187,14 +192,19 @@ window.addEventListener('message', async event => {
         captureFrame.remove();
       }
     },
-  }), [captureEnabled, captureScript, css, html, isSingleFile, js, source]);
+  }), [captureEnabled, captureScript, css, html, isSingleFile, js, source, viewportHeight, viewportWidth]);
 
   return (
     <iframe
       title="Project preview"
       sandbox="allow-scripts allow-same-origin"
       srcDoc={doc}
-      style={{ width: '100%', height: '100%', border: 0, background: '#fff' }}
+      style={{
+        width: scaleCanvasToFit ? '100%' : viewportWidth,
+        height: scaleCanvasToFit ? '100%' : viewportHeight,
+        border: 0,
+        background: '#fff',
+      }}
     />
   );
 });

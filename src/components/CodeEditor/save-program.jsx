@@ -1,6 +1,5 @@
-
 import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../../lib/project-storage';
-
+import { getCanvasDimension } from '../../lib/canvasDimensions';
 export default async function saveProgram(data) {
 
   const session = data.session;
@@ -24,6 +23,7 @@ export default async function saveProgram(data) {
   const navigate = data.navigate;
   const setEditorTitle = data.setEditorTitle;
   const projectType = project.type
+
     ?? (project.code?.format === 'multifile'
       ? 'html'
       : project.code?.format === 'pjs'
@@ -33,6 +33,8 @@ export default async function saveProgram(data) {
         ? 'js'
         : 'html');
 
+  const canvasWidth = getCanvasDimension(project.code?.canvasWidth);
+  const canvasHeight = getCanvasDimension(project.code?.canvasHeight);
 
   if (!session) {
     setSaveProjectError('Sign in before saving this program.');
@@ -54,15 +56,17 @@ export default async function saveProgram(data) {
     let title = editorTitle.trim() || project.title;
 
     const code = projectType === 'js'
-      ? { format: 'pjs', source: editedSource, thumbnail }
+      ? { format: 'pjs', source: editedSource, thumbnail, canvasWidth, canvasHeight }
       : Array.isArray(editedFiles) && editedFiles.length > 0
         ? {
             format: 'multifile',
             entry: entryFile,
             files: editedFiles.map(file => ({ name: file.name, content: file.content })),
             thumbnail,
+            canvasWidth,
+            canvasHeight,
           }
-        : { ...liveCode, thumbnail };
+        : { ...liveCode, thumbnail, canvasWidth, canvasHeight };
 
     async function createProject(fields) {
       const id = crypto.randomUUID();
@@ -79,7 +83,7 @@ export default async function saveProgram(data) {
       }
       navigate(`/project/${created.id}`);
     }
-
+    
     if (shouldSaveAsSpinOff) {
       setSaveProjectError('');
       if (/^Spin-off of "(.*)"$/.test(project.title)) title = project.title;

@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase';
 import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
 import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
+import { getCanvasDimension, isValidCanvasDimension, MAX_CANVAS_DIMENSION } from '../lib/canvasDimensions';
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
@@ -88,6 +89,7 @@ export default function Project() {
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
   const [commentSort, setCommentSort] = useState('recent');
   const [commentText, setCommentText] = useState('');
+  const [replyText, setReplyText] = useState('');
   const [replyTo, setReplyTo] = useState(null);
   const [discussionActionError, setDiscussionActionError] = useState('');
   const [discussionRefresh, setDiscussionRefresh] = useState(0);
@@ -101,6 +103,8 @@ export default function Project() {
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
+  const [settingCanvasWidth, setSettingCanvasWidth] = useState('400');
+  const [settingCanvasHeight, setSettingCanvasHeight] = useState('400');
   const [settingSaving, setSettingSaving] = useState(false);
   const [settingDeleting, setSettingDeleting] = useState(false);
   const [settingError, setSettingError] = useState('');
@@ -356,14 +360,14 @@ export default function Project() {
     }
   }
 
-  async function submitComment(event) {
+  async function submitComment(event, isReply = false) {
     event.preventDefault();
     if (!session) {
       await startDiscussionSignIn();
       return;
     }
 
-    const body = commentText.trim();
+    const body = (isReply ? replyText : commentText).trim();
     if (!body) return;
     setSubmittingComment(true);
     setDiscussionActionError('');
@@ -372,16 +376,22 @@ export default function Project() {
       const { error: insertError } = await supabase.from('project_comments').insert({
         project_id: project.id,
         author_id: session.user.id,
-        parent_id: replyTo?.id ?? null,
-        category: replyTo?.category ?? (discussionTab === 'tips_thanks' ? 'tips' : discussionTab),
+        parent_id: isReply ? replyTo?.id ?? null : null,
+        category: isReply && replyTo
+          ? replyTo.category
+          : discussionTab === 'tips_thanks' ? 'tips' : discussionTab,
         body,
       });
 
       if (insertError) {
         setDiscussionActionError(insertError.message);
       } else {
-        setCommentText('');
-        setReplyTo(null);
+        if (isReply) {
+          setReplyText('');
+          setReplyTo(null);
+        } else {
+          setCommentText('');
+        }
         setDiscussionRefresh(version => version + 1);
       }
     } catch (insertError) {
@@ -499,13 +509,14 @@ export default function Project() {
       return;
     }
     setReplyTo(comment);
-    setCommentText('');
+    setReplyText('');
   }
 
   function openHelpRequests() {
     setDiscussionTab('help');
     setReplyTo(null);
     setCommentText('');
+    setReplyText('');
     setDiscussionActionError('');
     window.requestAnimationFrame(() => {
       discussionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -515,6 +526,8 @@ export default function Project() {
   function openSettings() {
     setSettingTitle(project.title);
     setSettingPublished(project.is_published);
+    setSettingCanvasWidth(String(getCanvasDimension(project.code?.canvasWidth)));
+    setSettingCanvasHeight(String(getCanvasDimension(project.code?.canvasHeight)));
     setSettingError('');
     setSettingOpen(true);
   }
@@ -531,13 +544,23 @@ export default function Project() {
       return;
     }
 
+    if (!isValidCanvasDimension(settingCanvasWidth) || !isValidCanvasDimension(settingCanvasHeight)) {
+      setSettingError(`Canvas width and height must be whole numbers from 1 to ${MAX_CANVAS_DIMENSION}px.`);
+      return;
+    }
+
     const title = settingTitle.trim() || project.title;
+    const code = {
+      ...project.code,
+      canvasWidth: Number(settingCanvasWidth),
+      canvasHeight: Number(settingCanvasHeight),
+    };
     setSettingSaving(true);
     setSettingError('');
 
     try {
       const { data, error: updateError } = await supabase.from('projects')
-        .update({ title, is_published: settingPublished })
+        .update({ title, is_published: settingPublished, code })
         .eq('id', project.id)
         .eq('author_id', session.user.id)
         .select('id,title,is_published')
@@ -546,7 +569,7 @@ export default function Project() {
       if (updateError) throw new Error(updateError.message);
       if (!data) throw new Error('The project settings could not be saved.');
 
-      setProject(current => ({ ...current, title: data.title, is_published: data.is_published }));
+      setProject(current => ({ ...current, title: data.title, is_published: data.is_published, code }));
       setSettingOpen(false);
     } catch (saveError) {
       setSettingError(saveError instanceof Error ? saveError.message : String(saveError));
@@ -655,7 +678,7 @@ export default function Project() {
             </div>
 
             {currentUserId === project.author_id ? (
-              <form className="project-settings-form" onSubmit={saveSettings}>
+              <form className="project-settings-form" onSubmit={saveSettings} noValidate>
                 <label htmlFor="project-settings-name">Project title</label>
                 <input
                   id="project-settings-name"
@@ -664,6 +687,40 @@ export default function Project() {
                   onChange={event => setSettingTitle(event.target.value)}
                   disabled={settingSaving}
                 />
+
+                <div className="project-settings-dimensions">
+                  <label htmlFor="project-settings-canvas-width">
+                    Canvas width
+                    <input
+                      id="project-settings-canvas-width"
+                      type="number"
+                      min="1"
+                      max={MAX_CANVAS_DIMENSION}
+                      step="1"
+                      required
+                      value={settingCanvasWidth}
+                      onChange={event => setSettingCanvasWidth(event.target.value)}
+                      disabled={settingSaving}
+                    />
+                  </label>
+                  <label htmlFor="project-settings-canvas-height">
+                    Canvas height
+                    <input
+                      id="project-settings-canvas-height"
+                      type="number"
+                      min="1"
+                      max={MAX_CANVAS_DIMENSION}
+                      step="1"
+                      required
+                      value={settingCanvasHeight}
+                      onChange={event => setSettingCanvasHeight(event.target.value)}
+                      disabled={settingSaving}
+                    />
+                  </label>
+                </div>
+                <p className="project-settings-dimensions-note">
+                  Sets the JS canvas size or the HTML preview viewport.
+                </p>
 
                 <label className="project-settings-visibility">
                   <span>
@@ -768,6 +825,7 @@ export default function Project() {
                       setCommentSort('recent');
                       setReplyTo(null);
                       setCommentText('');
+                      setReplyText('');
                       setDiscussionActionError('');
                     }}
                     role="tab"
@@ -782,10 +840,8 @@ export default function Project() {
                 {discussionError && <p className="discussion-error" role="alert">{discussionError}</p>}
                 {moderatorError && <p className="discussion-error" role="alert">Moderator check failed: {moderatorError}</p>}
                 {session
-                  ? replyTo
-                    ? null
-                    : (discussionTab !== 'help' || canStartHelpRequest)
-                      ? <Comment
+                  ? (discussionTab !== 'help' || canStartHelpRequest)
+                    ? <Comment
                         profile={profile}
                         comment={{ author_id: session.user.id }}
                         isForm
@@ -837,15 +893,15 @@ export default function Project() {
                           editingCommentText={editingCommentText}
                           submittingEdit={submittingEdit}
                           replyToId={replyTo?.id}
-                          replyText={commentText}
+                          replyText={replyText}
                           replyAvatarUrl={session?.user.user_metadata?.avatar_url || session?.user.user_metadata?.picture}
                           submittingReply={submittingComment}
                           onReply={replyToComment}
-                          onReplyTextChange={setCommentText}
-                          onReplySubmit={submitComment}
+                          onReplyTextChange={setReplyText}
+                          onReplySubmit={event => submitComment(event, true)}
                           onReplyCancel={() => {
                             setReplyTo(null);
-                            setCommentText('');
+                            setReplyText('');
                           }}
                           onVote={voteOnComment}
                           onDelete={deleteComment}

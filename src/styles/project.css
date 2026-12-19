@@ -100,9 +100,19 @@
 
 .project-workspace {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--preview-width, 1fr));
   align-items: stretch;
   gap: 14px;
+}
+
+.project-workspace.wide-canvas-workspace {
+  overflow-x: auto;
+  grid-template-columns: minmax(520px, 1fr) var(--preview-width);
+  scroll-snap-type: x proximity;
+}
+
+.wide-canvas-workspace > .workspace-panel {
+  scroll-snap-align: start;
 }
 
 .project-editor-panel {
@@ -485,8 +495,6 @@
 }
 
 .project-editor-panel .cm-editor {
-  min-height: 360px;
-  max-height: 520px;
   font-size: 13px;
   /* dark theme messes with code editor theme. */
   /* this prevents that. reading light gray on white sucks. */
@@ -623,6 +631,37 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font: inherit;
+}
+
+.project-settings-dimensions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.project-settings-dimensions label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-settings-dimensions input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.project-settings-dimensions-note {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .project-settings-visibility {
@@ -875,7 +914,17 @@
 .preview-frame {
   flex: 1;
   min-height: 430px;
+  height: var(--preview-height, 430px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
   background: #fff;
+}
+
+.preview-frame.preview-frame-pjs {
+  height: auto;
+  aspect-ratio: var(--preview-aspect-ratio);
 }
 
 .preview-frame iframe {
