@@ -116,7 +116,7 @@ function Nav() {
   return (
     <>
       <header className="site-header">
-        <Link className="brand" to="/">KACL</Link>
+        <Link className="brand" to="/">CloverCode</Link>
         <nav className="site-nav" aria-label="Main navigation">
           <Link to="/">Browse</Link>
           <button
@@ -250,7 +250,7 @@ function Footer() {
 
       <div id = "footer-flexbox">
       <p>
-        <strong>KACL</strong> — Open-source community coding platform (
+        <strong>CloverCode</strong> — Open-source community coding platform (
           <a 
             href = "https://opensource.org/license/mit"
             target="_blank"
