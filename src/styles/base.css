@@ -59,6 +59,8 @@
 
 * {
   box-sizing: border-box;
+}
+*:not(.cm-editor, .cm-editor *) {
   /* transition for light/dark mode */
   transition:
     background-color .4s cubic-bezier(.4, 0, .2, 1),
