@@ -50,7 +50,7 @@ export default function Comment({
         <header className="comment-header">
           {!isForm && (
             <div className="comment-info">
-              <Link to={`/profile/${comment.authorId}`}>
+              <Link to={`/profile/${comment.author_id}`}>
                 {profile?.username || 'Member'}
                 <RoleBadges roles={profile?.project_moderators} />
               </Link>
