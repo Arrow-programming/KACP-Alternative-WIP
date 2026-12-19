@@ -20,14 +20,6 @@ export function AuthProvider({ children }) {
 export const signIn = (provider) =>
   supabase.auth.signInWithOAuth({
     provider,
-<<<<<<< HEAD
     options: { redirectTo: window.location.origin + import.meta.env.BASE_URL + 'app/' },
   });
 export const signOut = () => supabase.auth.signOut();
-=======
-    options: { 
-      redirectTo: window.location.origin + import.meta.env.BASE_URL,
-    },
-  })
-export const signOut = () => supabase.auth.signOut()
->>>>>>> a7111d6 (refactor nav as a component, fix self-upvoting, incomplete signin)

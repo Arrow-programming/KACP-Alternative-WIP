@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RoleBadges from '../components/RoleBadges';
@@ -50,13 +49,6 @@ function fetchProjectsPage({ page, term, searchType, category, sort }) {
     .order('id', { ascending: true }) // tie-breaker so pages never reshuffle
     .range(from, from + PAGE_SIZE - 1);
 }
-=======
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
-import RoleBadges from '../components/RoleBadges'
-import { supabase } from '../lib/supabase'
-import Nav from '../components/Nav'
->>>>>>> a7111d6 (refactor nav as a component, fix self-upvoting, incomplete signin)
 
 export default function Home() {
   const [projects, setProjects] = useState([]);
@@ -112,9 +104,6 @@ export default function Home() {
   const filtering = term !== '' || category !== 'all';
 
   return (
-    <>
-
-    <Nav />
     <main className="home-page">
         <section className="project-list-section">
           <div className="section-heading">
@@ -210,7 +199,6 @@ export default function Home() {
             })}
           </div>
 
-<<<<<<< HEAD
           {!loading && !error && total > 0 && (
             <nav className="project-pagination" aria-label="Project pages">
               <button
@@ -236,48 +224,3 @@ export default function Home() {
     </main>
   );
 }
-=======
-        </div>
-        {loading && <p className="state-message">Loading…</p>}
-        {error && <p className="state-message state-error" role="alert">{error}</p>}
-        {!loading && !error && projects.length === 0 && (
-          <p className="state-message">No programs.</p>
-        )}
-
-        {!loading && !error && projects.length > 0 && visibleProj.length === 0 && (
-          <p className="state-message">No matching programs.</p>
-        )}
-
-
-        <div className="project-grid">
-          {visibleProj.map(project => {
-            const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles
-            const username = profile?.username || 'Member'
-              return (
-                <article className="project-card" key={project.id}>
-                  <Link
-                    className="project-card-preview"
-                    to={`/project/${project.id}`}
-                    aria-label={project.title}
-                  >
-                    {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
-                  </Link>
-                  <div className="project-card-details">
-                    <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
-                    {profile?.id
-                      ? <Link className="project-card-author" to={`/profile/${profile.id}`}>
-                          {username}
-                          <RoleBadges roles={profile.project_moderators} />
-                        </Link>
-                      : <span className="project-card-author">{username}</span>}
-                  </div>
-                </article>
-              )
-            })}
-          </div>
-        </section>
-      </main>
-    </>
-  )
-}
->>>>>>> a7111d6 (refactor nav as a component, fix self-upvoting, incomplete signin)

@@ -4,7 +4,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import ProfileAvatar from './ProfileAvatar'
 import { useProfileStatus } from '../App'
-import DarkModeBtn from './DarkMode'
+import DarkModeBtn from './DarkModeButton'
 
 export default function Nav() {
   const { session } = useAuth()
