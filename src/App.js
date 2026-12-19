@@ -99,7 +99,7 @@ function Nav() {
 
   return (
     <header className="site-header">
-      <Link className="brand" to="/">KACL</Link>
+      <Link className="brand" to="/">CloverCode</Link>
       <nav className="site-nav" aria-label="Main navigation">
         <Link to="/">Browse</Link>
         <Link className="nav-create" to="/new">New</Link>
@@ -168,7 +168,7 @@ function Footer() {
 
      <footer className="site-footer">
       <p>
-        <strong>KACL</strong> — Open-source community coding platform (MIT License).
+        <strong>CloverCode</strong> — Open-source community coding platform (MIT License).
       </p>
       <p>
         

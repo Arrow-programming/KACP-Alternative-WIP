@@ -5,6 +5,8 @@ import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 
+import pencil from '../assets/pencil.png';
+
 export default function Profile() {
   const { id } = useParams()
   const { session } = useAuth()
@@ -164,7 +166,7 @@ export default function Profile() {
           {/*<SubscribeButton session={session} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />*/}
           </div>
           {session?.user.id === profile.id &&
-            <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
+            <Link className="button-secondary profile-edit-link" to="/profile/edit"><img src={pencil} alt="Edit profile" style={{ width: '20px' }} /></Link>}
         </section>
         <section className="profile-projects">
           <div className="section-heading">
