@@ -1,7 +1,4 @@
 
-import CodeMirror from '@uiw/react-codemirror';
-import { html as htmlLang } from '@codemirror/lang-html';
-
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
@@ -9,7 +6,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import CommentThread from '../CommentThread';
 import MentionTextarea from '../MentionTextarea';
 import ProfileAvatar from '../ProfileAvatar';
-import SandboxPreview from '../SandboxPreview';
 
 import { signIn, useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -18,11 +14,10 @@ import { hostDataUrl } from '../../lib/storage';
 // Components
 import Heading from './Heading';
 import ActionBar from './ActionBar';
+import Workspace from './Workspace';
 
 // Save
-
 import saveProgram from './save-program';
-
 
 function toSingleHtml(code) {
   if (code?.format === 'single') return code?.source;
@@ -79,7 +74,13 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   function getActionBarData () {
     return {
       currentUserId, project, openSettings, openHelpRequests, savingProject, save, editorReady, restartProgram,
-    }
+    };
+  }
+
+  function getWorkspaceData () {
+    return {
+      editorTitle, editorReady, editedSource, setEditedSource, setSaveProjectError, setSaveProjectStatus, previewVersion, previewRef, liveCode,
+    };
   }
 
   return (
@@ -87,46 +88,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       
       <Heading project={project} />     
 
-      <section className="project-workspace" aria-label="Program">
-        <section className="workspace-panel project-editor-panel" aria-label="HTML editor">
-          <div className="panel-heading">
-            <label className="panel-title" htmlFor="project-editor-title">HTML</label>
-            <input
-              id="project-editor-title"
-              className="project-editor-title"
-              aria-label="Saved program title"
-              value={editorTitle}
-              disabled={!editorReady}
-              onChange={event => setEditorTitle(event.target.value)}
-            />
-          </div>
-          <CodeMirror
-            value={editedSource}
-            height="55vh"
-            extensions={[htmlLang()]}
-            editable={editorReady}
-            onChange={value => {
-              setEditedSource(value);
-              setSaveProjectError('');
-              setSaveProjectStatus('');
-            }}
-          />
-        </section>
-
-        <section className="workspace-panel preview-panel" aria-label="Preview">
-          <div className="panel-heading">
-            <div className="panel-title">Preview</div>
-          </div>
-          <div className="preview-frame">
-            <SandboxPreview
-              key={previewVersion}
-              ref={previewRef}
-              {...liveCode}
-              captureEnabled
-            />
-          </div>
-        </section>
-      </section>
+      <Workspace data={ getWorkspaceData() } />
 
       <ActionBar data={ getActionBarData() } />
 
