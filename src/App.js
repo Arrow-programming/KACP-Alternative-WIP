@@ -127,7 +127,7 @@ function Nav() {
       <header className="site-header">
         <Link className="brand" to="/">CloverCode</Link>
         <nav className="site-nav" aria-label="Main navigation">
-          <Link to="/login">Login</Link>
+          {!session && <Link to="/login">Login</Link>}
           <Link to="/">Browse</Link>
           <button
             className="nav-create"
