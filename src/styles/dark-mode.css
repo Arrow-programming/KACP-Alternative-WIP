@@ -16,6 +16,15 @@
   background: rgba(23, 35, 31, .88);
 }
 
+:root.dark .beta-notice {
+  background: #1d3628;
+  color: #d7ecdc;
+}
+
+:root.dark .beta-notice a {
+  color: #9de0b0;
+}
+
 :root.dark .site-nav,
 :root.dark .nav-auth {
   color: var(--dark-muted);

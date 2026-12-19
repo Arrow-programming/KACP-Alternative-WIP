@@ -291,6 +291,13 @@ function AppContent() {
 
   return (
     <>
+      <aside className="beta-notice" aria-label="Website beta notice">
+        You are in a beta version. This website is currently in the process of being migrated to{' '}
+        <a href="https://clovercode.org" target="_blank" rel="noopener noreferrer">
+          clovercode.org
+        </a>
+        .
+      </aside>
       <Nav />
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<Home />} />
