@@ -1,6 +1,6 @@
 import Comment from './Comment';
 import { useState } from 'react';
-import { useProfileStatus } from '../App.js';
+import { useProfileStatus } from '../App.jsx';
 
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
