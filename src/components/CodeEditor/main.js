@@ -9,7 +9,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import CommentThread from '../CommentThread';
 import MentionTextarea from '../MentionTextarea';
 import ProfileAvatar from '../ProfileAvatar';
-import RoleBadges from '../RoleBadges';
 import SandboxPreview from '../SandboxPreview';
 
 import { signIn, useAuth } from '../../lib/AuthContext';
@@ -23,13 +22,13 @@ import RestartButton from './Buttons/RestartButton';
 import SpinoffButton from './Buttons/SpinoffButton';
 import SaveButton from './Buttons/SaveButton';
 
+// Components
+import Heading from './Heading'
+
 // Save
 
 import saveProgram from './save-program';
 
-function getProfile(profiles) {
-  return Array.isArray(profiles) ? profiles[0] : profiles;
-}
 
 function toSingleHtml(code) {
   if (code?.format === 'single') return code?.source;
@@ -49,8 +48,6 @@ function toSingleHtml(code) {
   </body>
 </html>`;
 }
-
-
 
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
   
@@ -98,20 +95,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   return (
     <div>
-      <section className="project-heading">
-        <div>
-          {!project.newly_made && !project.is_published && <span className="unpublished-badge" title="This project is not visible to the public. Go to the settings to publish it!">Unpublished</span>}
-          <h1>{project?.title ?? "New Project"}</h1>
-          <div className="project-above-bar">
-            <Link className="project-byline" to={`/profile/${project?.author_id}`}>
-              {getProfile(project?.profiles)?.username || 'Member'}
-              <RoleBadges roles={getProfile(project?.profiles)?.project_moderators} />
-            </Link>
-            
-          </div>
-          
-        </div>
-      </section>
+      
+      <Heading project={project} />     
 
       <section className="project-workspace" aria-label="Program">
         <section className="workspace-panel project-editor-panel" aria-label="HTML editor">
