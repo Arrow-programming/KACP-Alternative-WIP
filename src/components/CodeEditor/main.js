@@ -79,7 +79,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   function getWorkspaceData () {
     return {
-      editorTitle, editorReady, editedSource, setEditedSource, setSaveProjectError, setSaveProjectStatus, previewVersion, previewRef, liveCode,
+      editorTitle, setEditorTitle, editorReady, editedSource, setEditedSource, setSaveProjectError, setSaveProjectStatus, previewVersion, previewRef, liveCode,
     };
   }
 
