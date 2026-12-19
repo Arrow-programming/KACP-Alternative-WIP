@@ -1,4 +1,12 @@
 (()=>{
+    /**
+     * The names of every JavaScript function that gets disabled.
+     */
+    const disabledFunctions = [
+        "fetch",
+        "fetchLater"
+    ];
+
     // Credit to Bluebird for their thumbnail script
     // https://www.khanacademy.org/computer-programming/spin-off-of-the-thumbnail-script-20/4798504312684544
     window.parent.html2canvas = function() {
@@ -27,8 +35,14 @@
 
     // i'm not even storing what eval normally does
     window.eval = () => {
-        throw new UserJSError(`do you realize how bad eval() is. no. just no.`);
+        throw new UserJSError(`do you realize how bad eval() is?? no. just no.`);
     };
+
+    for (const functionName of disabledFunctions) {
+        window[functionName] = () => {
+            throw new UserJSError(`${functionName}() has been disabled.`);
+        };
+    }
 
     window.UserJSError = UserJSError;
 })();

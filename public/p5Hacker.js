@@ -3,7 +3,7 @@
  */
 (()=>{
     /**
-     * Every p5 method that gets disabled.
+     * The names of every p5 method that gets disabled.
      */
     const disabledMethods = [
         "close",
@@ -83,7 +83,7 @@
 
         for (const methodName of disabledMethods) {
             p5[methodName] = () => {
-                throw new UserJSError(`${methodName}() has been disabled.`);
+                throw new UserJSError(`p5.${methodName}() has been disabled.`);
             };
         }
     };

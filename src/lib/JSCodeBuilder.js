@@ -179,6 +179,9 @@ export function addErrorHandler(str) {
         ${str}
     }
     catch (e) {
+        if (!(e instanceof UserJSError)) {
+            throw e;
+        }
         console.error(\`uncaught error in user code: \\n\${e}\`);
     }`;
     // console.log(s);
