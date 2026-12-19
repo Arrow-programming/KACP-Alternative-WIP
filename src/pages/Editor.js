@@ -1,10 +1,9 @@
-import { useRef, useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
-import CodeEditor from '../components/CodeEditor'
-import { supabase } from '../lib/supabase'
-import { useAuth } from '../lib/AuthContext'
-import { useProfileStatus } from '../App'
-import Nav from '../components/Nav'
+import { useRef, useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import CodeEditor from '../components/CodeEditor/main';
+import { supabase } from '../lib/supabase';
+import { useAuth } from '../lib/AuthContext';
+import { useProfileStatus } from '../App';
 
 const starterHtml = `<!doctype html>
 <html>
