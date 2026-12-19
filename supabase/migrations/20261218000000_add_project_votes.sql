@@ -5,7 +5,7 @@
 alter table public.projects
   add column if not exists vote_count integer not null default 0;
 
-create table public.project_votes (
+create table if not exists public.project_votes (
   project_id uuid not null references public.projects (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
   created_at timestamptz not null default now(),

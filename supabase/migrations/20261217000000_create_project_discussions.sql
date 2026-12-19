@@ -23,7 +23,7 @@ $$;
 revoke all on function public.is_project_moderator() from public, anon, authenticated;
 grant execute on function public.is_project_moderator() to anon, authenticated;
 
-create table public.project_comments (
+create table if not exists public.project_comments (
   id uuid primary key default gen_random_uuid(),
   project_id uuid not null references public.projects (id) on delete cascade,
   author_id uuid not null references public.profiles (id) on delete cascade,
@@ -149,7 +149,7 @@ create trigger project_comments_validate_parent
   for each row
   execute function public.validate_project_comment_parent();
 
-create table public.project_comment_votes (
+create table if not exists public.project_comment_votes (
   comment_id uuid not null references public.project_comments (id) on delete cascade,
   user_id uuid not null references auth.users (id) on delete cascade,
   value smallint not null check (value in (-1, 1)),

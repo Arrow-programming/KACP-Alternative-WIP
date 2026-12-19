@@ -1,4 +1,4 @@
-create table public.project_notifications (
+create table if not exists public.project_notifications (
   id uuid primary key default gen_random_uuid(),
   recipient_id uuid not null references public.profiles (id) on delete cascade,
   actor_id uuid not null references public.profiles (id) on delete cascade,
