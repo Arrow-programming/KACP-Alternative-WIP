@@ -10,7 +10,7 @@ function SubscribeButton ({session, subscribed, subscribers, handleSubscribe}) {
   const [isHovered, setIsHovered] = useState(false);
 
   return (
-    session && <button 
+    <button 
       className="button-primary profile-subscribe"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
