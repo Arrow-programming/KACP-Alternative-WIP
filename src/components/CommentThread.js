@@ -30,6 +30,7 @@ function getProfile(profiles) {
 }
 
 export default function CommentThread({
+  currentProfile,
   comment,
   level = 0,
   rootComment = comment,
@@ -102,6 +103,7 @@ export default function CommentThread({
         <div className="comment-replies">
           {comment.replies.map(reply => (
             <CommentThread
+              currentProfile={currentProfile}
               key={reply.id}
               comment={reply}
               level={level + 1}
@@ -131,8 +133,8 @@ export default function CommentThread({
           ))}
           {replyToId === comment.id && (
             <Comment
-              profile={profile}
-              comment={comment}
+              profile={currentProfile}
+              comment={{ author_id: currentProfile.userId }}
               isForm
               form={{
                 formPrompt: "Comment",
@@ -144,34 +146,6 @@ export default function CommentThread({
                 onTextChange: onReplyTextChange,
                 text: replyText,
                 submitting: submittingReply
-              }}
-              edit={{
-                onEdit,
-                showEdit: comment.author_id === currentUserId,
-                onEditSubmit,
-                onEditTextChange,
-                onEditCancel,
-                submittingEdit,
-                editingCommentId,
-                editingCommentText
-              }}
-              delete={{
-                onDelete,
-                showDelete: isModerator || comment.author_id === currentUserId,
-                deletingCommentId
-              }}
-              vote={{
-                onVote,
-                vote,
-                pendingVoteId,
-                voteCount
-              }}
-              reply={{
-                onReply,
-                rootComment,
-                level,
-                repliesExpanded,
-                setRepliesExpanded
               }}
             />
           )}
