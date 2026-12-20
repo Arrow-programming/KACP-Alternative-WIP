@@ -1,19 +1,4 @@
-/*
-TO ADD LATER:
-drop policy if exists "Project owners can remove contributors"
-on "public"."project_contributors";
 
-drop policy if exists "Contributors can remove themselves"
-on "public"."project_contributors";
-
-create policy "Contributors can remove themselves"
-on "public"."project_contributors"
-to authenticated
-for delete
-using (
-  user_id = (select auth.uid())
-);
-*/
 
 
 export default function CollabButton({ userId, project, openCollab }) {
