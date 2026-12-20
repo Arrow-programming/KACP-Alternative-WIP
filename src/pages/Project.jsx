@@ -8,6 +8,8 @@ import { supabase } from '../lib/supabase';
 import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
 import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
+import FlagButton from '../components/FlagButton'
+import FlagForm from '../components/FlagForm'
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
@@ -104,6 +106,7 @@ export default function Project() {
   const [settingSaving, setSettingSaving] = useState(false);
   const [settingDeleting, setSettingDeleting] = useState(false);
   const [settingError, setSettingError] = useState('');
+  const [flagFormIsOpen, setFlagFormIsOpen] = useState(true);
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -739,6 +742,7 @@ export default function Project() {
               voteCount={project.vote_count ?? 0}
               onVote={voteUpProject}
             />
+            <FlagButton onClick={() => setOpenFlagForm(true)} />
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (
@@ -907,6 +911,7 @@ export default function Project() {
           </div>
         </section>
       )}
+      {flagFormIsOpen && <FlagForm programTitle={project.title} />}
     </main>
   );
 }

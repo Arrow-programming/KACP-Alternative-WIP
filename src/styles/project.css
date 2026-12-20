@@ -460,18 +460,21 @@
   overflow-x: auto;
   border: none;
   margin-bottom: 8px;
+  align-items: stretch;
 }
 
 .project-visitor-actions button {
   margin-top: 10px;
   min-height: 40px;
   font-size: 16px;
+  height: 40px;
 }
 
 .project-star-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  padding: 2rem;
 }
 
 .project-star-icon {
@@ -659,3 +662,51 @@
   tab-size: 2;
 }
 
+.project-flag-button {
+  background-color: rgb(183, 0, 0);
+  color: white;
+
+  border-radius: var(--radius);
+  outline: none;
+  border: none;
+  padding: 1em 1em;
+
+  font-weight: bold;
+
+  transition: 300ms all;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.project-flag-button:hover {
+  background-color: rgb(217, 0, 0);
+}
+.project-flag-button:active {
+  background-color: rgb(151, 0, 0);
+}
+.flag-form-cover {
+  position: fixed;
+  top: 0;
+  left: 0;
+  
+  width: 100vw;
+  height: 100vh;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background: rgba(0, 0, 0, 0.6);
+}
+.flag-form {
+  background-color: var(--bg);
+  color: var(--subtle);
+  
+  border-radius: var(--radius);
+  
+  padding: 2rem;
+
+  /* z-index: 120; */
+  overflow: hidden;
+}
