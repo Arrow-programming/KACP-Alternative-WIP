@@ -24,7 +24,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/lib/AuthContext.js'],
+    files: ['src/lib/AuthContext.jsx', 'src/App.jsx', 'src/components/CodeEditor/Heading.jsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },

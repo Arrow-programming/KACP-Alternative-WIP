@@ -176,9 +176,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
-  background: rgba(226, 226, 226, 0.22);
-  
-  
+  background: var(--tab-idle-bg);
 }
 
 .file-tab {
@@ -187,8 +185,7 @@
   align-items: center;
   max-width: 220px;
   min-height: 25px;
-  
-  background: rgba(226, 226, 226, 0.22);
+  background: var(--tab-idle-bg);
   color: var(--muted);
   transition: 140ms;
   border-top-left-radius: 10px;
@@ -420,7 +417,7 @@
   border: 1px dashed var(--border);
   border-radius: 6px;
   background: var(--surface);
-  color: #737b88;
+  color: var(--muted);
   cursor: pointer;
   font: inherit;
   font-size: 20px;
@@ -545,8 +542,9 @@
   min-width: 0;
   margin-left: auto;
   padding: 5px 8px;
-  border: 1px solid #d5d8dc;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
+  background: var(--surface);
   color: var(--ink);
   font: inherit;
 }
@@ -615,10 +613,23 @@
 
 .project-editor-panel .cm-editor {
   font-size: 13px;
-  /* dark theme messes with code editor theme. */
-  /* this prevents that. reading light gray on white sucks. */
-  /* I'm honestly not sure why the editor doesn't set a color for the base text itself. */
-  color: #232323;
+  /* Text colour comes from the CodeMirror theme (light/dark), set in Workspace.jsx. */
+}
+
+/* Dark editor: keep One Dark's syntax colours but sit on the app's panel colours. */
+:root.dark .project-editor-panel .cm-editor,
+:root.dark .project-editor-panel .cm-editor .cm-gutters {
+  background: var(--dark-surface-code);
+  border-color: var(--dark-border);
+}
+
+:root.dark .project-editor-panel .cm-editor .cm-activeLine,
+:root.dark .project-editor-panel .cm-editor .cm-activeLineGutter {
+  background: rgba(99, 196, 138, .08);
+}
+
+:root.dark .project-editor-panel .cm-editor .cm-gutters {
+  color: var(--dark-subtle);
 }
 
 .project-action-bar {

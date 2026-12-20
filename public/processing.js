@@ -1255,6 +1255,7 @@
     indianred:            "#cd5c5c",
     indigo:               "#4b0082",
     ivory:                "#fffff0",
+    jadegreen:            "#00a86b",
     khaki:                "#f0e68c",
     lavender:             "#e6e6fa",
     lavenderblush:        "#fff0f5",
