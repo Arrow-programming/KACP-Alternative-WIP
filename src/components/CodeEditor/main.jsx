@@ -15,6 +15,7 @@ import { getShaderPassStarter } from '../../lib/shaderProject';
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { uploadDataUrl } from '../../lib/storage';
+import { getCanvasDimension } from '../../lib/canvasDimensions';
 
 // Components
 import Heading from './Heading';
@@ -72,6 +73,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const isShaderMode = project?.type === 'shader' || project?.code?.kind === 'shader';
   const projectType = isShaderMode ? 'shader' : project?.type ?? (isPjsCode(project?.code) ? 'js' : 'html');
   const editorReady = Boolean(project);
+  const canvasWidth = getCanvasDimension(project?.canvas_width ?? project?.code?.canvasWidth);
+  const canvasHeight = getCanvasDimension(project?.canvas_height ?? project?.code?.canvasHeight);
 
   const initialHtmlState = useMemo(() => parseHtmlProjectFiles(project?.code), [project?.code]);
   const [files, setFiles] = useState(initialHtmlState.files);
@@ -128,7 +131,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           : files,
         safePreviewEntry,
       ),
-  }), [editedSource, editorTitle, files, isShaderMode, projectType, safePreviewEntry, shaderFiles]);
+  }), [canvasHeight, canvasWidth, editedSource, editorTitle, files, projectType, safePreviewEntry]);
 
   // Keep local editor state in step with the `project` prop. This runs during render
   // (React's "adjusting state when a prop changes" pattern) instead of in an effect, so
@@ -340,6 +343,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           // JS renderer dropdown state
           jsRenderer,
           changeJsRenderer,
+          canvasWidth,
+          canvasHeight,
         }}
       />
       <ActionBar

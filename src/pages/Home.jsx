@@ -19,7 +19,7 @@ function fetchProjectsPage({ page, term, searchType, category, sort }) {
   const byAuthor = searchType === 'author' && term !== '';
   let query = supabase.from('projects')
     .select(
-      `id,title,created_at,vote_count,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
+      `id,title,created_at,vote_count,tags,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
       { count: 'exact' }
     )
     .eq('is_published', true);
@@ -173,6 +173,11 @@ export default function Home() {
 
               return (
                 <article className="project-card" key={project.id}>
+                  {project.tags && project.tags.toLowerCase() !== 'other' && (
+                    <span className="project-card-tag" title={project.tags}>
+                      {project.tags.toUpperCase()}
+                    </span>
+                  )}
                   <Link
                     className="project-card-preview"
                     to={`/project/${project.id}`}
