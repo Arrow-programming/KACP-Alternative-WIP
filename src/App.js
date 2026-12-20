@@ -1,7 +1,7 @@
 
 import { HashRouter, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from './lib/supabase';
 import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
@@ -66,6 +66,7 @@ function Nav() {
   const userId = session?.user.id;
   const location = useLocation();
   const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const accountMenuRef = useRef(null);
   const notificationBackground = location.pathname === '/notifications'
     ? location.state?.backgroundLocation ??
       { ...location, pathname: '/', search: '', hash: '', state: null }
@@ -122,12 +123,24 @@ function Nav() {
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [newMenuOpen]);
 
+  useEffect(() => {
+    function closeAccountMenu(event) {
+      const menu = accountMenuRef.current;
+      if (menu?.open && !menu.contains(event.target)) {
+        menu.open = false;
+      }
+    }
+
+    document.addEventListener('pointerdown', closeAccountMenu);
+    return () => document.removeEventListener('pointerdown', closeAccountMenu);
+  }, []);
+
   return (
     <>
       <header className="site-header">
         <Link className="brand" to="/">CloverCode</Link>
         <nav className="site-nav" aria-label="Main navigation">
-          <Link to="/login">Login</Link>
+          {!session && <Link to="/login">Login</Link>}
           <Link to="/">Browse</Link>
           <button
             className="nav-create"
@@ -139,7 +152,7 @@ function Nav() {
             New
           </button>
           {session
-            ? <details className="nav-account">
+            ? <details className="nav-account" ref={accountMenuRef}>
                 <summary
                   aria-label="Open account menu"
                   title={profileStatus?.error || undefined}
@@ -239,7 +252,17 @@ function Nav() {
                 }}
               >
                 <strong>JavaScript</strong>
-                <span>Canvas and Processing</span>
+                <span>p5.js canvas</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
+                  nav('/new/pjs');
+                }}
+              >
+                <strong>Khan Processing</strong>
+                <span>KA-compatible Processing.js</span>
               </button>
             </div>
           </section>
@@ -317,6 +340,7 @@ function AppContent() {
         <Route path="/new/html" element={<Editor />} />
         <Route path="/login" element={<Login />} />
         <Route path="/new/js" element={<EditorJS />} />
+        <Route path="/new/pjs" element={<EditorJS renderer="pjs" />} />
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />

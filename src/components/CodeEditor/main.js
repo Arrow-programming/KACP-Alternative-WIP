@@ -13,7 +13,7 @@ import {
 
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
-import { hostDataUrl } from '../../lib/storage';
+import { uploadDataUrl } from '../../lib/storage';
 
 // Components
 import Heading from './Heading';
@@ -258,24 +258,11 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   function save(spinoff = false) {
     return saveProgram({
-      session,
-      project,
-      supabase,
-      previewRef,
-      editorTitle,
-      liveCode,
-      editedSource,
-      editedFiles: projectType === 'html' ? files : undefined,
-      entryFile: projectType === 'html' ? entryFile : undefined,
-      shouldSaveAsSpinOff: spinoff,
-      setSavingProject,
-      setSaveProjectError,
-      setSaveProjectStatus,
-      setProject,
-      editorReady,
-      hostDataUrl,
-      navigate,
-      setEditorTitle,
+      session, project, supabase,
+
+      previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
+
+      setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, navigate, setEditorTitle,
     });
   }
 

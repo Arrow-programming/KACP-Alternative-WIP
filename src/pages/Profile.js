@@ -30,6 +30,23 @@ function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscrib
 }
 
 
+
+// function SubscribeButton ({session, subscribed, subscribers, handleSubscribe}) {
+//   const [isHovered, setIsHovered] = useState(false);
+
+//   return (
+//     <button 
+//       className="button-primary profile-subscribe"
+//       onMouseEnter={() => setIsHovered(true)}
+//       onMouseLeave={() => setIsHovered(false)}
+//       disabled={subscribed}
+//       onClick={handleSubscribe}>
+//         {isHovered ? "Subscribe" : "Subscribers • " + subscribers}
+//       </button>
+//   );
+// }
+
+
 export default function Profile() {
   const { id } = useParams()
   const { session } = useAuth()
@@ -219,12 +236,14 @@ export default function Profile() {
           <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
           <div className="profile-details">
             <h1>
-            {profile.username || 'New creator'}
-            <RoleBadges roles={profile.project_moderators} />
-          </h1>
+              {profile.username || 'New creator'}
+              <RoleBadges roles={profile.project_moderators} />
+            </h1>
             {profile.bio && <p className="profile-bio">{profile.bio}</p>}
-          <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
-          {isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
+            <div className="profile-subscribing">
+              <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
+              {isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
+            </div>
           </div>
           {session?.user.id === profile.id &&
             <Link className="button-secondary profile-edit-link" to="/profile/edit"><img src={pencil} alt="Edit profile" style={{ width: '20px' }} /></Link>}

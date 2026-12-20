@@ -272,17 +272,15 @@
 :root.dark .comments-toolbar,
 :root.dark .comment-composer-label,
 :root.dark .spin-offs-intro > p,
-:root.dark .reply-cancel
+:root.dark .reply-cancel,
+:root.dark .post-composer-main > label,
+:root.dark .post-cancel
 {
   color: var(--dark-ink)
 }
 
 :root.dark .thread-reply-composer-main > label {
   color: var(--dark-ink)
-}
-
-:root.dark .comment-replies {
-  background: var(--dark-surface-hover)
 }
 
 :root.dark #comment-sort {
@@ -307,65 +305,17 @@
   fill: var(--dark-surface)
 }
 
-:root.dark .renderer-select,
-:root.dark .preview-page-select {
+:root.dark .post-composer textarea {
+  background: var(--dark-bg);
   border-color: var(--dark-border);
-  background: var(--dark-surface-code);
   color: var(--dark-ink);
 }
 
-:root.dark .file-tabs-wrapper {
-  border-bottom-color: var(--dark-border);
-  background: var(--dark-surface-code);
+:root.dark .mention-suggestions {
+  background: var(--dark-surface);
 }
 
-:root.dark .file-tab {
-  color: var(--dark-muted);
-}
-
-:root.dark .file-tab:hover {
+:root.dark .mention-suggestions > button:hover {
   background: var(--dark-surface-hover);
   color: var(--dark-ink);
 }
-
-:root.dark .file-tab.is-active {
-  border-color: var(--dark-border);
-  background: var(--dark-surface);
-  color: var(--dark-ink);
-}
-
-:root.dark .file-tab-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.1);
-  color: var(--dark-ink);
-}
-
-:root.dark .file-tab-close:hover {
-  background: rgba(255, 138, 128, 0.18);
-  color: var(--dark-error);
-}
-
-:root.dark .file-tab-add {
-  border-color: var(--dark-border);
-  color: var(--dark-muted);
-}
-
-:root.dark .file-tab-form,
-:root.dark .file-tab-confirm,
-:root.dark .file-tab-error {
-  border-top-color: var(--dark-border);
-  background: var(--dark-surface);
-}
-
-:root.dark .file-tab-input,
-:root.dark .file-tab-rename-input,
-:root.dark .file-tab-cancel,
-:root.dark .file-tab-mini-btn {
-  border-color: var(--dark-border);
-  background: var(--dark-surface-code);
-  color: var(--dark-ink);
-}
-
-:root.dark .file-tab-error {
-  color: var(--dark-error);
-}
-

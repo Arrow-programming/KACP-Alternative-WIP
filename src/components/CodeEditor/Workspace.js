@@ -4,16 +4,7 @@ import SandboxPreview from '../SandboxPreview';
 import { css as cssLang } from '@codemirror/lang-css';
 import { html as htmlLang } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
-import { getFileExtension, getFileKindLabel } from '../../lib/projectFiles';
-
-function getExtensionsForFile(fileName, isJsMode) {
-  if (isJsMode) return [javascript()];
-  const ext = getFileExtension(fileName);
-  if (ext === 'html' || ext === 'htm' || ext === 'svg' || ext === 'xml') return [htmlLang()];
-  if (ext === 'css') return [cssLang()];
-  if (ext === 'js' || ext === 'mjs' || ext === 'cjs' || ext === 'json') return [javascript()];
-  return [];
-}
+import FullscreenButton from './Buttons/FullscreenButton';
 
 export default function Workspace({ type, data }) {
   const {
@@ -342,19 +333,8 @@ export default function Workspace({ type, data }) {
       <section className="workspace-panel preview-panel" aria-label="Preview">
         <div className="panel-heading">
           <div className="panel-title">Preview</div>
-          {!isJsMode && htmlPages.length > 1 && (
-            <select
-              className="preview-page-select"
-              aria-label="Preview HTML file"
-              value={previewEntry}
-              onChange={event => setPreviewEntry(event.target.value)}
-            >
-              {htmlPages.map(page => (
-                <option key={page.name} value={page.name}>
-                  {page.name}
-                </option>
-              ))}
-            </select>
+          {type === "html" && (
+            <FullscreenButton html={editedSource} disabled={!editorReady} />
           )}
         </div>
         <div className="preview-frame">

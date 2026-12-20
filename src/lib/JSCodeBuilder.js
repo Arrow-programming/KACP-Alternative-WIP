@@ -172,10 +172,14 @@ export default function buildJs(width, height, title, baseCode) {
                 margin: 0;
                 padding: 0;
                 overflow: hidden;
+                width: 100vw;
+                height: 100vh;
             }
 
             .sketch {
                 display: block;
+                width: 100vw;
+                height: 100vh;
                 transform-origin: top left;
             }
         </style>
