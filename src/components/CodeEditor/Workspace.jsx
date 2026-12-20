@@ -6,6 +6,7 @@ import { html as htmlLang } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
 import FullscreenButton from './Buttons/FullscreenButton';
 import { getFileExtension, getFileKindLabel } from '../../lib/projectFiles';
+import useEditorTheme from '../../lib/useEditorTheme';
 
 // Picks the CodeMirror language support for a file. Unknown types (txt, md, csv, ...)
 // fall back to plain text instead of being mis-highlighted.
@@ -53,6 +54,7 @@ export default function Workspace({ type, data }) {
     changeJsRenderer,
   } = data;
 
+  const editorTheme = useEditorTheme();
   const isJsMode = type === 'js';
   const canvasWidth = data.canvasWidth ?? 400;
   const canvasHeight = data.canvasHeight ?? 400;
@@ -358,6 +360,7 @@ export default function Workspace({ type, data }) {
           value={editorValue}
           height={`${canvasHeight}px`}
           extensions={editorExtensions}
+          theme={editorTheme}
           editable={editorReady}
           onChange={value => {
             if (isJsMode) {
