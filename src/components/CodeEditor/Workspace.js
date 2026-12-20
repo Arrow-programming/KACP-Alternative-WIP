@@ -54,6 +54,9 @@ export default function Workspace({ type, data }) {
   } = data;
 
   const isJsMode = type === 'js';
+  const hiddenFileNames = new Set((data.hiddenFileNames ?? []).map(name => name.toLowerCase()));
+  const lockedFileNames = new Set((data.lockedFileNames ?? []).map(name => name.toLowerCase()));
+  const visibleFiles = files.filter(file => !hiddenFileNames.has(file.name.toLowerCase()));
   const [addingFile, setAddingFile] = useState(false);
   const [newFileName, setNewFileName] = useState('');
   const [fileError, setFileError] = useState('');
@@ -127,12 +130,12 @@ export default function Workspace({ type, data }) {
     <section className="project-workspace" aria-label="Program">
       <section
         className="workspace-panel project-editor-panel"
-        aria-label={isJsMode ? 'JavaScript editor' : 'HTML project editor'}
+        aria-label={isJsMode ? 'JavaScript editor' : type === 'shader' ? 'Shader editor' : 'HTML project editor'}
       >
         <div className="panel-heading">
           <div className="panel-heading-left">
             <label className="panel-title" htmlFor="project-editor-title">
-              {isJsMode ? 'JS' : 'HTML'}
+              {data.editorLabel ?? (isJsMode ? 'JS' : type === 'shader' ? 'GLSL ES 3' : 'HTML')}
             </label>
             {isJsMode && (
               <select
@@ -160,10 +163,11 @@ export default function Workspace({ type, data }) {
 
         {!isJsMode && (
           <div className="file-tabs-wrapper">
-            <div className="file-tabs-bar" role="tablist" aria-label="Project files">
-              {files.map(file => {
+            <div className="file-tabs-bar" role="tablist" aria-label={type === 'shader' ? 'Shader passes' : 'Project files'}>
+              {visibleFiles.map(file => {
                 const isActive = file.name === activeFile?.name;
                 const isEntry = file.name.toLowerCase() === entryFile.toLowerCase();
+                const isLocked = lockedFileNames.has(file.name.toLowerCase());
                 const kind = getFileKindLabel(file.name);
                 const extClass = `file-kind-${kind.toLowerCase()}`;
 
@@ -228,13 +232,13 @@ export default function Workspace({ type, data }) {
                         setFileError('');
                       }}
                       onDoubleClick={() => {
-                        if (!isEntry && editorReady) startRename(file.name);
+                        if (!isEntry && !isLocked && editorReady) startRename(file.name);
                       }}
                     >
                       <span className={`file-tab-dot ${extClass}`} aria-hidden="true" />
                       <span className="file-tab-name">{file.name}</span>
                     </button>
-                    {!isEntry && editorReady && (
+                    {!isEntry && !isLocked && editorReady && (
                       <span className="file-tab-actions">
                         {isActive && (
                           <button
@@ -271,21 +275,23 @@ export default function Workspace({ type, data }) {
                 );
               })}
 
-              <button
-                type="button"
-                className="file-tab-add"
-                aria-label="Add new file"
-                title="Add new file (.css, .js, .txt, .html, .json, etc.)"
-                disabled={!editorReady}
-                onClick={() => {
-                  setRenamingFile(null);
-                  setPendingDelete(null);
-                  setFileError('');
-                  setAddingFile(open => !open);
-                }}
-              >
-                +
-              </button>
+              {data.allowFileAdd !== false && (
+                <button
+                  type="button"
+                  className="file-tab-add"
+                  aria-label="Add new file"
+                  title={data.fileAddTitle ?? 'Add new file (.css, .js, .txt, .html, .json, etc.)'}
+                  disabled={!editorReady}
+                  onClick={() => {
+                    setRenamingFile(null);
+                    setPendingDelete(null);
+                    setFileError('');
+                    setAddingFile(open => !open);
+                  }}
+                >
+                  +
+                </button>
+              )}
             </div>
 
             {addingFile && (
@@ -294,7 +300,7 @@ export default function Workspace({ type, data }) {
                   type="text"
                   className="file-tab-input"
                   aria-label="New file name"
-                  placeholder="style.css, utils.js, notes.txt, css/theme.css"
+                  placeholder={data.fileNamePlaceholder ?? 'style.css, utils.js, notes.txt, css/theme.css'}
                   value={newFileName}
                   autoFocus
                   onChange={event => {
@@ -357,7 +363,7 @@ export default function Workspace({ type, data }) {
 
       <section className="workspace-panel preview-panel" aria-label="Preview">
         <div className="panel-heading">
-          <div className="panel-title">Preview</div>
+          <div className="panel-title">{type === 'shader' ? 'Shader preview' : 'Preview'}</div>
           {type === "html" && (
             <FullscreenButton html={liveCode.source} disabled={!editorReady} />
           )}

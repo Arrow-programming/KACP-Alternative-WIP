@@ -10,6 +10,7 @@ import {
   parseHtmlProjectFiles,
   sortFilesForTabs,
 } from '../../lib/projectFiles';
+import { getShaderPassStarter } from '../../lib/shaderProject';
 
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -68,13 +69,18 @@ function draw() {
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
   const { session } = useAuth();
   const navigate = useNavigate();
-  const projectType = project?.type ?? (isPjsCode(project?.code) ? 'js' : 'html');
+  const isShaderMode = project?.type === 'shader' || project?.code?.kind === 'shader';
+  const projectType = isShaderMode ? 'shader' : project?.type ?? (isPjsCode(project?.code) ? 'js' : 'html');
   const editorReady = Boolean(project);
 
   const initialHtmlState = useMemo(() => parseHtmlProjectFiles(project?.code), [project?.code]);
   const [files, setFiles] = useState(initialHtmlState.files);
   const [entryFile, setEntryFile] = useState(initialHtmlState.entry);
-  const [activeFileName, setActiveFileName] = useState(initialHtmlState.entry);
+  const [activeFileName, setActiveFileName] = useState(() => (
+    isShaderMode && initialHtmlState.files.some(file => file.name === 'image.glsl')
+      ? 'image.glsl'
+      : initialHtmlState.entry
+  ));
   const [previewEntry, setPreviewEntry] = useState(initialHtmlState.entry);
 
   const [editedSource, setEditedSource] = useState(() =>
@@ -89,6 +95,12 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const [saveProjectStatus, setSaveProjectStatus] = useState('');
 
   const jsRenderer = projectType === 'js' ? getJsRenderer(editedSource) : 'p5';
+  const shaderFiles = isShaderMode
+    ? files.filter(file => file.name.toLowerCase().endsWith('.glsl')).map(file => file.name)
+    : [];
+  const hiddenFileNames = isShaderMode
+    ? files.filter(file => !file.name.toLowerCase().endsWith('.glsl')).map(file => file.name)
+    : [];
 
   const safePreviewEntry = useMemo(() => {
     if (projectType !== 'html') return entryFile;
@@ -102,8 +114,21 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     format: 'single',
     source: projectType === 'js'
       ? buildJs(400, 400, editorTitle, editedSource)
-      : bundleProjectFiles(files, safePreviewEntry),
-  }), [editedSource, editorTitle, files, projectType, safePreviewEntry]);
+      : bundleProjectFiles(
+        isShaderMode
+          ? files.map(file => file.name.toLowerCase() === 'index.html'
+            ? {
+                ...file,
+                content: file.content.replace(
+                  '/*SHADER_PASS_FILES*/',
+                  JSON.stringify(shaderFiles).replace(/</g, '\\u003c'),
+                ),
+              }
+            : file)
+          : files,
+        safePreviewEntry,
+      ),
+  }), [editedSource, editorTitle, files, isShaderMode, projectType, safePreviewEntry, shaderFiles]);
 
   // Keep local editor state in step with the `project` prop. This runs during render
   // (React's "adjusting state when a prop changes" pattern) instead of in an effect, so
@@ -132,15 +157,18 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       setEditedSource(getJsSource(project?.code));
     } else {
       const parsed = parseHtmlProjectFiles(project?.code);
-      const keepName = (current, predicate = () => true) => {
+      const defaultActiveFile = isShaderMode
+        ? parsed.files.find(file => file.name === 'image.glsl')?.name ?? parsed.entry
+        : parsed.entry;
+      const keepName = (current, predicate = () => true, fallback = defaultActiveFile) => {
         const match = parsed.files.find(file =>
           file.name.toLowerCase() === current.toLowerCase() && predicate(file));
-        return !switchedProject && match ? match.name : parsed.entry;
+        return !switchedProject && match ? match.name : fallback;
       };
       setFiles(parsed.files);
       setEntryFile(parsed.entry);
       setActiveFileName(current => keepName(current));
-      setPreviewEntry(current => keepName(current, file => isHtmlFile(file.name)));
+      setPreviewEntry(current => keepName(current, file => isHtmlFile(file.name), parsed.entry));
     }
   }
 
@@ -174,6 +202,10 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   }
 
   function addFile(rawName) {
+    if (isShaderMode && !/\.glsl$/i.test(rawName.trim())) {
+      return { ok: false, error: 'Shader passes must use the .glsl file extension.' };
+    }
+
     const normalized = normalizeFileName(rawName);
     if (!normalized.ok) return normalized;
 
@@ -184,7 +216,9 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
     const newFile = {
       name: normalized.name,
-      content: getStarterContent(normalized.name),
+      content: isShaderMode
+        ? getShaderPassStarter(normalized.name)
+        : getStarterContent(normalized.name),
     };
     setFiles(current => sortFilesForTabs([...current, newFile], entryFile));
     setActiveFileName(newFile.name);
@@ -265,7 +299,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
 
       // Without these, saving an HTML project flattened every file into one bundled page.
-      editedFiles: projectType === 'html' ? files : undefined,
+      editedFiles: projectType !== 'js' ? files : undefined,
       entryFile,
 
       setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, navigate, setEditorTitle,
@@ -292,6 +326,12 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           files,
           entryFile,
           activeFileName,
+          hiddenFileNames,
+          lockedFileNames: isShaderMode ? ['image.glsl'] : [],
+          allowFileAdd: true,
+          fileAddTitle: isShaderMode ? 'Add a GLSL buffer pass' : undefined,
+          fileNamePlaceholder: isShaderMode ? 'buffer-name.glsl' : undefined,
+          editorLabel: isShaderMode ? 'GLSL ES 3' : undefined,
           setActiveFileName,
           updateFileContent,
           addFile,

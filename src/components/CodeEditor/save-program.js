@@ -24,14 +24,16 @@ export default async function saveProgram(data) {
   const navigate = data.navigate;
   const setEditorTitle = data.setEditorTitle;
   const projectType = project.type
-    ?? (project.code?.format === 'multifile'
-      ? 'html'
-      : project.code?.format === 'pjs'
-        || (project.code?.format === 'single'
-          && typeof project.code.source === 'string'
-          && (/processing\.js/.test(project.code.source) || /runPJS\(Program\)/.test(project.code.source)))
-        ? 'js'
-        : 'html');
+    ?? (project.code?.kind === 'shader'
+      ? 'shader'
+      : project.code?.format === 'multifile'
+        ? 'html'
+        : project.code?.format === 'pjs'
+          || (project.code?.format === 'single'
+            && typeof project.code.source === 'string'
+            && (/processing\.js/.test(project.code.source) || /runPJS\(Program\)/.test(project.code.source)))
+          ? 'js'
+          : 'html');
 
 
   if (!session) {
@@ -58,6 +60,7 @@ export default async function saveProgram(data) {
       : Array.isArray(editedFiles) && editedFiles.length > 0
         ? {
             format: 'multifile',
+            ...(projectType === 'shader' ? { kind: 'shader' } : {}),
             entry: entryFile,
             files: editedFiles.map(file => ({ name: file.name, content: file.content })),
             thumbnail,
