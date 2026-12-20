@@ -1,10 +1,33 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import SandboxPreview from '../SandboxPreview';
 import { css as cssLang } from '@codemirror/lang-css';
 import { html as htmlLang } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
 import FullscreenButton from './Buttons/FullscreenButton';
+import { getFileExtension, getFileKindLabel } from '../../lib/projectFiles';
+
+// Picks the CodeMirror language support for a file. Unknown types (txt, md, csv, ...)
+// fall back to plain text instead of being mis-highlighted.
+function getExtensionsForFile(fileName, isJsMode) {
+  if (isJsMode) return [javascript()];
+  switch (getFileExtension(fileName)) {
+    case 'html':
+    case 'htm':
+    case 'svg':
+    case 'xml':
+      return [htmlLang()];
+    case 'css':
+      return [cssLang()];
+    case 'js':
+    case 'mjs':
+    case 'cjs':
+    case 'json':
+      return [javascript()];
+    default:
+      return [];
+  }
+}
 
 export default function Workspace({ type, data }) {
   const {
@@ -26,9 +49,6 @@ export default function Workspace({ type, data }) {
     addFile,
     renameFile,
     deleteFile,
-    htmlPages = [],
-    previewEntry = 'index.html',
-    setPreviewEntry,
     jsRenderer = 'p5',
     changeJsRenderer,
   } = data;
@@ -47,7 +67,12 @@ export default function Workspace({ type, data }) {
 
   const editorValue = isJsMode ? editedSource : (activeFile?.content ?? '');
   const editorKey = isJsMode ? 'js-editor' : `html-file:${activeFile?.name ?? entryFile}`;
-  const editorExtensions = getExtensionsForFile(activeFile?.name, isJsMode);
+  // Memoised so CodeMirror isn't reconfigured with a fresh array on every keystroke.
+  const activeName = activeFile?.name;
+  const editorExtensions = useMemo(
+    () => getExtensionsForFile(activeName, isJsMode),
+    [activeName, isJsMode],
+  );
 
   function closeFileForms() {
     setAddingFile(false);
@@ -334,7 +359,7 @@ export default function Workspace({ type, data }) {
         <div className="panel-heading">
           <div className="panel-title">Preview</div>
           {type === "html" && (
-            <FullscreenButton html={editedSource} disabled={!editorReady} />
+            <FullscreenButton html={liveCode.source} disabled={!editorReady} />
           )}
         </div>
         <div className="preview-frame">

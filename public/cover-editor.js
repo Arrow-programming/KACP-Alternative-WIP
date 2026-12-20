@@ -1,3 +1,4 @@
+/* global ace */
 ace.config.set("basePath", "https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.6/");
 
 const editor = ace.edit("code-editor");

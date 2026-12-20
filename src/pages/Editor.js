@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useMemo, useState } from 'react';
 import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
 import { DEFAULT_HTML_FILES } from '../lib/projectFiles';
@@ -8,8 +8,9 @@ export default function Editor() {
   const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
 
-  const [project, setProject] = useState(() => ({
-    author_id: session?.user.id,
+  // `draft` is what the editor changes (title, saved code...). Who the author is comes
+  // from the session, so it is layered on top here rather than copied into state.
+  const [draft, setProject] = useState(() => ({
     title: "New Project",
     code: {
       format: 'multifile',
@@ -19,30 +20,19 @@ export default function Editor() {
     is_published: false,
     newly_made: true,
     type: "html",
-    profiles: {
-      id: session?.user.id,
-      username: profileStatus?.username || "Not signed in",
-      project_moderators: [],
-    },
   }));
 
-  useEffect(() => {
-    if (session) {
-      setProject(prevProject => ({
-        ...prevProject,
-        author_id: session.user.id,
-        profiles: {
-          id: session?.user.id,
-          username: profileStatus?.username || "Not signed in",
-          project_moderators: [],
-        },
-      }));
-    }
-  }, [session, profileStatus]);
+  const userId = session?.user.id;
+  const username = profileStatus?.username || "Not signed in";
+  const project = useMemo(() => ({
+    ...draft,
+    author_id: userId,
+    profiles: { id: userId, username, project_moderators: [] },
+  }), [draft, userId, username]);
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} setProject={setProject} currentUserId={session?.user.id} openHelpRequests={false} />
+      <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false} />
     </main>
   );
 }
