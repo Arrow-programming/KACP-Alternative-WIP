@@ -272,17 +272,15 @@
 :root.dark .comments-toolbar,
 :root.dark .comment-composer-label,
 :root.dark .spin-offs-intro > p,
-:root.dark .reply-cancel
+:root.dark .reply-cancel,
+:root.dark .post-composer-main > label,
+:root.dark .post-cancel
 {
   color: var(--dark-ink)
 }
 
 :root.dark .thread-reply-composer-main > label {
   color: var(--dark-ink)
-}
-
-:root.dark .comment-replies {
-  background: var(--dark-surface-hover)
 }
 
 :root.dark #comment-sort {
@@ -305,4 +303,19 @@
 
 :root.dark #footer-svg polygon {
   fill: var(--dark-surface)
+}
+
+:root.dark .post-composer textarea {
+  background: var(--dark-bg);
+  border-color: var(--dark-border);
+  color: var(--dark-ink);
+}
+
+:root.dark .mention-suggestions {
+  background: var(--dark-surface);
+}
+
+:root.dark .mention-suggestions > button:hover {
+  background: var(--dark-surface-hover);
+  color: var(--dark-ink);
 }

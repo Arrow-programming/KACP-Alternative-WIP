@@ -5,7 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  // public/processing.js is the vendored Processing.js library, not our code.
+  globalIgnores(['dist', 'public/processing.js']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

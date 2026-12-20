@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import CodeMirror from '@uiw/react-codemirror';
-import { html as htmlLang } from '@codemirror/lang-html';
 import CommentThread from '../components/CommentThread';
 import Comment from '../components/Comment';
 import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
+import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
 
 const discussionTabs = [
@@ -55,7 +55,24 @@ function isProjectRecord(value) {
   const code = project.code;
   if (code.format === 'pjs') return typeof code.source === 'string';
   if (code.format === 'single') return typeof code.source === 'string';
+  if (code.format === 'multifile') {
+    return Array.isArray(code.files)
+      && code.files.length > 0
+      && code.files.every(file => file && typeof file.name === 'string' && typeof file.content === 'string');
+  }
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
+}
+
+// Declared at module level so it keeps its identity between renders of <Project />.
+function VoteUpButton({ isAuthor, voted, voteCount, onVote }) {
+  const label = isAuthor
+    ? `Votes • ${voteCount}`
+    : `${voted ? 'Voted Up!' : 'Vote Up'} • ${voteCount}`;
+  return (
+    <button className="button-primary" disabled={voted || isAuthor} onClick={onVote}>
+      {label}
+    </button>
+  );
 }
 
 export default function Project() {
@@ -135,25 +152,37 @@ export default function Project() {
       }
 
       const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,tags,code,profiles(id,username,project_moderators(role))')
+        .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
         .eq('id', id)
         .maybeSingle();
 
       if (!active) return;
       if (queryError) {
         setError(queryError.message);
-      } else if (!data || !isProjectRecord(data) ||
-        (!data.is_published && data.author_id !== session?.user.id)) {
+      } else if (!data || (!data.is_published && data.author_id !== currentUserId)) {
         setError('This project doesn’t exist or isn’t available to you.');
       } else {
-        setProject(data);
+        try {
+          const stored = isStoredProject(data.code);
+          const storageSession = stored && !data.is_published
+            ? (await supabase.auth.getSession()).data.session
+            : null;
+          const code = await getProjectCode(data, storageSession);
+          if (!active) return;
+          const loaded = { ...data, code, code_storage: stored ? 'spektor' : 'supabase' };
+          if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
+          setProject(loaded);
+        } catch (loadError) {
+          if (!active) return;
+          setError(loadError instanceof Error ? loadError.message : String(loadError));
+        }
       }
-      setLoading(false);
+      if (active) setLoading(false);
     }
 
     void loadProject();
     return () => { active = false; };
-  }, [authLoading, id, session?.user.id]);
+  }, [authLoading, id, currentUserId]);
 
   useEffect(() => {
     if (!projectId || projectTab !== 'spin-offs') return;
@@ -243,10 +272,8 @@ export default function Project() {
   }, [currentUserId]);
 
   useEffect(() => {
-    if (!projectId || !currentUserId) {
-      setStarredProjectId(null);
-      return;
-    }
+    // `voted` / `starred` are derived with currentUserId && projectId, so nothing to reset when signed out.
+    if (!projectId || !currentUserId) return;
     let active = true;
     supabase.from('project_votes')
       .select('project_id')
@@ -376,6 +403,10 @@ export default function Project() {
     const currentVote = comment.project_comment_votes?.[0]?.value;
     
     try {
+      if (comment.author_id === session?.user.id) {
+        console.error("You cannot upvote or downvote your own comment");
+        return;
+      }
       let result;
       if (currentVote === value) {
         result = await supabase.from('project_comment_votes')
@@ -547,6 +578,12 @@ export default function Project() {
       if (deleteError) throw new Error(deleteError.message);
       if (!data) throw new Error('The project could not be deleted.');
 
+      try {
+        await deleteProjectCode(project.id, session);
+      } catch (storageError) {
+        console.warn('Project code cleanup failed:', storageError);
+      }
+
       setSettingOpen(false);
       navigate('/');
     } catch (deleteError) {
@@ -586,21 +623,6 @@ export default function Project() {
           <Link className="button-primary" to="/">Browse</Link>
         </section>
       </main>
-    );
-  }
-
-  function VoteUpButton({ userId, project, voted, vote_count }) {
-    const isAuthor = userId === project.author_id;
-    return (
-      <button
-        className='button-primary'
-        disabled={voted || isAuthor}
-        onClick={voteUpProject}>
-        {
-          isAuthor && "Votes • " + vote_count ||
-          (!voted ? "Vote Up" : "Voted Up!") + " • " + vote_count
-        }
-      </button>
     );
   }
 
@@ -734,7 +756,12 @@ export default function Project() {
               </svg>
               {starred ? 'Starred' : 'Star'}
             </button>
-            <VoteUpButton userId={currentUserId} project={project} voted={voted} vote_count={project.vote_count ?? 0} />
+            <VoteUpButton
+              isAuthor={currentUserId === project.author_id}
+              voted={voted}
+              voteCount={project.vote_count ?? 0}
+              onVote={voteUpProject}
+            />
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (
@@ -860,155 +887,7 @@ export default function Project() {
                 <p>No documentation has been added for this program yet.</p>
               </section>
             )}
-            {projectTab === 'guidelines' && (
-              <section className="project-tab-message">
-                <h1>Guidelines</h1>
-                <h2 id="1gc">1. General Conduct</h2>
-
-                <h3 id="1gc-respectful">Treat other users respectfully.</h3>
-                <p>
-                  __NAME__ is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> use discriminatory or offensive language.</li>
-                  <li>Do <strong>not</strong> attack a person because of their race, ethnicity, biological sex, gender identity, sexual orientation, religion, disability, or any other personal characteristic.</li>
-                </ul>
-
-                <h3 id="1gc-constructive">Phrase your criticism constructively.</h3>
-                <p>
-                  Everyone on __NAME__ is learning. On a project, feel free to say something you like about it and offer suggestions, but do <strong>not</strong> be rude or condescending.
-                </p>
-                <ul>
-                  <li>For example, instead of: "There are so many things wrong with your project: ..."</li>
-                  <li>Try this: "Great work! [something you appreciate] I have a few suggestions though: ..."</li>
-                </ul>
-
-                <h3 id="1gc-appropriate">Keep all language appropriate for all ages.</h3>
-                <p>
-                  Do <strong>not</strong> use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on __NAME__, including but not limited to:
-                </p>
-                <ul>
-                  <li>Usernames</li>
-                  <li>Project titles</li>
-                  <li>Program content</li>
-                  <li>Comments</li>
-                  <li>Forum posts</li>
-                </ul>
-
-                <h3 id="1gc-private">Keep personal information private.</h3>
-                <p>
-                  Avoid sharing or requesting:
-                </p>
-                <ul>
-                  <li>Real names</li>
-                  <li>Phone numbers</li>
-                  <li>Addresses</li>
-                  <li>Hometowns</li>
-                  <li>Any other details that may reveal details about you outside of __NAME__.</li>
-                </ul>
-
-                <h3 id="1gc-divisive">Stay away from divisive and inflammatory topics.</h3>
-                <p>
-                  Debating politics, religion, or other inflammatory topics only serves to divide the community, disrespecting its purpose which is to provide a welcoming environment for all programmers to flourish. As such:
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> post projects, discussions, or any other content that may create heated debates about inflammatory topics.</li>
-                  <li>If you encounter an inflammatory post, do <strong>not</strong> engage with it; simply flag it and move on.</li>
-                </ul>
-                <p>Religious expression is allowed on __NAME__; just remember to be respectful about it.</p>
-                
-                <h2 id="2dg">2. Discussion Guidelines</h2>
-
-                <h3 id="2dg-respectful">Keep all discussions respectful.</h3>
-                <p>All discussions must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).</p>
-
-                <h3 id="2dg-low-quality">Do not post low-quality discussions.</h3>
-                <p>
-                  This includes:
-                </p>
-                <ul>
-                  <li>Repeated posts (spamming)</li>
-                  <li>Vote soliciting</li>
-                  <li>Rude, offensive, or inappropriate language (see <a href="#1gc-appropriate">1. General Conduct § Keep all language appropriate for all ages</a>)</li>
-                  <li>Irrelevant comments</li>
-                  <li>Follow-for-follow or follow-on-request</li>
-                  <li>Content that violates the AI Content guidelines (see <a href="#5ai">5. AI Content</a>)</li>
-                </ul>
-
-                <h3 id="2dg-advertising">Advertising</h3>
-                <p>
-                  Advertising is only permitted where it is explicitly allowed.
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> post unsolicited advertisements on projects, profiles, or in forums.</li>
-                  <li>You may advertise on a project or profile if its creator explicitly permits it.</li>
-                  <li>The Show and Tell forum is specifically intended for sharing and promoting your own projects and creations.</li>
-                </ul>
-                <p>
-                  When making a suggestion, you may link to an example project or tutorial if it is relevant to the discussion; this does not count as unsolicited advertising. Do not use these exceptions as an excuse to spam or repeatedly promote your content.
-                </p>
-                
-                <h2 id="3pg">3. Project Guidelines</h2>
-
-                <h3 id="3pg-respectful">Keep all projects respectful.</h3>
-                <p>All projects must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).</p>
-
-                <h3 id="3pg-plagiarism">Do not post plagiarized content.</h3>
-                <p>
-                  Plagiarism is the act of misrepresenting someone else's work as your own. This includes:
-                </p>
-                  <ul>
-                    <li>Copying code from another project without proper attribution</li>
-                    <li>Copying code from a community-made tutorial in this site without proper attribution</li>
-                    <li>Copying code from a third-party source without proper attribution or without accordance with its license</li>
-                    <li>Using AI-generated content without proper attribution (see <a href="#5ai">5. AI Content</a>)</li>
-                  </ul>
-                <p>
-                  This site has a dedicated feature ("Spin-offs") for creating new projects based on existing ones. If you want to build on someone else's project, use the spin-off feature instead of copying their code.
-                </p>
-
-                <h3 id="3pg-copyright">Do not post content that violates copyright.</h3>
-                <p>
-                  Copyright infringement is the act of using someone else's copyrighted material without permission. Copyright violation can <strong>have legal consequences</strong>. This includes:
-                </p>
-                <ul>
-                  <li>Using images, music, or other media from another source without proper attribution or without accordance with its license</li>
-                  <li>Creating derivative works based on copyrighted material without proper attribution or without accordance with its license</li>
-                </ul>
-
-                <h2 id="4tg">4. Tutorial Guidelines</h2>
-                <p>Left blank for now. It is undecided whether this site will have tutorials as a native feature.</p>
-
-                <h2 id="5ai">5. AI Content</h2>
-                <p>
-                  AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it.
-                </p>
-                <p>
-                  <b>Things AI CAN do:</b>
-                </p>
-                <ul>
-                  <li>Explain code, functions, and programming concepts.</li>
-                  <li>Help users understand and fix errors in their code.</li>
-                  <li>Suggest improvements to existing code.</li>
-                  <li>Help brainstorm project ideas and features.</li>
-                  <li>Teach users new programming techniques.</li>
-                  <li>Help users understand unfamiliar code.</li>
-                  <li>Provide examples that users can learn from.</li>
-                  <li>Help users optimize code and improve performance.</li>
-                </ul>
-                <p>
-                  <b>Things AI SHOULDN'T do:</b>
-                </p>
-                <ul>
-                  <li>Generate entire projects for users to publish as their own work.</li>
-                  <li>Replace the user's effort in learning and understanding code.</li>
-                  <li>Complete assignments or challenges without user involvement.</li>
-                  <li>Generate mass quantities of low-effort content.</li>
-                  <li>Cheat in contests where other users are working hard for what they have</li>
-                  <li>Cheat in contests or competitions by using AI to do work that participants are expected to complete themselves.</li>
-                </ul>
-              </section>
-            )}
+            {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}
             {projectTab === 'spin-offs' && (
               <section className="project-spin-offs">
                 <div className="spin-offs-intro">

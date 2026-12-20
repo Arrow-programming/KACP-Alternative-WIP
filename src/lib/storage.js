@@ -17,14 +17,7 @@ export async function uploadImage(kind, blob) {
   return data.publicUrl;
 }
 
-// Turns a data: URL (like the thumbnail capture returns) into a hosted URL.
-// If the upload fails for any reason, falls back to the data URL so saving still works.
-export async function hostDataUrl(kind, dataUrl) {
-  try {
-    const blob = await (await fetch(dataUrl)).blob();
-    return await uploadImage(kind, blob);
-  } catch (error) {
-    console.warn('Image upload failed, storing it inline instead:', error);
-    return dataUrl;
-  }
+export async function uploadDataUrl(kind, dataUrl) {
+  const blob = await (await fetch(dataUrl)).blob();
+  return uploadImage(kind, blob);
 }
