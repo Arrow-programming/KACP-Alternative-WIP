@@ -188,6 +188,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     if (projectType !== 'html') return undefined;
 
     function handlePreviewMessage(event) {
+      if (!previewRef.current?.isMessageFromPreview(event.source)) return;
       if (!event.data || event.data.type !== 'kacl:navigate-file') return;
       const targetName = event.data.file;
       if (typeof targetName !== 'string') return;
@@ -340,6 +341,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           setSaveProjectStatus,
           previewVersion,
           previewRef,
+          projectId: project?.id,
+          viewerId: currentUserId,
           liveCode,
           // HTML multi-file state
           files,
