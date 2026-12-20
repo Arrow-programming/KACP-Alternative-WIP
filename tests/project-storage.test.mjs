@@ -238,8 +238,9 @@ test('image uploads use the local proxy in development and the signed URL in pro
   }
 });
 
-test('settings save canvas dimensions without writing or replacing project code', async () => {
+test('settings save updates stored code dimensions and does not upload code for metadata-only changes', async () => {
   let updatePayload;
+  const uploaded = [];
   const client = {
     from(table) {
       assert.equal(table, 'projects');
@@ -253,8 +254,6 @@ test('settings save canvas dimensions without writing or replacing project code'
               id: '11111111-1111-4111-8111-111111111111',
               title: 'Updated',
               is_published: true,
-              canvas_width: 640,
-              canvas_height: 480,
             },
             error: null,
           };
@@ -267,21 +266,32 @@ test('settings save canvas dimensions without writing or replacing project code'
     format: 'single',
     source: 'previously saved source',
     thumbnail: 'https://example.test/thumb.webp',
+    canvasWidth: 400,
+    canvasHeight: 400,
   };
-  const saved = await saveProjectSettings(
+  const session = { user: { id: '22222222-2222-4222-8222-222222222222' }, access_token: 'token' };
+  const saved = await withFetch(async (url, options) => {
+    uploaded.push([url, options]);
+    return { ok: true };
+  }, () => saveProjectSettings(
     client,
-    { id: '11111111-1111-4111-8111-111111111111', code },
-    { user: { id: '22222222-2222-4222-8222-222222222222' }, access_token: 'token' },
+    { id: '11111111-1111-4111-8111-111111111111', code, code_storage: 'spektor' },
+    session,
     { title: 'Updated', is_published: true, canvas_width: 640, canvas_height: 480 },
-  );
+  ));
   assert.deepEqual(updatePayload, {
     title: 'Updated',
     is_published: true,
-    canvas_width: 640,
-    canvas_height: 480,
   });
-  assert.equal(Object.hasOwn(updatePayload, 'code'), false);
+  assert.equal(uploaded.length, 1);
+  assert.equal(uploaded[0][1].method, 'PUT');
+  assert.deepEqual(JSON.parse(uploaded[0][1].body), {
+    ...code,
+    canvasWidth: 640,
+    canvasHeight: 480,
+  });
   assert.equal(code.source, 'previously saved source');
+  assert.equal(code.canvasWidth, 400);
   assert.deepEqual(saved, {
     id: '11111111-1111-4111-8111-111111111111',
     title: 'Updated',
@@ -289,33 +299,86 @@ test('settings save canvas dimensions without writing or replacing project code'
     canvas_width: 640,
     canvas_height: 480,
   });
+
+  updatePayload = null;
+  uploaded.length = 0;
+  await withFetch(async (url, options) => {
+    uploaded.push([url, options]);
+    return { ok: true };
+  }, () => saveProjectSettings(
+    client,
+    { id: '11111111-1111-4111-8111-111111111111', code, code_storage: 'spektor', canvas_width: 640, canvas_height: 480 },
+    session,
+    { title: 'Renamed', is_published: true, canvas_width: 640, canvas_height: 480 },
+  ));
+  assert.deepEqual(updatePayload, { title: 'Renamed', is_published: true });
+  assert.equal(uploaded.length, 0);
 });
 
-test('settings save explains when the canvas metadata migration is missing', async () => {
+test('settings save migrates legacy Supabase code to storage and replaces it with the pointer', async () => {
+  let updatePayload;
+  const uploaded = [];
   const client = {
-    from() {
+    from(table) {
+      assert.equal(table, 'projects');
       const query = {
-        update() { return query; },
+        update(payload) { updatePayload = payload; return query; },
         eq() { return query; },
         select() { return query; },
         async maybeSingle() {
           return {
-            data: null,
-            error: { message: "Could not find the 'canvas_height' column of 'projects' in the schema cache" },
+            data: {
+              id: '11111111-1111-4111-8111-111111111111',
+              title: 'Updated',
+              is_published: true,
+            },
+            error: null,
           };
         },
       };
       return query;
     },
   };
+  const code = {
+    format: 'single',
+    source: 'legacy source',
+    thumbnail: 'https://example.test/legacy.webp',
+    canvasWidth: 400,
+    canvasHeight: 400,
+  };
 
-  await assert.rejects(
-    saveProjectSettings(
+  const saved = await withFetch(async (url, options) => {
+    uploaded.push([url, options]);
+    return { ok: true };
+  }, () => saveProjectSettings(
       client,
-      { id: '11111111-1111-4111-8111-111111111111', code: {} },
-      { user: { id: '22222222-2222-4222-8222-222222222222' } },
+      { id: '11111111-1111-4111-8111-111111111111', code, code_storage: 'supabase' },
+      { user: { id: '22222222-2222-4222-8222-222222222222' }, access_token: 'token' },
       { title: 'Updated', is_published: true, canvas_width: 640, canvas_height: 480 },
-    ),
-    /database migration has not been applied or its schema cache has not refreshed/,
-  );
+  ));
+
+  assert.equal(uploaded.length, 1);
+  assert.deepEqual(JSON.parse(uploaded[0][1].body), {
+    ...code,
+    canvasWidth: 640,
+    canvasHeight: 480,
+  });
+  assert.deepEqual(updatePayload, {
+    title: 'Updated',
+    is_published: true,
+    code: {
+      _code_storage: 'spektor-v1',
+      thumbnail: 'https://example.test/legacy.webp',
+    },
+  });
+  assert.deepEqual(saved, {
+    id: '11111111-1111-4111-8111-111111111111',
+    title: 'Updated',
+    is_published: true,
+    canvas_width: 640,
+    canvas_height: 480,
+    code_storage: 'spektor',
+  });
+  assert.equal(code.source, 'legacy source');
+  assert.equal(code.canvasWidth, 400);
 });

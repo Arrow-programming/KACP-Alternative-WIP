@@ -160,18 +160,10 @@ export default function Project() {
         return;
       }
 
-      const baseSelection = 'id,title,author_id,is_published,vote_count,created_at,updated_at,code,profiles(id,username,project_moderators(role))';
-      let { data, error: queryError } = await supabase.from('projects')
-        .select(`${baseSelection},canvas_width,canvas_height`)
+      const { data, error: queryError } = await supabase.from('projects')
+        .select('id,title,author_id,is_published,vote_count,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
         .eq('id', id)
         .maybeSingle();
-
-      if (queryError?.code === '42703' && /canvas_(width|height)/i.test(queryError.message)) {
-        ({ data, error: queryError } = await supabase.from('projects')
-          .select(baseSelection)
-          .eq('id', id)
-          .maybeSingle());
-      }
 
       if (!active) return;
       if (queryError) {
@@ -188,8 +180,8 @@ export default function Project() {
           if (!active) return;
           const loaded = {
             ...data,
-            canvas_width: data.canvas_width ?? code.canvasWidth,
-            canvas_height: data.canvas_height ?? code.canvasHeight,
+            canvas_width: code.canvasWidth,
+            canvas_height: code.canvasHeight,
             code,
             code_storage: stored ? 'spektor' : 'supabase',
           };
