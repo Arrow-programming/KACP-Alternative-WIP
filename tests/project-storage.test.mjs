@@ -9,7 +9,7 @@ let vite;
 let saveProgram;
 let storage;
 let saveProjectSettings;
-let imageUploadResponse;
+let signedImageUpload;
 let testEnvDir;
 
 async function withFetch(fetchImplementation, callback) {
@@ -33,7 +33,7 @@ before(async () => {
   ({ default: saveProgram } = await vite.ssrLoadModule('/src/components/CodeEditor/save-program.jsx'));
   storage = await vite.ssrLoadModule('/src/lib/project-storage.js');
   ({ saveProjectSettings } = await vite.ssrLoadModule('/src/lib/projectSettings.js'));
-  imageUploadResponse = await vite.ssrLoadModule('/src/lib/imageUploadResponse.js');
+  signedImageUpload = await vite.ssrLoadModule('/src/lib/signedImageUpload.js');
 });
 
 after(async () => {
@@ -212,18 +212,30 @@ test('stored code uploads use the authenticated storage endpoint', async () => {
   assert.equal(calls[0][1].headers.Authorization, 'Bearer token');
 });
 
-test('image upload rejects the stale presigned-URL response that triggers browser CORS', () => {
-  assert.throws(
-    () => imageUploadResponse.getUploadedImageUrl({
-      uploadUrl: 'https://storage.example.test/presigned',
-      publicUrl: 'https://storage.example.test/image.jpg',
-    }),
-    /image upload function is outdated/,
-  );
-  assert.equal(
-    imageUploadResponse.getUploadedImageUrl({ publicUrl: 'https://storage.example.test/image.jpg' }),
-    'https://storage.example.test/image.jpg',
-  );
+test('image uploads use the local proxy in development and the signed URL in production', async () => {
+  const signedUrl = 'https://storage.64-130-34-143.sslip.io/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
+  const localUrl = '/__s3-upload/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
+  assert.equal(signedImageUpload.imageUploadTarget(signedUrl, true), localUrl);
+  assert.equal(signedImageUpload.imageUploadTarget(signedUrl, false), signedUrl);
+  assert.equal(signedImageUpload.imageUploadTarget(signedUrl), localUrl);
+  assert.equal(signedImageUpload.imageUploadTarget('https://other.example.test/image.jpg', true), 'https://other.example.test/image.jpg');
+
+  const blob = new Blob(['image bytes'], { type: 'image/jpeg' });
+  const response = { uploadUrl: signedUrl, publicUrl: 'https://example.test/image.jpg' };
+  const requests = [];
+  const request = async (url, options) => {
+    requests.push([url, options]);
+    return { ok: true };
+  };
+  assert.equal(await signedImageUpload.putSignedImage(response, blob, { isDev: true, request }), response.publicUrl);
+  assert.equal(await signedImageUpload.putSignedImage(response, blob, { isDev: false, request }), response.publicUrl);
+  assert.equal(requests[0][0], localUrl);
+  assert.equal(requests[1][0], signedUrl);
+  for (const [, options] of requests) {
+    assert.equal(options.method, 'PUT');
+    assert.equal(options.headers['Content-Type'], 'image/jpeg');
+    assert.equal(options.body, blob);
+  }
 });
 
 test('settings save canvas dimensions without writing or replacing project code', async () => {
