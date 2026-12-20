@@ -277,7 +277,12 @@ function Nav() {
               >
                 <strong>Python</strong>
                 <span>Text-only Python environment</span>
-                nav('/new/shader');
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
+                  nav('/new/shader');
                 }}
               >
                 <strong>Shadercode</strong>
