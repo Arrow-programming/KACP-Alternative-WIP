@@ -63,6 +63,36 @@ export default function Workspace({ type, data }) {
   const [renamingFile, setRenamingFile] = useState(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [consoleOpen, setConsoleOpen] = useState(true);
+  const [consoleHeight, setConsoleHeight] = useState(140);
+  const [consoleFilter, setConsoleFilter] = useState('all');
+
+  function startConsoleResize(event) {
+    event.preventDefault();
+    const handle = event.currentTarget;
+    const pointerId = event.pointerId;
+    if (handle.setPointerCapture) handle.setPointerCapture(pointerId);
+    const startY = event.clientY;
+    const startHeight = consoleHeight;
+    const panelHeight = event.currentTarget.closest('.preview-panel')?.getBoundingClientRect().height ?? 480;
+    document.body.classList.add('console-resizing');
+    const handleMove = moveEvent => {
+      const nextHeight = startHeight + (startY - moveEvent.clientY);
+      setConsoleHeight(Math.max(72, Math.min(panelHeight - 20, nextHeight)));
+    };
+    const handleUp = () => {
+      window.removeEventListener('pointermove', handleMove);
+      window.removeEventListener('pointerup', handleUp);
+      window.removeEventListener('pointercancel', handleUp);
+      window.removeEventListener('blur', handleUp);
+      document.body.classList.remove('console-resizing');
+      if (handle.hasPointerCapture?.(pointerId)) handle.releasePointerCapture(pointerId);
+    };
+    window.addEventListener('pointermove', handleMove);
+    window.addEventListener('pointerup', handleUp);
+    window.addEventListener('pointercancel', handleUp);
+    window.addEventListener('blur', handleUp);
+  }
 
   const activeFile = !isJsMode
     ? files.find(file => file.name === activeFileName) ?? files[0] ?? { name: entryFile, content: '' }
@@ -374,9 +404,20 @@ export default function Workspace({ type, data }) {
       <section className="workspace-panel preview-panel" aria-label="Preview">
         <div className="panel-heading">
           <div className="panel-title">Preview</div>
-          {type === "html" && (
-            <FullscreenButton html={liveCode.source} disabled={!editorReady} />
-          )}
+          <div className="preview-panel-actions">
+            <button
+              type="button"
+              className="preview-console-toggle"
+              aria-expanded={consoleOpen}
+              aria-controls="preview-console"
+              onClick={() => setConsoleOpen(open => !open)}
+            >
+              Console
+            </button>
+            {type === "html" && (
+              <FullscreenButton html={liveCode.source} disabled={!editorReady} />
+            )}
+          </div>
         </div>
         <div className="preview-frame preview-frame-canvas">
           <SandboxPreview
@@ -388,6 +429,58 @@ export default function Workspace({ type, data }) {
             viewportHeight={canvasHeight}
           />
         </div>
+        {consoleOpen && (
+          <section
+            className={`preview-console`}
+            id="preview-console"
+            aria-label="Program console"
+            style={{ height: `${consoleHeight}px` }}
+          >
+            <div
+              className="preview-console-handle"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Drag to resize console"
+              onPointerDown={startConsoleResize}
+            >
+              <span />
+            </div>
+            <div className="preview-console-toolbar">
+              <select
+                className="preview-console-filter"
+                aria-label="Filter console messages"
+                value={consoleFilter}
+                onChange={event => setConsoleFilter(event.target.value)}
+              >
+                <option value="all">All</option>
+                <option value="log">Log</option>
+                <option value="info">Info</option>
+                <option value="warn">Warn</option>
+                <option value="error">Error</option>
+              </select>
+              <button
+                type="button"
+                className="discrete-btn close-console-btn"
+                aria-label="Close console"
+                onClick={() => setConsoleOpen(false)}
+              >
+                ✕
+              </button>
+            </div>
+            <div className="preview-console-output">
+              {[
+                { level: 'log', message: 'Program started' },
+                { level: 'info', message: 'Info' },
+                { level: 'warn', message: 'Warning: This is a warning' },
+                { level: 'error', message: 'ERROR: Something went wrong' },
+              ].filter(entry => consoleFilter === 'all' || entry.level === consoleFilter).map((entry, index) => (
+                <div className={`preview-console-entry preview-console-${entry.level}`} key={index}>
+                  <span className="preview-console-message">{entry.message}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </section>
     </section>
   );
