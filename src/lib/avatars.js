@@ -61,7 +61,7 @@ const legacyMap = {
   wave: 'leafBlue',
 }
 export function getAvatarPreset(avatarUrl) {
-  console.log('avatar value:', avatarUrl, 'preset ids:', avatarPresets.map(p => p.id))
+  //console.log('avatar value:', avatarUrl, 'preset ids:', avatarPresets.map(p => p.id))
 
   let id = ''
   if (typeof avatarUrl === 'string') {

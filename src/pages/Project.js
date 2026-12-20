@@ -84,6 +84,7 @@ export default function Project() {
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
+  const [settingTag, setSettingTag] = useState('other');
   const [settingSaving, setSettingSaving] = useState(false);
   const [settingDeleting, setSettingDeleting] = useState(false);
   const [settingError, setSettingError] = useState('');
@@ -134,7 +135,7 @@ export default function Project() {
       }
 
       const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,code,profiles(id,username,project_moderators(role))')
+        .select('id,title,author_id,is_published,vote_count,tags,code,profiles(id,username,project_moderators(role))')
         .eq('id', id)
         .maybeSingle();
 
@@ -485,6 +486,7 @@ export default function Project() {
   function openSettings() {
     setSettingTitle(project.title);
     setSettingPublished(project.is_published);
+    setSettingTag(project.tags ?? 'other');
     setSettingError('');
     setSettingOpen(true);
   }
@@ -495,7 +497,7 @@ export default function Project() {
 
   async function saveSettings(event) {
     event.preventDefault();
-
+    
     if (!session || currentUserId !== project.author_id) {
       setSettingError('Only the project owner can change these settings.');
       return;
@@ -507,16 +509,15 @@ export default function Project() {
 
     try {
       const { data, error: updateError } = await supabase.from('projects')
-        .update({ title, is_published: settingPublished })
+        .update({ title, is_published: settingPublished, tags: settingTag})
         .eq('id', project.id)
         .eq('author_id', session.user.id)
-        .select('id,title,is_published')
+        .select('id,title,is_published,tags')
         .maybeSingle();
-
       if (updateError) throw new Error(updateError.message);
       if (!data) throw new Error('The project settings could not be saved.');
 
-      setProject(current => ({ ...current, title: data.title, is_published: data.is_published }));
+      setProject(current => ({ ...current, title: data.title, is_published: data.is_published, tags: data.tags }));
       setSettingOpen(false);
     } catch (saveError) {
       setSettingError(saveError instanceof Error ? saveError.message : String(saveError));
@@ -654,6 +655,27 @@ export default function Project() {
                     checked={settingPublished}
                     onChange={event => setSettingPublished(event.target.checked)}
                   />
+                </label>
+
+                <label className="project-settings-visibility">
+                  <span>
+                    <strong>Project Tags</strong>
+                    <small>Tags help other users find your project.</small>
+                  </span>
+                  <select
+                    name="tag"
+                    id="tag-select"
+                    value={settingTag}
+                    onChange={event => setSettingTag(event.target.value)}
+                  >
+                    <option value="other">Other</option>
+                    <option value="game">Game</option>
+                    <option value="animation">Animation</option>
+                    <option value="graphic">Graphic</option>
+                    <option value="simulation">Simulation</option>
+                    <option value="mathematics">Mathematics</option>
+                    <option value="demo">Demo</option>
+                  </select>
                 </label>
 
                 {settingError && <p className="project-settings-error" role="alert">{settingError}</p>}
