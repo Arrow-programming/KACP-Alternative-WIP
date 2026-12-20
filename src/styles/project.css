@@ -1071,6 +1071,7 @@
   width: 40%;
 
   z-index: 500;
+  position: relative;
 }
 
 .flag-form textarea {
@@ -1166,4 +1167,27 @@
 .reason-description {
   font-size: 0.8rem;
   font-style: italic;
+}
+
+.close-flag-form {
+  border-radius: 100%;
+  border: var(--dark-subtle) 1px solid;
+
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+
+  padding: 0.5rem;
+  margin: 2rem;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  cursor: pointer;
+}
+.close-flag-form:hover {
+  background-color: var(--dark-mint-glow)
 }
