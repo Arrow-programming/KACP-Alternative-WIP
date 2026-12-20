@@ -1,6 +1,5 @@
-
 import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../../lib/project-storage';
-
+import { getCanvasDimension } from '../../lib/canvasDimensions';
 export default async function saveProgram(data) {
 
   const session = data.session;
@@ -24,6 +23,7 @@ export default async function saveProgram(data) {
   const navigate = data.navigate;
   const setEditorTitle = data.setEditorTitle;
   const projectType = project.type
+
     ?? (project.code?.format === 'multifile'
       ? 'html'
       : project.code?.format === 'pjs'
@@ -33,6 +33,8 @@ export default async function saveProgram(data) {
         ? 'js'
         : 'html');
 
+  const canvasWidth = getCanvasDimension(project.canvas_width ?? project.code?.canvasWidth);
+  const canvasHeight = getCanvasDimension(project.canvas_height ?? project.code?.canvasHeight);
 
   if (!session) {
     setSaveProjectError('Sign in before saving this program.');
@@ -54,22 +56,25 @@ export default async function saveProgram(data) {
     let title = editorTitle.trim() || project.title;
 
     const code = projectType === 'js'
-      ? { format: 'pjs', source: editedSource, thumbnail }
+      ? { format: 'pjs', source: editedSource, thumbnail, canvasWidth, canvasHeight }
       : Array.isArray(editedFiles) && editedFiles.length > 0
         ? {
             format: 'multifile',
             entry: entryFile,
             files: editedFiles.map(file => ({ name: file.name, content: file.content })),
             thumbnail,
+            canvasWidth,
+            canvasHeight,
           }
-        : { ...liveCode, thumbnail };
+        : { ...liveCode, thumbnail, canvasWidth, canvasHeight };
+    const codeMetadata = storedCodeMetadata(code);
 
     async function createProject(fields) {
       const id = crypto.randomUUID();
       await putProjectCode(id, code, session);
       const { data: created, error: insertError } = await supabase.from('projects')
         .insert({ ...fields, id, author_id: session.user.id,
-          code: storedCodeMetadata(code), is_published: false })
+          code: codeMetadata, is_published: false })
         .select('id')
         .single();
       if (insertError || !created) {
@@ -79,7 +84,7 @@ export default async function saveProgram(data) {
       }
       navigate(`/project/${created.id}`);
     }
-
+    
     if (shouldSaveAsSpinOff) {
       setSaveProjectError('');
       if (/^Spin-off of "(.*)"$/.test(project.title)) title = project.title;
@@ -95,7 +100,10 @@ export default async function saveProgram(data) {
     } else {
       await putProjectCode(project.id, code, session);
       const { data: updated, error: updateError } = await supabase.from('projects')
-        .update({ title, code: storedCodeMetadata(code) })
+        .update({
+          title,
+          code: codeMetadata,
+        })
         .eq('id', project.id)
         .eq('author_id', session.user.id)
         .select('id')
@@ -104,7 +112,15 @@ export default async function saveProgram(data) {
       if (!updated) throw new Error('The program was saved, but its details could not be updated.');
     }
 
-    setProject(current => ({ ...current, title, code, type: projectType, code_storage: 'spektor' }));
+    setProject(current => ({
+      ...current,
+      title,
+      code,
+      type: projectType,
+      code_storage: 'spektor',
+      canvas_width: canvasWidth,
+      canvas_height: canvasHeight,
+    }));
     setSaveProjectStatus('Saved!');
   } catch (saveError) {
     setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError));
