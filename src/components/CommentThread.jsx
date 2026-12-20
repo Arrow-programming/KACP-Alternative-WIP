@@ -34,7 +34,7 @@ export default function CommentThread({
 }) {
   const profile = getProfile(comment.profiles);
   const vote = comment.project_comment_votes?.[0]?.value ?? 0;
-  const voteCount = comment.upvotes + comment.downvotes;
+  const voteCount = comment.upvotes - comment.downvotes;
   const [repliesExpanded, setRepliesExpanded] = useState(true);
   const showReplies = repliesExpanded || replyToId === comment.id;
 
