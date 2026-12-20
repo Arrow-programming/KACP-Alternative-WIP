@@ -238,6 +238,12 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   }
 
   function renameFile(oldName, rawNewName) {
+
+    //Check this before any possible ok returns.  Note to Bearkirb: If statement forest could be trimmed later.
+    if (isShaderMode && !/\.glsl$/i.test(rawName.trim())) {
+      return { ok: false, error: 'Shader passes must use the .glsl file extension.' };
+    }
+
     if (oldName.toLowerCase() === entryFile.toLowerCase()) {
       return { ok: false, error: `The entry file "${entryFile}" cannot be renamed.` };
     }
@@ -255,6 +261,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     if (conflict) {
       return { ok: false, error: `A file named "${normalized.name}" already exists.` };
     }
+
+    
 
     setFiles(current =>
       sortFilesForTabs(
