@@ -43,6 +43,8 @@ export default function Subscriptions() {
   const { session, loading: authLoading } = useAuth()
   const userId = session?.user.id
   const [subscriptions, setSubscriptions] = useState([])
+  // setSubscribers is kept for the backend hookup stubbed out in the effect below
+  // eslint-disable-next-line no-unused-vars
   const [subscribers, setSubscribers] = useState([])
   const [subPageTab, setSubPageTab] = useState('subscriptions')
   const [loadedFor, setLoadedFor] = useState(null) // which user the loaded list belongs to
@@ -89,6 +91,7 @@ export default function Subscriptions() {
 
   useEffect(() => {
     if (!userId || userId !== id) return
+    // eslint-disable-next-line no-unused-vars
     let active = true
 
     // Arrow or someone else with access to the backend will have to implement this

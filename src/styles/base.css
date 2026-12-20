@@ -21,6 +21,8 @@
   --mint-change: #8BBB92;
   --border: #dce8e0;
   --surface: #fff;
+  --surface-hover: #eef5f0;
+  --tab-idle-bg: rgba(9, 35, 40, .05);
   --shadow: rgba(34, 57, 91, .11);
 
   --warning: #865900;
@@ -60,6 +62,7 @@
   --primary: var(--dark-primary);
   --primary-hover: var(--dark-primary-hover);
   --surface-hover: var(--dark-surface-hover);
+  --tab-idle-bg: rgba(255, 255, 255, .04);
   --mint2: #12544F;
   --mint-change: #0b3330;
   --reverse-ink: var(--dark-reverse-ink);
