@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ProfileAvatar from '../components/ProfileAvatar';
 import { useAuth, signIn } from '../lib/AuthContext';
@@ -25,14 +25,25 @@ export default function Notifications() {
   const [error, setError] = useState('');
   const [loadedForUser, setLoadedForUser] = useState(null);
   const userId = session?.user.id;
-  const closeNotifications = () => {
+  const panelRef = useRef(null);
+  const closeNotifications = useCallback(() => {
     const background = location.state?.backgroundLocation;
     navigate(background
       ? `${background.pathname}${background.search || ''}${background.hash || ''}`
       : '/',
     { replace: true });
-  };
+  }, [location.state?.backgroundLocation, navigate]);
 
+  useEffect(() => {
+    function handlePointerDown(event) {
+      if (panelRef.current && !panelRef.current.contains(event.target)) {
+        closeNotifications();
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [closeNotifications]);
   useEffect(() => {
     let active = true;
     if (authLoading || !userId) return () => { active = false; };
@@ -116,11 +127,24 @@ export default function Notifications() {
   }
 
   if (authLoading || (session && loadedForUser !== userId)) {
-    return <main className="notifications-page"><p className="state-message">Loading notifications…</p></main>;
+    return (
+      <main className="notifications-page" ref={panelRef}>
+        <section className="notifications-card">
+          <header className="notifications-heading">
+            <button className="notifications-back" aria-label="Go back" onClick={closeNotifications}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7M8 12h12" /></svg>
+            </button>
+            <h1>Notifications</h1>
+            <span />
+          </header>
+          <p className="notifications-empty">Loading notifications…</p>
+        </section>
+      </main>
+    );
   }
   if (!session) {
     return (
-      <main className="notifications-page">
+      <main className="notifications-page" ref={panelRef}>
         <section className="notifications-card notifications-empty">
           <header className="notifications-heading">
             <button className="notifications-back" aria-label="Go back" onClick={closeNotifications}>
@@ -137,7 +161,7 @@ export default function Notifications() {
   }
 
   return (
-    <main className="notifications-page">
+    <main className="notifications-page" ref={panelRef}>
       <section className="notifications-card">
         <header className="notifications-heading">
           <button className="notifications-back" aria-label="Go back" onClick={closeNotifications}>

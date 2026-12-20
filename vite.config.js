@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, transformWithOxc } from 'vite'
 
@@ -6,7 +7,7 @@ const jsWithJsx = {
   name: 'vite:js-jsx',
   enforce: 'pre',
   async transform(code, id) {
-    const file = id.split('?')[0]
+    const file = id.split('?')[0].replace(/\\/g, '/')
     if (file.includes('/node_modules/') || !/\/src\/.*\.js$/.test(file)) return null
 
     const result = await transformWithOxc(code, file, {
@@ -18,7 +19,8 @@ const jsWithJsx = {
 }
 
 export default defineConfig({
-  base: '/KACP-Alternative-WIP/',
+  // GitHub Pages keeps its subpath; the hosted site builds for the domain root.
+  base: process.env.DEPLOY_BASE_PATH || '/KACP-Alternative-WIP/',
   devtools: {
     apply: 'serve',
   },

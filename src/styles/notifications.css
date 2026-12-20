@@ -1,10 +1,10 @@
 .notifications-page {
   position: fixed;
-  z-index: 30;
-  top: 72px;
+  z-index: 50;
+  top: calc(72px + var(--beta-notice-height));
   right: max(6vw, 24px);
   width: min(460px, calc(100% - 32px));
-  max-height: calc(100vh - 88px);
+  max-height: calc(100vh - var(--beta-notice-height) - 88px);
   margin: 0;
   overflow: hidden;
   pointer-events: none;

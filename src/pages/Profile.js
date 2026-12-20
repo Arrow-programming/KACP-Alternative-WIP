@@ -4,6 +4,31 @@ import ProfileAvatar from '../components/ProfileAvatar'
 import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+import pencil from '../assets/pencil.png';
+
+
+function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
+  const [isHovered, setIsHovered] = useState(false);
+  const disabled = subscribed || isOwnProfile;
+  const label = subscribed
+    ? "Subscribed • " + subscribers
+    : isHovered && !disabled
+      ? "Subscribe"
+      : "Subscribers • " + subscribers;
+
+  return (
+    <button
+      className="button-primary profile-subscribe"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      disabled={disabled}
+      onClick={handleSubscribe}
+    >
+      {label}
+    </button>
+  );
+}
+
 
 
 function SubscribeButton ({session, subscribed, subscribers, handleSubscribe}) {
@@ -47,19 +72,21 @@ export default function Profile() {
       return
     }
 
-    /*try {
+    try {
       const { data, error: subscribeError } = await supabase.rpc('subscribe_to_profile', {
         subscriber_id: session.user.id,
         profile_id: profile.id
       })
-      data && setSubscribers(data.subscriber_count)
-      data && setSubscribed(data.is_subscribed)
-      subscribeError && setError(subscribeError.message)
-      // Also need to add the profile's ID to the session user's profile so they can keep
-      // track of who they are subscribed to.
-    } catch (error) {
-      setError('Failed to subscribe.')
-    }*/
+      if (subscribeError) {
+        // Not setError(): that would replace the whole profile page with the error
+        alert(subscribeError.message)
+        return
+      }
+      setSubscribers(data.subscriber_count)
+      setSubscribed(data.is_subscribed)
+    } catch {
+      alert('Failed to subscribe.')
+    }
   }
 
   useEffect(() => {
@@ -96,9 +123,11 @@ export default function Profile() {
 
         setProfile(data)
 
-        //let subscriber_ids = profile?.subscribers ?? [];
-        //setSubscribed(subscriber_ids.includes(session?.user.id))
-        //setSubscribers(subscriber_ids.length ?? 0);
+        // Subscriber count, and whether the signed-in user is already subscribed
+        const { data: subscription } = await supabase.rpc('get_profile_subscription', { profile_id: id })
+        if (!active) return;
+        setSubscribers(subscription?.subscriber_count ?? 0)
+        setSubscribed(Boolean(subscription?.is_subscribed))
 
         let projectData, projectError;
 
@@ -207,14 +236,17 @@ export default function Profile() {
           <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
           <div className="profile-details">
             <h1>
-            {profile.username || 'New creator'}
-            <RoleBadges roles={profile.project_moderators} />
-          </h1>
+              {profile.username || 'New creator'}
+              <RoleBadges roles={profile.project_moderators} />
+            </h1>
             {profile.bio && <p className="profile-bio">{profile.bio}</p>}
-          {/*<SubscribeButton session={session} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />*/}
+            <div className="profile-subscribing">
+              <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
+              {isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
+            </div>
           </div>
           {session?.user.id === profile.id &&
-            <Link className="button-secondary profile-edit-link" to="/profile/edit">Edit</Link>}
+            <Link className="button-secondary profile-edit-link" to="/profile/edit"><img src={pencil} alt="Edit profile" style={{ width: '20px' }} /></Link>}
         </section>
         <section className="profile-projects">
           <div className="section-heading">
