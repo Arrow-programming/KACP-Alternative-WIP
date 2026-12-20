@@ -105,10 +105,18 @@
   gap: 14px;
 }
 
-.project-workspace.wide-canvas-workspace {
+.project-workspace.sized-canvas-workspace {
   overflow-x: auto;
-  grid-template-columns: minmax(520px, 1fr) var(--preview-width);
+  grid-template-columns: minmax(0, 1fr) var(--preview-width);
   scroll-snap-type: x proximity;
+}
+
+.sized-canvas-workspace > .workspace-panel {
+  scroll-snap-align: start;
+}
+
+.project-workspace.wide-canvas-workspace {
+  grid-template-columns: minmax(520px, 1fr) var(--preview-width);
 }
 
 .wide-canvas-workspace > .workspace-panel {
@@ -920,6 +928,13 @@
   justify-content: center;
   overflow: auto;
   background: #fff;
+}
+
+.preview-frame.preview-frame-canvas {
+  flex: 0 0 auto;
+  min-height: 0;
+  height: var(--preview-height);
+  overflow: hidden;
 }
 
 .preview-frame.preview-frame-pjs {

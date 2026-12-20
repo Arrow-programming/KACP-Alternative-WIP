@@ -195,8 +195,6 @@ export default function buildJs(width, height, title, baseCode) {
 
             .sketch {
                 display: block;
-                width: 100vw;
-                height: 100vh;
                 transform-origin: top left;
             }
         </style>

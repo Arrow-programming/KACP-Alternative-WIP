@@ -6,9 +6,19 @@ let vite;
 let saveProgram;
 let storage;
 
+async function withFetch(fetchImplementation, callback) {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = fetchImplementation;
+  try {
+    return await callback();
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+}
+
 before(async () => {
   vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true, entries: [] } });
-  ({ default: saveProgram } = await vite.ssrLoadModule('/src/components/CodeEditor/save-program.js'));
+  ({ default: saveProgram } = await vite.ssrLoadModule('/src/components/CodeEditor/save-program.jsx'));
   storage = await vite.ssrLoadModule('/src/lib/project-storage.js');
 });
 
@@ -39,114 +49,103 @@ function setup(project, insertError = null) {
     editorTitle: 'Example', liveCode: { format: 'single', source: '<h1>New</h1>' },
     editedSource: '<h1>New</h1>', shouldSaveAsSpinOff: false,
     setSavingProject() {}, setSaveProjectError(message) { if (message) calls.push(['error', message]); }, setSaveProjectStatus() {},
-    setProject() {}, uploadThumbnail: async () => 'https://example.test/thumb.webp',
+    setProject() {},
     navigate, setEditorTitle() {},
   };
   return { calls, values };
 }
 
-test('new projects upload code before writing metadata to Supabase', async () => {
+test('new projects save their complete code in Supabase', async () => {
   const { calls, values } = setup({ newly_made: true, type: 'html', title: 'Example' });
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options) => {
-    calls.push(['fetch', url, options]);
-    return { ok: true };
-  };
-  try { await saveProgram(values); } finally { globalThis.fetch = originalFetch; }
-  assert.equal(calls[0][0], 'fetch');
-  assert.equal(calls[0][2].method, 'PUT');
-  assert.equal(JSON.parse(calls[0][2].body).source, '<h1>New</h1>');
-  assert.equal(calls[1][0], 'insert');
-  assert.deepEqual(calls[1][1].code, {
-    _code_storage: 'spektor-v1', thumbnail: 'https://example.test/thumb.webp',
-  });
-  assert.equal(calls[2][0], 'navigate');
+  await saveProgram(values);
+  const insert = calls.find(call => call[0] === 'insert')[1];
+  assert.equal(insert.code.source, '<h1>New</h1>');
+  assert.equal(insert.code.thumbnail, 'data:image/png;base64,AA==');
+  assert.equal(insert.code._code_storage, undefined);
+  assert.equal(calls.at(-1)[0], 'navigate');
 });
 
-test('a failed upload does not create a Supabase project', async () => {
-  const { calls, values } = setup({ newly_made: true, type: 'html', title: 'Example' });
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => { throw new Error('offline'); };
-  const originalWarn = console.warn;
-  console.warn = () => {};
-  try { await saveProgram(values); } finally {
-    globalThis.fetch = originalFetch;
-    console.warn = originalWarn;
-  }
-  assert.equal(calls.filter(call => ['insert', 'update', 'navigate'].includes(call[0])).length, 0);
-  assert.match(calls.at(-1)[1], /offline/);
+test('a rejected Supabase insert does not call project storage', async () => {
+  const { calls, values } = setup({ newly_made: true, type: 'html', title: 'Example' }, { message: 'insert denied' });
+  await saveProgram(values);
+  assert.equal(calls.filter(call => call[0] === 'insert').length, 1);
+  assert.equal(calls.filter(call => ['update', 'navigate'].includes(call[0])).length, 0);
+  assert.match(calls.at(-1)[1], /insert denied/);
 });
 
-test('saving a legacy project moves its code to storage', async () => {
+test('saving a legacy inline project keeps its complete code in Supabase', async () => {
   const { calls, values } = setup({ id: '11111111-1111-4111-8111-111111111111', type: 'html', code_storage: 'supabase' });
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options) => { calls.push(['fetch', url, options]); return { ok: true }; };
-  try { await saveProgram(values); } finally { globalThis.fetch = originalFetch; }
-  assert.equal(calls[0][2].method, 'PUT');
-  assert.equal(calls[1][0], 'update');
-  assert.equal(calls[1][1].code._code_storage, 'spektor-v1');
-  assert.equal(calls[1][1].code.source, undefined);
+  await saveProgram(values);
+  const update = calls.find(call => call[0] === 'update')[1];
+  assert.equal(update.code.source, '<h1>New</h1>');
+  assert.equal(update.code.thumbnail, 'data:image/png;base64,AA==');
+  assert.equal(update.code._code_storage, undefined);
 });
 
-test('a failed thumbnail upload does not save code or metadata', async () => {
+test('a failed thumbnail capture does not save code or metadata', async () => {
   const { calls, values } = setup({ newly_made: true, type: 'html', title: 'Example' });
-  values.uploadThumbnail = async () => { throw new Error('thumbnail offline'); };
+  values.previewRef.current.captureThumbnail = async () => { throw new Error('thumbnail capture failed'); };
   await saveProgram(values);
   assert.equal(calls.filter(call => ['insert', 'update', 'navigate'].includes(call[0])).length, 0);
-  assert.match(calls.at(-1)[1], /thumbnail offline/);
+  assert.match(calls.at(-1)[1], /thumbnail capture failed/);
 });
 
-test('a rejected project insert removes the uploaded code', async () => {
-  const { calls, values } = setup({ newly_made: true, type: 'html', title: 'Example' }, { message: 'insert denied' });
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options) => { calls.push(['fetch', url, options]); return { ok: true }; };
-  try { await saveProgram(values); } finally { globalThis.fetch = originalFetch; }
-  assert.equal(calls[0][2].method, 'PUT');
-  assert.equal(calls[1][0], 'insert');
-  assert.equal(calls[2][2].method, 'DELETE');
-  assert.match(calls[3][1], /insert denied/);
-});
-
-test('spin-offs create only a storage marker in Supabase', async () => {
+test('spin-offs save their complete code in Supabase', async () => {
   const { calls, values } = setup({ id: 'parent', title: 'Original', type: 'html' });
   values.shouldSaveAsSpinOff = true;
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options) => { calls.push(['fetch', url, options]); return { ok: true }; };
-  try { await saveProgram(values); } finally { globalThis.fetch = originalFetch; }
+  await saveProgram(values);
   const insert = calls.find(call => call[0] === 'insert')[1];
   assert.equal(insert.parent_project_id, 'parent');
-  assert.equal(insert.code.source, undefined);
-  assert.equal(insert.code._code_storage, 'spektor-v1');
+  assert.equal(insert.code.source, '<h1>New</h1>');
+  assert.equal(insert.code.thumbnail, 'data:image/png;base64,AA==');
+  assert.equal(insert.code._code_storage, undefined);
 });
 
-test('a failed upload leaves an existing Supabase project unchanged', async () => {
+test('a failed thumbnail capture leaves an existing Supabase project unchanged', async () => {
   const { calls, values } = setup({ id: '11111111-1111-4111-8111-111111111111', type: 'html', code_storage: 'supabase' });
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => { throw new Error('offline'); };
-  try { await saveProgram(values); } finally { globalThis.fetch = originalFetch; }
+  values.previewRef.current.captureThumbnail = async () => { throw new Error('thumbnail capture failed'); };
+  await saveProgram(values);
   assert.equal(calls.filter(call => call[0] === 'update').length, 0);
-  assert.match(calls.at(-1)[1], /offline/);
+  assert.match(calls.at(-1)[1], /thumbnail capture failed/);
 });
 
 test('stored projects use authenticated and public read paths', async () => {
   const marker = storage.storedCodeMetadata({ thumbnail: 'thumb' });
   const calls = [];
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, options) => {
+  await withFetch(async (url, options) => {
     calls.push([url, options]);
     return { ok: true, json: async () => ({ format: 'single', source: 'code' }) };
-  };
-  try {
-    await storage.getProjectCode({ id: 'project', code: marker, is_published: true });
-    await storage.getProjectCode({ id: 'project', code: marker, is_published: false }, { access_token: 'token' });
-  } finally { globalThis.fetch = originalFetch; }
-  assert.match(calls[0][0], /\/public\/projects\/project\/code$/);
+  }, async () => {
+    await storage.getProjectCode(
+      { id: '11111111-1111-4111-8111-111111111111', code: marker, is_published: true },
+    );
+    await storage.getProjectCode(
+      { id: '11111111-1111-4111-8111-111111111111', code: marker, is_published: false },
+      { access_token: 'token' },
+    );
+  });
+  assert.match(calls[0][0], /\/api\/v1\/storage\/public\/projects\/11111111-1111-4111-8111-111111111111\/code$/);
   assert.equal(calls[0][1].headers.Authorization, undefined);
-  assert.match(calls[1][0], /\/objects\/projects\/project\/code.json$/);
+  assert.match(calls[1][0], /\/api\/v1\/storage\/objects\/projects\/11111111-1111-4111-8111-111111111111\/code\.json$/);
   assert.equal(calls[1][1].headers.Authorization, 'Bearer token');
 });
 
 test('legacy project reads use Supabase code without a storage request', async () => {
   const code = { format: 'single', source: 'legacy' };
   assert.equal(await storage.getProjectCode({ code, is_published: false }), code);
+});
+
+test('stored code uploads use the authenticated storage endpoint', async () => {
+  const calls = [];
+  await withFetch(async (url, options) => {
+    calls.push([url, options]);
+    return { ok: true };
+  }, () => storage.putProjectCode(
+    '11111111-1111-4111-8111-111111111111',
+    { format: 'single', source: 'code' },
+    { access_token: 'token' },
+  ));
+  assert.match(calls[0][0], /\/api\/v1\/storage\/objects\/projects\/11111111-1111-4111-8111-111111111111\/code\.json$/);
+  assert.equal(calls[0][1].method, 'PUT');
+  assert.equal(calls[0][1].headers.Authorization, 'Bearer token');
 });

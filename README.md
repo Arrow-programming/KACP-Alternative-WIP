@@ -17,7 +17,7 @@ Create a production build with `npm run build`, preview it with `npm run preview
 
 ## Project storage
 
-New saves upload thumbnails and code to the storage server. Supabase keeps the project ID, owner, title, publication setting, and thumbnail URL. Older projects without a storage marker still load their code from Supabase; saving one moves its code to storage. The default storage endpoint is `https://storage.64-130-34-143.sslip.io`; set `VITE_PROJECT_STORAGE_URL` to use another endpoint during development. A failed upload stops the save without writing code to Supabase.
+New saves store the complete code object, including its captured thumbnail, in the Supabase `projects.code` field. Older projects marked as externally stored continue to load from the storage server; Vite proxies local development requests because the storage server only allows approved browser origins.
 
 ## Hosting deployment
 

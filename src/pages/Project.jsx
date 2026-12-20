@@ -599,10 +599,12 @@ export default function Project() {
       if (deleteError) throw new Error(deleteError.message);
       if (!data) throw new Error('The project could not be deleted.');
 
-      try {
-        await deleteProjectCode(project.id, session);
-      } catch (storageError) {
-        console.warn('Project code cleanup failed:', storageError);
+      if (project.code_storage === 'spektor') {
+        try {
+          await deleteProjectCode(project.id, session);
+        } catch (storageError) {
+          console.warn('Project code cleanup failed:', storageError);
+        }
       }
 
       setSettingOpen(false);
