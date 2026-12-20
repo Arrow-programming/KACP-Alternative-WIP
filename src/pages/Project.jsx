@@ -911,7 +911,7 @@ export default function Project() {
           </div>
         </section>
       )}
-      {flagFormIsOpen && <FlagForm programTitle={project.title} />}
+      {flagFormIsOpen && <FlagForm program={{ ...project }} />}
     </main>
   );
 }
