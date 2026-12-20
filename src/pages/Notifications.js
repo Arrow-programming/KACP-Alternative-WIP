@@ -78,7 +78,7 @@ export default function Notifications() {
         if (detailError) throw new Error(detailError.message);
 
         const inviteProjectIds = [...new Set(rows
-          .filter(item => item.notification_type === 'collaborator_invite')
+          .filter(item => item.notification_type === 'contributor_invite')
           .map(item => item.project_id))];
         let acceptedIds = [];
         if (inviteProjectIds.length > 0) {
@@ -123,7 +123,7 @@ export default function Notifications() {
   }, [authLoading, userId]);
 
   async function openNotification(notification) {
-    if (notification.notification_type === 'collaborator_invite') {
+    if (notification.notification_type === 'contributor_invite') {
       navigate(`/project/${notification.project_id}`);
       return;
     }
@@ -234,7 +234,7 @@ export default function Notifications() {
                   const { error: updateError } = await supabase.from('project_notifications')
                     .update({ read_at: readAt })
                     .eq('recipient_id', session.user.id)
-                    .neq('notification_type', 'collaborator_invite')
+                    .neq('notification_type', 'contributor_invite')
                     .is('read_at', null);
                   if (updateError) setError(`Couldn’t mark notifications as read: ${updateError.message}`);
                   else setNotifications(items => items.map(item => ({ ...item, read_at: item.read_at || readAt })));
@@ -256,7 +256,7 @@ export default function Notifications() {
                 const actor = notification.actor;
                 const project = notification.project;
                 const comment = notification.comment;
-                const action = notification.notification_type === 'collaborator_invite'
+                const action = notification.notification_type === 'contributor_invite'
                   ? 'invited you to collaborate on'
                   : notification.notification_type === 'mention'
                   ? 'mentioned you in a discussion on'
@@ -278,7 +278,7 @@ export default function Notifications() {
                       </span>
                       {!notification.read_at && <span className="notification-unread-dot" aria-label="Unread" />}
                     </button>
-                    {notification.notification_type === 'collaborator_invite' && (
+                    {notification.notification_type === 'contributor_invite' && (
                       <div className="notification-invite-actions">
                         {!notification.read_at ? (
                           <>
