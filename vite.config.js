@@ -30,6 +30,7 @@ export default defineConfig({
   },
   plugins: [jsWithJsx, react()],
   build: {
+    minify: false,
     rollupOptions: {
       // Two pages: the cover page at the site root, and the app at /app/
       input: {

@@ -5,7 +5,7 @@ import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import pencil from '../assets/pencil.png';
-import { apiGet } from '../lib/api';
+import { apiGet, apiPost } from '../lib/api';
 
 function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
   const [isHovered, setIsHovered] = useState(false);
@@ -64,7 +64,7 @@ export default function Profile() {
   const [starredProjects, setStarredProjects] = useState([])
 
 
-  async function handleSubscribe () {
+  async function handleSubscribe() {
     if (!session) {
       alert('You must be logged in to subscribe.')
       return
@@ -76,10 +76,7 @@ export default function Profile() {
     }
 
     try {
-      const { data, error: subscribeError } = await supabase.rpc('subscribe_to_profile', {
-        subscriber_id: session.user.id,
-        profile_id: profile.id
-      })
+      const { data, error: subscribeError } = await apiPost("/api/post-sub-to-profile-reqauth", { subscriber_id: session.user.id, profile_id: profile.id }, session);
       if (subscribeError) {
         // Not setError(): that would replace the whole profile page with the error
         alert(subscribeError.message)
@@ -144,10 +141,7 @@ export default function Profile() {
         }
 
         if (session?.user.id === id) {
-          const { data: favoriteRows, error: favoriteError } = await supabase.from('project_favorites')
-            .select('project_id')
-            .eq('user_id', id)
-            .order('created_at', { ascending: false });
+          const { data: favoriteRows, error: favoriteError } = await apiGet("/api/get-own-favd-projs-reqauth", { id }, session);
 
           if (!active) return;
           if (favoriteError) {
@@ -158,10 +152,7 @@ export default function Profile() {
             if (favoriteIds.length === 0) {
               setStarredProjects([]);
             } else {
-              const { data: favoriteProjects, error: favoriteProjectsError } = await supabase.from('projects')
-                .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
-                .in('id', favoriteIds)
-                .eq('is_published', true);
+              const { data: favoriteProjects, error: favoriteProjectsError } = await apiGet("/api/get-projs-thumbnails", { favoriteIds: JSON.stringify(favoriteIds) });
 
               if (!active) return;
               if (favoriteProjectsError) {

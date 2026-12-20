@@ -1,6 +1,6 @@
 import express from "express";
 import { supabase, authSupabase } from "../lib/supabase.js";
-import { genericGet } from "../lib/generic-api.js"
+import { genericGet, genericPost } from "../lib/generic-api.js"
 
 const router = express.Router();
 
@@ -28,5 +28,23 @@ router.get("/api/get-own-projs-for-profile-reqauth", genericGet(["id"], ({ id },
   .eq('author_id', id)
   .order('created_at', { ascending: false })
 ));
+
+router.get("/api/get-own-favd-projs-reqauth", genericGet(["id"], ({ id }, authToken) => authSupabase(authToken)
+  .from('project_favorites')
+  .select('project_id')
+  .eq('user_id', id)
+  .order('created_at', { ascending: false })
+));
+
+router.get("/api/get-projs-thumbnails", genericGet(["favoriteIds"], ({ favoriteIds }) => supabase
+  .from('projects')
+  .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+  .in('id', JSON.parse(favoriteIds))
+  .eq('is_published', true)
+));
+
+router.post("/api/post-sub-to-profile-reqauth", genericPost(["subscriber_id", "profile_id"], ({ subscriber_id, profile_id }, authToken) => authSupabase(authToken)
+  .rpc('subscribe_to_profile', { subscriber_id, profile_id })
+))
 
 export default router;

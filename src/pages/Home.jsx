@@ -28,10 +28,10 @@ export default function Home() {
     const requestId = ++latestRequest.current;
     const options = { page, term, searchType, category, sort, pageSize };
 
-    apiGet("/api/get-browse-page", options).then(async result => {
+    apiGet("/api/get-projs-page", options).then(async result => {
       // If the "hot" SQL hasn't been run yet, fall back to newest-first instead of breaking the page
       if (result.error && sort === 'hot' && result.error.code === '42703') {
-        result = await apiGet("/api/get-browse-page", { ...options, sort: "recent" });
+        result = await apiGet("/api/get-projs-page", { ...options, sort: "recent" });
       }
       if (requestId !== latestRequest.current) return; // a newer request replaced this one
 
