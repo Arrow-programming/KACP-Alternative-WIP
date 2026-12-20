@@ -17,9 +17,9 @@ const allowedCategories = ["regular", "contests", "all"];
 const allowedSorts = ["hot", "votes", "oldest", "title", "recent"];
 
 router.get("/api/get-projs-page", genericGet(["page", "searchType", "category", "sort", "pageSize"], ({ page, term='', searchType, category, sort, pageSize }) => {
-  if (!allowedSearchTypes.includes(searchType)) throw `Invalid param 'searchType'; expecting one of: ${allowedSearchTypes}`;
-  if (!allowedCategories.includes(category)) throw `Invalid param 'category'; expecting one of: ${allowedCategories}`;
-  if (!allowedSorts.includes(sort)) throw `Invalid param 'sort'; expecting one of: ${allowedSorts}`;
+  if (!allowedSearchTypes.includes(searchType)) throw `Invalid param 'searchType'; expected one of: ${allowedSearchTypes}`;
+  if (!allowedCategories.includes(category)) throw `Invalid param 'category'; expected one of: ${allowedCategories}`;
+  if (!allowedSorts.includes(sort)) throw `Invalid param 'sort'; expected one of: ${allowedSorts}`;
   
   const byAuthor = searchType === 'author' && term !== '';
   let query = supabase.from('projects')

@@ -118,7 +118,7 @@ export default function Home() {
           (() => {
             const out = []
 
-            for (let i = 0; i < PAGE_SIZE; i++) {
+            for (let i = 0; i < pageSize; i++) {
               out.push(<article
                 className="project-card" key={i}>
                 <div className='project-card-preview loading' aria-label='loading'></div>

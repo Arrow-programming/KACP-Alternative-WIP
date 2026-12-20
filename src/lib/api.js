@@ -1,6 +1,6 @@
 export const basepath = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
 
-export async function apiGet(path, params, session) {
+export async function apiGet(path, params = {}, session) {
   return await (
     await fetch(`${basepath}${path}?${new URLSearchParams(params)}`, {
       headers: session ? { Authorization: `Bearer ${session.access_token}` } : {}
@@ -8,7 +8,7 @@ export async function apiGet(path, params, session) {
   ).json();
 }
 
-export async function apiPost(path, body, session) {
+export async function apiPost(path, body = {}, session) {
   return await (
     await fetch(`${basepath}${path}`, {
       method: "POST",

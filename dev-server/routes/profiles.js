@@ -1,6 +1,6 @@
 import express from "express";
 import { supabase, authSupabase } from "../lib/supabase.js";
-import { genericGet, genericPost } from "../lib/generic-api.js"
+import { genericGet, genericPost } from "../lib/generic-api.js";
 
 const router = express.Router();
 
@@ -45,6 +45,6 @@ router.get("/api/get-projs-thumbnails", genericGet(["favoriteIds"], ({ favoriteI
 
 router.post("/api/post-sub-to-profile-reqauth", genericPost(["subscriber_id", "profile_id"], ({ subscriber_id, profile_id }, authToken) => authSupabase(authToken)
   .rpc('subscribe_to_profile', { subscriber_id, profile_id })
-))
+));
 
 export default router;

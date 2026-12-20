@@ -1,0 +1,90 @@
+import express from "express";
+import { supabase, authSupabase } from "../lib/supabase.js";
+import { genericGet, genericPost } from "../lib/generic-api.js";
+
+const router = express.Router();
+
+router.get("/api/get-proj-info-reqauth", genericGet(["id"], ({ id }, authToken) => authSupabase(authToken)
+  .from('projects')
+  .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
+  .eq('id', id)
+  .maybeSingle()
+));
+
+router.get("/api/get-proj-info-spinoffs", genericGet(["id"], ({ id }) => supabase
+  .from('projects')
+  .select('id,title,author_id,created_at,thumbnail:code->>thumbnail,profiles(username)')
+  .eq('parent_project_id', id)
+  .eq('is_published', true)
+  .order('created_at', { ascending: false })
+));
+
+router.get("/api/get-proj-discns", genericGet(["id", "discussionTab"], ({ id, discussionTab }) => {
+  let query = supabase.from('project_comments')
+    .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
+    .eq('project_id', id);
+  query = discussionTab === 'tips_thanks'
+    ? query.in('category', ['tips', 'thanks'])
+    : query.eq('category', discussionTab);
+
+  return query.order('created_at', { ascending: true })
+}));
+
+router.get("/api/get-am-proj-mod-reqauth", genericGet([], (_, authToken) => authSupabase(authToken).rpc('is_project_moderator')));
+
+router.get("/api/get-am-voting-proj-reqauth", genericGet(["projectId", "userId"], ({ projectId, userId }, authToken) => authSupabase(authToken)
+  .from('project_votes')
+  .select('project_id')
+  .eq('project_id', projectId)
+  .eq('user_id', userId)
+  .maybeSingle()
+))
+
+router.get("/api/get-am-faving-proj-reqauth", genericGet(["projectId", "userId"], ({ projectId, userId }, authToken) => authSupabase(authToken)
+  .from('project_favorites')
+  .select('project_id')
+  .eq('project_id', projectId)
+  .eq('user_id', userId)
+  .maybeSingle()
+));
+
+router.post("/api/post-am-faving-proj-reqauth", genericPost(["projectId", "userId", "value"], ({ projectId, userId, value }, authToken) => {
+  if (typeof value !== "boolean") throw "Invalid body param 'value'; expected boolean";
+
+  const query = authSupabase(authToken).from('project_favorites');
+  return (
+    value
+    ? query.insert({ project_id: projectId, user_id: userId })
+    : query
+        .delete()
+        .eq('project_id', projectId)
+        .eq('user_id', userId)
+  );
+}));
+
+router.post("/api/post-proj-discn-reqauth", genericPost(["projectId", "userId", "parentId", "category", "body"], ({ projectId, userId, parentId, category, body }, authToken) => authSupabase(authToken)
+  .from('project_comments').insert({
+    project_id: projectId,
+    author_id: userId,
+    parent_id: parentId,
+    category,
+    body
+  })
+));
+
+const allowedValues = [-1, 0, 1];
+router.post("/api/post-proj-discn-vote-reqauth", genericPost(["commentId", "userId", "value"], ({ commentId, userId, value }, authToken) => {
+  if (!allowedValues.includes(value)) throw `Invalid body param 'value'; expected one of: ${allowedValues}`;
+
+  const query = authSupabase(authToken).from('project_comment_votes');
+  return (
+    value === 0
+    ? query
+      .delete()
+      .eq('comment_id', commentId)
+      .eq('user_id', userId)
+    : query.upsert({ comment_id: commentId, user_id: userId, value }, { onConflict: "comment_id,user_id" })
+  )
+}))
+
+export default router;

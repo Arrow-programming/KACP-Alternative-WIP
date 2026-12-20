@@ -15,6 +15,7 @@ import {
   MIN_CANVAS_DIMENSION,
   MAX_CANVAS_DIMENSION,
 } from '../lib/canvasDimensions';
+import { apiGet, apiPost } from '../lib/api';
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
@@ -161,10 +162,7 @@ export default function Project() {
         return;
       }
 
-      const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
-        .eq('id', id)
-        .maybeSingle();
+      const { data, error: queryError } = await apiGet("/api/get-proj-info-reqauth", { id }, session);
 
       if (!active) return;
       if (queryError) {
@@ -204,11 +202,7 @@ export default function Project() {
     if (!projectId || projectTab !== 'spin-offs') return;
     let active = true;
 
-    supabase.from('projects')
-      .select('id,title,author_id,created_at,thumbnail:code->>thumbnail,profiles(username)')
-      .eq('parent_project_id', projectId)
-      .eq('is_published', true)
-      .order('created_at', { ascending: false })
+    apiGet("/api/get-proj-info-spinoffs", { id: projectId })
       .then(({ data, error: queryError }) => {
         if (!active) return;
         setSpinOffData({
@@ -233,14 +227,7 @@ export default function Project() {
     if (!projectId || !canDiscuss) return;
     let active = true;
 
-    let query = supabase.from('project_comments')
-      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
-      .eq('project_id', projectId);
-    query = discussionTab === 'tips_thanks'
-      ? query.in('category', ['tips', 'thanks'])
-      : query.eq('category', discussionTab);
-
-    query.order('created_at', { ascending: true })
+    apiGet("/api/get-proj-discns", { id: projectId, discussionTab })
       .then(({ data, error: queryError }) => {
         if (!active) return;
         setDiscussionData({
@@ -265,7 +252,7 @@ export default function Project() {
     if (!currentUserId) return;
     let active = true;
 
-    supabase.rpc('is_project_moderator')
+    apiGet("/api/get-am-proj-mod-reqauth", {}, session)
       .then(({ data, error: queryError }) => {
         if (!active) return;
         setModeratorCheck({
@@ -291,20 +278,12 @@ export default function Project() {
     // `voted` / `starred` are derived with currentUserId && projectId, so nothing to reset when signed out.
     if (!projectId || !currentUserId) return;
     let active = true;
-    supabase.from('project_votes')
-      .select('project_id')
-      .eq('project_id', projectId)
-      .eq('user_id', currentUserId)
-      .maybeSingle()
+    apiGet("/api/get-am-voting-proj-reqauth", { projectId, userId: currentUserId }, session)
       .then(({ data }) => {
         if (active) setVotedProjectId(data ? projectId : null);
       });
 
-    supabase.from('project_favorites')
-      .select('project_id')
-      .eq('project_id', projectId)
-      .eq('user_id', currentUserId)
-      .maybeSingle()
+    apiGet("/api/get-am-faving-proj-reqauth", { projectId, userId: currentUserId }, session)
       .then(({ data }) => {
         if (active) setStarredProjectId(data ? projectId : null);
       });
@@ -330,16 +309,7 @@ export default function Project() {
     setStarSaving(true);
     setDiscussionActionError('');
 
-    let result;
-    if (starred) {
-      result = await supabase.from('project_favorites')
-        .delete()
-        .eq('project_id', project.id)
-        .eq('user_id', session.user.id);
-    } else {
-      result = await supabase.from('project_favorites')
-        .insert({ project_id: project.id, user_id: session.user.id });
-    }
+    const result = await apiPost("/api/post-am-faving-proj-reqauth", { projectId: project.id, userId: session.user.id, value: !starred }, session);
 
     if (result.error) {
       setDiscussionActionError(result.error.message);
@@ -386,15 +356,15 @@ export default function Project() {
     setDiscussionActionError('');
 
     try {
-      const { error: insertError } = await supabase.from('project_comments').insert({
-        project_id: project.id,
-        author_id: session.user.id,
-        parent_id: isReply ? replyTo?.id ?? null : null,
+      const { error: insertError } = await apiPost("/api/post-proj-discn-reqauth", {
+        projectId: project.id,
+        userId: session.user.id,
+        parentId: isReply ? replyTo?.id ?? null : null,
         category: isReply && replyTo
           ? replyTo.category
           : discussionTab === 'tips_thanks' ? 'tips' : discussionTab,
-        body,
-      });
+        body
+      }, session);
 
       if (insertError) {
         setDiscussionActionError(insertError.message);
@@ -429,21 +399,12 @@ export default function Project() {
         console.error("You cannot upvote or downvote your own comment");
         return;
       }
-      let result;
-      if (currentVote === value) {
-        result = await supabase.from('project_comment_votes')
-          .delete()
-          .eq('comment_id', comment.id)
-          .eq('user_id', session.user.id); 
-      } else if (currentVote === 1 || currentVote === -1) {
-        result = await supabase.from('project_comment_votes')
-          .update({ value })
-          .eq('comment_id', comment.id)
-          .eq('user_id', session.user.id);
-      } else {
-        result = await supabase.from('project_comment_votes')
-          .insert({ comment_id: comment.id, user_id: session.user.id, value });
-      }
+      console.log(currentVote)
+      const result = await apiPost("/api/post-proj-discn-vote-reqauth", {
+        commentId: comment.id,
+        userId: session.user.id,
+        value: currentVote === value ? 0 : value
+      }, session);
 
       if (result.error) {
         setDiscussionActionError(result.error.message);

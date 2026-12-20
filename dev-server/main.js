@@ -3,6 +3,7 @@ import express from "express";
 import routerPublic from "./routes/public.js";
 import routerProfiles from "./routes/profiles.js";
 import routerHome from "./routes/home.js";
+import routerProject from "./routes/project.js";
 import addProjectStorageProxy from "./middleware/project-storage-proxy.js";
 //import { getPostgres, stopPostgres } from "./db-connection.js";
 
@@ -28,6 +29,7 @@ const basepath = "/KACP-Alternative-WIP/";
 app.use(basepath, routerPublic);
 app.use(basepath, routerProfiles);
 app.use(basepath, routerHome);
+app.use(basepath, routerProject);
 
 app.use((req, res) => res.status(404).json({ message: `Not found. Cannot ${req.method} ${req.originalUrl}` }));
 
