@@ -240,7 +240,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   function renameFile(oldName, rawNewName) {
 
     //Check this before any possible ok returns.  Note to Bearkirb: If statement forest could be trimmed later.
-    if (isShaderMode && !/\.glsl$/i.test(rawName.trim())) {
+    if (isShaderMode && !/\.glsl$/i.test(rawNewName.trim())) {
       return { ok: false, error: 'Shader passes must use the .glsl file extension.' };
     }
 
