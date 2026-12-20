@@ -7,7 +7,8 @@ import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
 import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
-import Login from './pages/Login';
+import Login from './pages/auth-pages/Login';
+import Register from './pages/auth-pages/Register';
 import Subscriptions from './pages/Subscriptions';
 import Project from './pages/Project';
 import Profile from './pages/Profile';
@@ -340,6 +341,7 @@ function AppContent() {
         <Route path="/" element={<Home />} />
         <Route path="/new/html" element={<Editor />} />
         <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
         <Route path="/new/js" element={<EditorJS key="p5" />} />
         <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
         <Route path="/project/:id" element={<Project />} />
