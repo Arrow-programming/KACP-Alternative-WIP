@@ -47,8 +47,6 @@ window.addEventListener('message', async event => {
     thumbnail.height = 480;
     const context = thumbnail.getContext('2d');
     if (!context) throw new Error('Could not create a thumbnail image.');
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, thumbnail.width, thumbnail.height);
 
     const drawContained = source => {
       const scale = Math.min(thumbnail.width / source.width, thumbnail.height / source.height);
@@ -82,9 +80,16 @@ window.addEventListener('message', async event => {
 
     if (!drewCanvas) {
       if (typeof window.html2canvas !== 'function') throw new Error('Thumbnail capture is unavailable.');
+      const rootBackground = getComputedStyle(document.documentElement).backgroundColor;
+      const bodyBackground = getComputedStyle(document.body).backgroundColor;
+      const isTransparent = color => color === 'rgba(0, 0, 0, 0)' || color === 'transparent';
+      if (isTransparent(rootBackground) && isTransparent(bodyBackground)) {
+        document.documentElement.style.setProperty('background-color', 'transparent', 'important');
+        document.body.style.setProperty('background-color', 'transparent', 'important');
+      }
       // Capture exactly the viewport (not document.body, which can be 0px tall)
       const source = await window.html2canvas(document.documentElement, {
-        backgroundColor: '#ffffff',
+        backgroundColor: null,
         imageTimeout: 5000,
         logging: false,
         useCORS: true,
@@ -100,7 +105,11 @@ window.addEventListener('message', async event => {
       if (!source.width || !source.height) throw new Error('The program has nothing to capture.');
       drawContained(source);
     }
-    parent.postMessage({ type: 'kacl:thumbnail', requestId, data: thumbnail.toDataURL('image/jpeg', 0.68) }, '*');
+    const webp = thumbnail.toDataURL('image/webp', 0.72);
+    const data = webp.startsWith('data:image/webp;')
+      ? webp
+      : thumbnail.toDataURL('image/png');
+    parent.postMessage({ type: 'kacl:thumbnail', requestId, data }, '*');
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     parent.postMessage({ type: 'kacl:thumbnail-error', requestId, message: message.slice(0, 200) }, '*');
@@ -174,7 +183,7 @@ window.addEventListener('message', async event => {
             } else if (message.type === 'kacl:thumbnail') {
               if (typeof message.data !== 'string' ||
                 message.data.length > MAX_THUMBNAIL_LENGTH ||
-                !/^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(message.data)) {
+                !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(message.data)) {
                 finish(new Error('The captured thumbnail is invalid or too large.'));
               } else {
                 finish(undefined, message.data);

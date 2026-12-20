@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { createServer } from 'vite';
 
@@ -6,7 +9,8 @@ let vite;
 let saveProgram;
 let storage;
 let saveProjectSettings;
-let imageStorage;
+let imageUploadResponse;
+let testEnvDir;
 
 async function withFetch(fetchImplementation, callback) {
   const originalFetch = globalThis.fetch;
@@ -19,14 +23,23 @@ async function withFetch(fetchImplementation, callback) {
 }
 
 before(async () => {
-  vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true, entries: [] } });
+  testEnvDir = await mkdtemp(join(tmpdir(), 'clovercode-test-env-'));
+  vite = await createServer({
+    envDir: testEnvDir,
+    server: { middlewareMode: true },
+    appType: 'custom',
+    optimizeDeps: { noDiscovery: true, entries: [] },
+  });
   ({ default: saveProgram } = await vite.ssrLoadModule('/src/components/CodeEditor/save-program.jsx'));
   storage = await vite.ssrLoadModule('/src/lib/project-storage.js');
   ({ saveProjectSettings } = await vite.ssrLoadModule('/src/lib/projectSettings.js'));
-  imageStorage = await vite.ssrLoadModule('/src/lib/storage.js');
+  imageUploadResponse = await vite.ssrLoadModule('/src/lib/imageUploadResponse.js');
 });
 
-after(async () => { await vite?.close(); });
+after(async () => {
+  await vite?.close();
+  if (testEnvDir) await rm(testEnvDir, { recursive: true, force: true });
+});
 
 function setup(project, insertError = null) {
   const insertResult = { id: '11111111-1111-4111-8111-111111111111' };
@@ -201,21 +214,20 @@ test('stored code uploads use the authenticated storage endpoint', async () => {
 
 test('image upload rejects the stale presigned-URL response that triggers browser CORS', () => {
   assert.throws(
-    () => imageStorage.getUploadedImageUrl({
+    () => imageUploadResponse.getUploadedImageUrl({
       uploadUrl: 'https://storage.example.test/presigned',
       publicUrl: 'https://storage.example.test/image.jpg',
     }),
     /image upload function is outdated/,
   );
   assert.equal(
-    imageStorage.getUploadedImageUrl({ publicUrl: 'https://storage.example.test/image.jpg' }),
+    imageUploadResponse.getUploadedImageUrl({ publicUrl: 'https://storage.example.test/image.jpg' }),
     'https://storage.example.test/image.jpg',
   );
 });
 
 test('settings save canvas dimensions without writing or replacing project code', async () => {
   let updatePayload;
-  const fetchCalls = [];
   const client = {
     from(table) {
       assert.equal(table, 'projects');
@@ -229,6 +241,8 @@ test('settings save canvas dimensions without writing or replacing project code'
               id: '11111111-1111-4111-8111-111111111111',
               title: 'Updated',
               is_published: true,
+              canvas_width: 640,
+              canvas_height: 480,
             },
             error: null,
           };
@@ -242,26 +256,19 @@ test('settings save canvas dimensions without writing or replacing project code'
     source: 'previously saved source',
     thumbnail: 'https://example.test/thumb.webp',
   };
-  const saved = await withFetch(async (url, options) => {
-    fetchCalls.push([url, options]);
-    return { ok: true };
-  }, () => saveProjectSettings(
+  const saved = await saveProjectSettings(
     client,
     { id: '11111111-1111-4111-8111-111111111111', code },
     { user: { id: '22222222-2222-4222-8222-222222222222' }, access_token: 'token' },
     { title: 'Updated', is_published: true, canvas_width: 640, canvas_height: 480 },
-  ));
+  );
   assert.deepEqual(updatePayload, {
     title: 'Updated',
     is_published: true,
-    code: {
-      _code_storage: 'spektor-v1',
-      thumbnail: 'https://example.test/thumb.webp',
-    },
+    canvas_width: 640,
+    canvas_height: 480,
   });
-  assert.equal(JSON.parse(fetchCalls[0][1].body).source, 'previously saved source');
-  assert.equal(JSON.parse(fetchCalls[0][1].body).canvasWidth, 640);
-  assert.equal(JSON.parse(fetchCalls[0][1].body).canvasHeight, 480);
+  assert.equal(Object.hasOwn(updatePayload, 'code'), false);
   assert.equal(code.source, 'previously saved source');
   assert.deepEqual(saved, {
     id: '11111111-1111-4111-8111-111111111111',
@@ -269,6 +276,34 @@ test('settings save canvas dimensions without writing or replacing project code'
     is_published: true,
     canvas_width: 640,
     canvas_height: 480,
-    code_storage: 'spektor',
   });
+});
+
+test('settings save explains when the canvas metadata migration is missing', async () => {
+  const client = {
+    from() {
+      const query = {
+        update() { return query; },
+        eq() { return query; },
+        select() { return query; },
+        async maybeSingle() {
+          return {
+            data: null,
+            error: { message: "Could not find the 'canvas_height' column of 'projects' in the schema cache" },
+          };
+        },
+      };
+      return query;
+    },
+  };
+
+  await assert.rejects(
+    saveProjectSettings(
+      client,
+      { id: '11111111-1111-4111-8111-111111111111', code: {} },
+      { user: { id: '22222222-2222-4222-8222-222222222222' } },
+      { title: 'Updated', is_published: true, canvas_width: 640, canvas_height: 480 },
+    ),
+    /database migration has not been applied or its schema cache has not refreshed/,
+  );
 });

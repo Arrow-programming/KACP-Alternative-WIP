@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { getUploadedImageUrl } from './imageUploadResponse';
 
 const IMAGE_STORAGE_ORIGIN = 'https://storage.64-130-34-143.sslip.io';
 
@@ -20,14 +21,6 @@ function blobToBase64(blob) {
     reader.onerror = () => reject(reader.error || new Error('Could not read the image for upload.'));
     reader.readAsDataURL(blob);
   });
-}
-
-export function getUploadedImageUrl(data) {
-  if (typeof data?.uploadUrl === 'string') {
-    throw new Error('The image upload function is outdated. Its maintainer must deploy the server-side upload version.');
-  }
-  if (typeof data?.publicUrl !== 'string') throw new Error('The image upload returned no public URL.');
-  return data.publicUrl;
 }
 
 // Uploads an image Blob to the S3 bucket via a presigned URL and returns its public URL.

@@ -9,7 +9,12 @@ import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/proje
 import { saveProjectSettings } from '../lib/projectSettings';
 import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
-import { getCanvasDimension, isValidCanvasDimension, MAX_CANVAS_DIMENSION } from '../lib/canvasDimensions';
+import {
+  getCanvasDimension,
+  isValidCanvasDimension,
+  MIN_CANVAS_DIMENSION,
+  MAX_CANVAS_DIMENSION,
+} from '../lib/canvasDimensions';
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
@@ -155,10 +160,18 @@ export default function Project() {
         return;
       }
 
-      const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
+      const baseSelection = 'id,title,author_id,is_published,vote_count,created_at,updated_at,code,profiles(id,username,project_moderators(role))';
+      let { data, error: queryError } = await supabase.from('projects')
+        .select(`${baseSelection},canvas_width,canvas_height`)
         .eq('id', id)
         .maybeSingle();
+
+      if (queryError?.code === '42703' && /canvas_(width|height)/i.test(queryError.message)) {
+        ({ data, error: queryError } = await supabase.from('projects')
+          .select(baseSelection)
+          .eq('id', id)
+          .maybeSingle());
+      }
 
       if (!active) return;
       if (queryError) {
@@ -175,8 +188,8 @@ export default function Project() {
           if (!active) return;
           const loaded = {
             ...data,
-            canvas_width: code.canvasWidth,
-            canvas_height: code.canvasHeight,
+            canvas_width: data.canvas_width ?? code.canvasWidth,
+            canvas_height: data.canvas_height ?? code.canvasHeight,
             code,
             code_storage: stored ? 'spektor' : 'supabase',
           };
@@ -552,7 +565,7 @@ export default function Project() {
     }
 
     if (!isValidCanvasDimension(settingCanvasWidth) || !isValidCanvasDimension(settingCanvasHeight)) {
-      setSettingError(`Canvas width and height must be whole numbers from 1 to ${MAX_CANVAS_DIMENSION}px.`);
+      setSettingError(`Canvas width and height must be whole numbers from ${MIN_CANVAS_DIMENSION} to ${MAX_CANVAS_DIMENSION}px.`);
       return;
     }
 
@@ -697,7 +710,7 @@ export default function Project() {
                     <input
                       id="project-settings-canvas-width"
                       type="number"
-                      min="1"
+                      min={MIN_CANVAS_DIMENSION}
                       max={MAX_CANVAS_DIMENSION}
                       step="1"
                       required
@@ -711,7 +724,7 @@ export default function Project() {
                     <input
                       id="project-settings-canvas-height"
                       type="number"
-                      min="1"
+                      min={MIN_CANVAS_DIMENSION}
                       max={MAX_CANVAS_DIMENSION}
                       step="1"
                       required
@@ -722,7 +735,7 @@ export default function Project() {
                   </label>
                 </div>
                 <p className="project-settings-dimensions-note">
-                  Sets the JS canvas size or the HTML preview viewport.
+                  Use values from {MIN_CANVAS_DIMENSION} to {MAX_CANVAS_DIMENSION}px. Sets the JS canvas size or the HTML preview viewport.
                 </p>
 
                 <label className="project-settings-visibility">

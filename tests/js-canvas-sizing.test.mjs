@@ -4,6 +4,7 @@ import { createServer } from 'vite';
 
 let vite;
 let buildJs;
+let canvasDimensions;
 
 before(async () => {
   vite = await createServer({
@@ -12,6 +13,15 @@ before(async () => {
     optimizeDeps: { noDiscovery: true, entries: [] },
   });
   ({ default: buildJs } = await vite.ssrLoadModule('/src/lib/JSCodeBuilder.js'));
+  canvasDimensions = await vite.ssrLoadModule('/src/lib/canvasDimensions.js');
+});
+
+test('canvas dimensions enforce the 300px minimum and 900px maximum', () => {
+  assert.equal(canvasDimensions.isValidCanvasDimension(299), false);
+  assert.equal(canvasDimensions.isValidCanvasDimension(300), true);
+  assert.equal(canvasDimensions.isValidCanvasDimension(900), true);
+  assert.equal(canvasDimensions.isValidCanvasDimension(901), false);
+  assert.equal(canvasDimensions.getCanvasDimension(299), 400);
 });
 
 after(async () => { await vite?.close(); });
