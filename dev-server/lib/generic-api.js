@@ -3,9 +3,14 @@
 export function genericGet(paramNames, getSqlQuery) {
   return async (req, res) => {
     for (const paramName of paramNames) {
-      if (!Object.hasOwn(req.query, paramName)) return res.status(400).json({ message: `Request query parameter ${paramName} not found` });
+      if (!Object.hasOwn(req.query, paramName)) return res.status(400).json({ message: `Request query parameter '${paramName}' not found` });
     }
-    const out = await getSqlQuery(req.query);
-    return (out.error ? res.status(400) : res.status(200)).json(out);
+    try {
+      const out = await getSqlQuery(req.query);
+      return (out.error ? res.status(400) : res.status(200)).json(out);
+    } catch (e) {
+      console.log(e)
+      return res.status(400).json({ message: e });
+    }
   };
 }

@@ -1,54 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RoleBadges from '../components/RoleBadges';
-import { supabase } from '../lib/supabase';
+import { apiGet } from '../lib/api';
 
-const PAGE_SIZE = 12;
-
-// Contest programs are the ones whose title starts with this prefix
-const CONTEST_PREFIX = 'contest:';
-
-// Escape characters that are special inside a LIKE pattern
-function escapeLike(text) {
-  return text.replace(/[\\%_]/g, '\\$&');
-}
-
-// Searching, filtering, sorting and paging all happen in the database, so the
-// site can show every published program instead of only the first batch.
-function fetchProjectsPage({ page, term, searchType, category, sort }) {
-  const byAuthor = searchType === 'author' && term !== '';
-  let query = supabase.from('projects')
-    .select(
-      `id,title,created_at,vote_count,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
-      { count: 'exact' }
-    )
-    .eq('is_published', true);
-
-  if (category === 'contests') query = query.ilike('title', `${CONTEST_PREFIX}%`);
-  if (category === 'regular') query = query.not('title', 'ilike', `${CONTEST_PREFIX}%`);
-
-  if (term) {
-    const pattern = `%${escapeLike(term)}%`;
-    query = byAuthor ? query.ilike('profiles.username', pattern) : query.ilike('title', pattern);
-  }
-
-  if (sort === 'hot') {
-    query = query.order('hot_score', { ascending: false }).order('created_at', { ascending: false });
-  } else if (sort === 'votes') {
-    query = query.order('vote_count', { ascending: false }).order('created_at', { ascending: false });
-  } else if (sort === 'oldest') {
-    query = query.order('created_at', { ascending: true });
-  } else if (sort === 'title') {
-    query = query.order('title', { ascending: true });
-  } else {
-    query = query.order('created_at', { ascending: false }); // recent
-  }
-
-  const from = (page - 1) * PAGE_SIZE;
-  return query
-    .order('id', { ascending: true }) // tie-breaker so pages never reshuffle
-    .range(from, from + PAGE_SIZE - 1);
-}
+const pageSize = 12;
 
 export default function Home() {
   const [projects, setProjects] = useState([]);
@@ -71,12 +26,12 @@ export default function Home() {
 
   useEffect(() => {
     const requestId = ++latestRequest.current;
-    const filters = { page, term, searchType, category, sort };
+    const options = { page, term, searchType, category, sort, pageSize };
 
-    fetchProjectsPage(filters).then(async result => {
+    apiGet("/api/get-browse-page", options).then(async result => {
       // If the "hot" SQL hasn't been run yet, fall back to newest-first instead of breaking the page
       if (result.error && sort === 'hot' && result.error.code === '42703') {
-        result = await fetchProjectsPage({ ...filters, sort: 'recent' });
+        result = await apiGet("/api/get-browse-page", { ...options, sort: "recent" });
       }
       if (requestId !== latestRequest.current) return; // a newer request replaced this one
 
@@ -99,7 +54,7 @@ export default function Home() {
     });
   }, [page, term, searchType, category, sort]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const currentPage = Math.min(page, totalPages);
   const filtering = term !== '' || category !== 'all';
 

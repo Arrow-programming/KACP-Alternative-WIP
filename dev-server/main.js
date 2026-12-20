@@ -2,6 +2,7 @@ import express from "express";
 
 import routerPublic from "./routes/public.js";
 import routerProfiles from "./routes/profiles.js";
+import routerHome from "./routes/home.js";
 
 //import { getPostgres, stopPostgres } from "./db-connection.js";
 
@@ -21,8 +22,11 @@ const server = app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
 });
 
-app.use("/KACP-Alternative-WIP/", routerPublic);
-app.use("/KACP-Alternative-WIP/", routerProfiles);
+const basepath = "/KACP-Alternative-WIP/";
+
+app.use(basepath, routerPublic);
+app.use(basepath, routerProfiles);
+app.use(basepath, routerHome);
 
 app.use((req, res) => {
     res.status(404).json({
