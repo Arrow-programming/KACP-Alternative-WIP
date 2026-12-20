@@ -1,19 +1,34 @@
+/*
+TO ADD LATER:
+alter policy "Project owners can remove contributors"
+on "public"."project_contributors"
+to authenticated
+using (
+  user_id = (select auth.uid())
+  or exists (
+    select 1
+    from public.projects
+    where projects.id = project_contributors.project_id
+      and projects.author_id = (select auth.uid())
+  )
+);
+
+
+
+*/
+
+
 export default function CollabButton({ userId, project, openCollab }) {
   if (!project) return null;
   if (project.newly_made) return null;
-  const isOwner = userId === project.author_id;
-  const isContributor = (project.project_contributors ?? []).some(contributor => {
-    const contributorId = typeof contributor === 'string' ? contributor : contributor.user_id;
-    return contributorId === userId;
-  });
-  if (!isOwner && !isContributor) return null;
+  if (userId !== project.author_id) return null;
 
   return (
     <button
       className="project-reload-action"
       type="button"
-      aria-label={isOwner ? 'Manage contributors' : 'Manage your contributor status'}
-      title={isOwner ? 'Manage contributors' : 'Manage your contributor status'}
+      aria-label="Manage contributors"
+      title="Manage contributors"
       onClick={openCollab}
     >
       <svg
