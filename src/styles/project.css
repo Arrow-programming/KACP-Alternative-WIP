@@ -100,9 +100,27 @@
 
 .project-workspace {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--preview-width, 1fr));
   align-items: stretch;
   gap: 14px;
+}
+
+.project-workspace.sized-canvas-workspace {
+  overflow-x: auto;
+  grid-template-columns: minmax(0, 1fr) var(--preview-width);
+  scroll-snap-type: x proximity;
+}
+
+.sized-canvas-workspace > .workspace-panel {
+  scroll-snap-align: start;
+}
+
+.project-workspace.wide-canvas-workspace {
+  grid-template-columns: minmax(520px, 1fr) var(--preview-width);
+}
+
+.wide-canvas-workspace > .workspace-panel {
+  scroll-snap-align: start;
 }
 
 .project-editor-panel {
@@ -485,8 +503,6 @@
 }
 
 .project-editor-panel .cm-editor {
-  min-height: 360px;
-  max-height: 520px;
   font-size: 13px;
   /* dark theme messes with code editor theme. */
   /* this prevents that. reading light gray on white sucks. */
@@ -625,6 +641,37 @@
   font: inherit;
 }
 
+.project-settings-dimensions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.project-settings-dimensions label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-settings-dimensions input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.project-settings-dimensions-note {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .project-settings-visibility {
   display: flex;
   align-items: center;
@@ -649,6 +696,30 @@
 .project-settings-visibility input {
   width: 18px;
   height: 18px;
+}
+
+.project-tag-select {
+  min-width: 150px;
+  min-height: 40px;
+  padding: 8px 34px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.project-tag-select:hover {
+  border-color: var(--primary);
+}
+
+.project-tag-select:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(53, 109, 255, 0.16);
 }
 
 .project-settings-error {
@@ -875,7 +946,24 @@
 .preview-frame {
   flex: 1;
   min-height: 430px;
+  height: var(--preview-height, 430px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
   background: #fff;
+}
+
+.preview-frame.preview-frame-canvas {
+  flex: 0 0 auto;
+  min-height: 0;
+  height: var(--preview-height);
+  overflow: hidden;
+}
+
+.preview-frame.preview-frame-pjs {
+  height: auto;
+  aspect-ratio: var(--preview-aspect-ratio);
 }
 
 .preview-frame iframe {
