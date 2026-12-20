@@ -11,8 +11,12 @@ import LoginUi from './LoginUi';
     options: { redirectTo: window.location.origin + import.meta.env.BASE_URL + 'app/' },
   });
 
-function loginWithUsername (username, password) {
-  console.log(username);
+function CheckEmail () {
+  return (
+      <div id = "login-container">
+      <p id = "login-title"> Check Email </p>
+    </div>
+  );
 }
 
 export default function Login() {
@@ -20,6 +24,8 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+
+  const [registered, setRegistered] = useState(false);
 
   const navigate = useNavigate();
 
@@ -29,23 +35,28 @@ export default function Login() {
     if (error) {
       setError(error + "");
     } else {
-      navigate("/");
+      setRegistered(true)
     }
   }
 
   return (
     <main className="login-page">
       <div id = "login-background"></div>
-      <LoginUi 
-        type="register" 
-        username={username}
-        setUsername={setUsername}
-        password={password}
-        setPassword={setPassword}
-        handleSubmit={registerWithUsername}
-        oAuth={signIn}
-        error={error}
-      />
+      {registered ? (
+        <CheckEmail />
+      ) : (
+        <LoginUi 
+          type="register" 
+          username={username}
+          setUsername={setUsername}
+          password={password}
+          setPassword={setPassword}
+          handleSubmit={registerWithUsername}
+          oAuth={signIn}
+          error={error}
+        />
+      )}
+     
     </main>
   );
 }
