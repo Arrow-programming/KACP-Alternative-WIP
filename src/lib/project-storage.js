@@ -1,4 +1,7 @@
-const STORAGE_BASE = (import.meta.env?.VITE_PROJECT_STORAGE_URL || 'https://storage.64-130-34-143.sslip.io').replace(/\/$/, '');
+const STORAGE_BASE = (
+  import.meta.env?.VITE_PROJECT_STORAGE_URL
+  || (import.meta.env?.DEV ? '/__project-storage' : 'https://storage.64-130-34-143.sslip.io')
+).replace(/\/$/, '');
 const STORAGE_MARKER = 'spektor-v1';
 
 export function isStoredProject(code) {
@@ -41,7 +44,6 @@ export async function getProjectCode(project, session) {
     : objectPath(project.id);
   const response = await fetch(path, {
     headers: isPublic ? {} : { Authorization: `Bearer ${session.access_token}` },
-    cache: 'no-store',
   });
   if (!response.ok) throw await storageError(response);
   return response.json();

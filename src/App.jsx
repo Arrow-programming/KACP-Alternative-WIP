@@ -18,6 +18,7 @@ import DarkModeBtn from './components/DarkModeButton';
 
 export function useProfileStatus(userId) {
   const [profileStatus, setProfileStatus] = useState(null);
+  const { profileRevision } = useAuth();
 
   useEffect(() => {
     let active = true;
@@ -55,7 +56,7 @@ export function useProfileStatus(userId) {
       });
 
     return () => { active = false; };
-  }, [userId]);
+  }, [userId, profileRevision]);
 
   return profileStatus?.userId === userId ? profileStatus : null;
 }
@@ -350,8 +351,8 @@ function AppContent() {
         <Route path="/" element={<Home />} />
         <Route path="/new/html" element={<Editor />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/new/js" element={<EditorJS />} />
-        <Route path="/new/pjs" element={<EditorJS renderer="pjs" />} />
+        <Route path="/new/js" element={<EditorJS key="p5" />} />
+        <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
