@@ -1,7 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import CodeMirror from '@uiw/react-codemirror';
-import { html as htmlLang } from '@codemirror/lang-html';
 import CommentThread from '../components/CommentThread';
 import Comment from '../components/Comment';
 import CodeEditor from '../components/CodeEditor/main';
@@ -65,6 +63,18 @@ function isProjectRecord(value) {
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
 }
 
+// Declared at module level so it keeps its identity between renders of <Project />.
+function VoteUpButton({ isAuthor, voted, voteCount, onVote }) {
+  const label = isAuthor
+    ? `Votes • ${voteCount}`
+    : `${voted ? 'Voted Up!' : 'Vote Up'} • ${voteCount}`;
+  return (
+    <button className="button-primary" disabled={voted || isAuthor} onClick={onVote}>
+      {label}
+    </button>
+  );
+}
+
 export default function Project() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -88,8 +98,6 @@ export default function Project() {
   const [editingCommentId, setEditingCommentId] = useState('');
   const [editingCommentText, setEditingCommentText] = useState('');
   const [submittingEdit, setSubmittingEdit] = useState(false);
-  const [previewVersion, setPreviewVersion] = useState(0);
-  const [spinning, setSpinning] = useState(false);//For the restart icon spinning
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
@@ -263,10 +271,8 @@ export default function Project() {
   }, [currentUserId]);
 
   useEffect(() => {
-    if (!projectId || !currentUserId) {
-      setStarredProjectId(null);
-      return;
-    }
+    // `voted` / `starred` are derived with currentUserId && projectId, so nothing to reset when signed out.
+    if (!projectId || !currentUserId) return;
     let active = true;
     supabase.from('project_votes')
       .select('project_id')
@@ -618,21 +624,6 @@ export default function Project() {
     );
   }
 
-  function VoteUpButton({ userId, project, voted, vote_count }) {
-    const isAuthor = userId === project.author_id;
-    return (
-      <button
-        className='button-primary'
-        disabled={voted || isAuthor}
-        onClick={voteUpProject}>
-        {
-          isAuthor && "Votes • " + vote_count ||
-          (!voted ? "Vote Up" : "Voted Up!") + " • " + vote_count
-        }
-      </button>
-    );
-  }
-
   return (
     <main className="project-page">
       {settingOpen && (
@@ -742,7 +733,12 @@ export default function Project() {
               </svg>
               {starred ? 'Starred' : 'Star'}
             </button>
-            <VoteUpButton userId={currentUserId} project={project} voted={voted} vote_count={project.vote_count ?? 0} />
+            <VoteUpButton
+              isAuthor={currentUserId === project.author_id}
+              voted={voted}
+              voteCount={project.vote_count ?? 0}
+              onVote={voteUpProject}
+            />
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (

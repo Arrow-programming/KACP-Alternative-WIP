@@ -58,7 +58,7 @@ SOFTWARE.
 		function loadCache() {
 			return Promise.all([
 				// Load cached image URLs
-				new Promise((resolve, reject) => {
+				new Promise(resolve => {
 					let index = 0,
 						next = () => {
 							currentProgress++;
@@ -74,7 +74,7 @@ SOFTWARE.
 					});
 				}).catch(console.error),
 				// Load cached sound URLs
-				new Promise((resolve, reject) => {
+				new Promise(resolve => {
 					let index = 0,
 						next = () => {
 							currentProgress++;
@@ -224,7 +224,6 @@ SOFTWARE.
 			background: processing.background.bind(processing),
 			resetMatrix: processing.resetMatrix.bind(processing),
 			filter: processing.filter.bind(processing),
-			loadImage: processing.loadImage.bind(processing),
 		};
 
 		function snapToIncrement(val, increment) {
@@ -234,11 +233,9 @@ SOFTWARE.
 		const resize = function(width, height) {
 			let scaleIncrement = Math.min(processing.width, processing.height);
 			if (!doResize) return;
-			width = snapToIncrement(width, scaleIncrement);
 			height = snapToIncrement(height, scaleIncrement);
 			// Match to the aspect ratio of the canvas
 			width = height * (processing.width / processing.height);
-			height = height;
 			canvas.width = width;
 			canvas.height = height;
 			canvasScaleX = width / processing.width;

@@ -84,17 +84,11 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const [savingProject, setSavingProject] = useState(false);
   const [editorTitle, setEditorTitle] = useState(project?.title ?? 'New Project');
   const previewRef = useRef(null);
-  const lastProjectIdRef = useRef(project?.id ?? (project?.newly_made ? '__new__' : ''));
   const [previewVersion, setPreviewVersion] = useState(0);
   const [saveProjectError, setSaveProjectError] = useState('');
   const [saveProjectStatus, setSaveProjectStatus] = useState('');
 
   const jsRenderer = projectType === 'js' ? getJsRenderer(editedSource) : 'p5';
-
-  const htmlPages = useMemo(
-    () => (projectType === 'html' ? files.filter(file => isHtmlFile(file.name)) : []),
-    [files, projectType],
-  );
 
   const safePreviewEntry = useMemo(() => {
     if (projectType !== 'html') return entryFile;
@@ -111,36 +105,44 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       : bundleProjectFiles(files, safePreviewEntry),
   }), [editedSource, editorTitle, files, projectType, safePreviewEntry]);
 
-  useEffect(() => {
+  // Keep local editor state in step with the `project` prop. This runs during render
+  // (React's "adjusting state when a prop changes" pattern) instead of in an effect, so
+  // the editor never paints one frame of stale files.
+  const projectKey = project?.id ?? (project?.newly_made ? '__new__' : '');
+  const [syncedTitle, setSyncedTitle] = useState(project?.title);
+  if (syncedTitle !== project?.title) {
+    setSyncedTitle(project?.title);
     setEditorTitle(project?.title || 'New Project');
-  }, [project?.title]);
+  }
 
-  useEffect(() => {
-    const projectKey = project?.id ?? (project?.newly_made ? '__new__' : '');
-    const switchedProject = projectKey !== lastProjectIdRef.current;
-    lastProjectIdRef.current = projectKey;
+  const [syncedProject, setSyncedProject] = useState({
+    key: projectKey,
+    code: project?.code,
+    type: projectType,
+  });
+  if (
+    syncedProject.key !== projectKey
+    || syncedProject.code !== project?.code
+    || syncedProject.type !== projectType
+  ) {
+    const switchedProject = syncedProject.key !== projectKey;
+    setSyncedProject({ key: projectKey, code: project?.code, type: projectType });
 
     if (projectType === 'js') {
       setEditedSource(getJsSource(project?.code));
-      return;
+    } else {
+      const parsed = parseHtmlProjectFiles(project?.code);
+      const keepName = (current, predicate = () => true) => {
+        const match = parsed.files.find(file =>
+          file.name.toLowerCase() === current.toLowerCase() && predicate(file));
+        return !switchedProject && match ? match.name : parsed.entry;
+      };
+      setFiles(parsed.files);
+      setEntryFile(parsed.entry);
+      setActiveFileName(current => keepName(current));
+      setPreviewEntry(current => keepName(current, file => isHtmlFile(file.name)));
     }
-
-    const parsed = parseHtmlProjectFiles(project?.code);
-    setFiles(parsed.files);
-    setEntryFile(parsed.entry);
-    setActiveFileName(current => {
-      if (!switchedProject && parsed.files.some(file => file.name.toLowerCase() === current.toLowerCase())) {
-        return parsed.files.find(file => file.name.toLowerCase() === current.toLowerCase()).name;
-      }
-      return parsed.entry;
-    });
-    setPreviewEntry(current => {
-      if (!switchedProject && parsed.files.some(file => file.name.toLowerCase() === current.toLowerCase() && isHtmlFile(file.name))) {
-        return parsed.files.find(file => file.name.toLowerCase() === current.toLowerCase()).name;
-      }
-      return parsed.entry;
-    });
-  }, [project?.id, project?.newly_made, projectType, project?.code]);
+  }
 
   // Allow clicking local <a href="about.html"> links inside the HTML preview iframe
   useEffect(() => {
@@ -262,54 +264,49 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
       previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
 
+      // Without these, saving an HTML project flattened every file into one bundled page.
+      editedFiles: projectType === 'html' ? files : undefined,
+      entryFile,
+
       setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, navigate, setEditorTitle,
     });
-  }
-
-  function getActionBarData() {
-    return {
-      currentUserId, project, openSettings, openHelpRequests, savingProject, save, editorReady, restartProgram,
-    };
-  }
-
-  function getWorkspaceData() {
-    return {
-      editorTitle,
-      setEditorTitle,
-      editorReady,
-      editedSource,
-      setEditedSource,
-      setSaveProjectError,
-      setSaveProjectStatus,
-      previewVersion,
-      previewRef,
-      liveCode,
-      // HTML multi-file state
-      files,
-      entryFile,
-      activeFileName,
-      setActiveFileName,
-      updateFileContent,
-      addFile,
-      renameFile,
-      deleteFile,
-      htmlPages,
-      previewEntry: safePreviewEntry,
-      setPreviewEntry: (page) => {
-        setPreviewEntry(page);
-        setPreviewVersion(version => version + 1);
-      },
-      // JS renderer dropdown state
-      jsRenderer,
-      changeJsRenderer,
-    };
   }
 
   return (
     <div>
       <Heading project={project} />
-      <Workspace type={projectType} data={getWorkspaceData()} />
-      <ActionBar data={getActionBarData()} />
+      <Workspace
+        type={projectType}
+        data={{
+          editorTitle,
+          setEditorTitle,
+          editorReady,
+          editedSource,
+          setEditedSource,
+          setSaveProjectError,
+          setSaveProjectStatus,
+          previewVersion,
+          previewRef,
+          liveCode,
+          // HTML multi-file state
+          files,
+          entryFile,
+          activeFileName,
+          setActiveFileName,
+          updateFileContent,
+          addFile,
+          renameFile,
+          deleteFile,
+          // JS renderer dropdown state
+          jsRenderer,
+          changeJsRenderer,
+        }}
+      />
+      <ActionBar
+        data={{
+          currentUserId, project, openSettings, openHelpRequests, savingProject, save, editorReady, restartProgram,
+        }}
+      />
       {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
       {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
     </div>

@@ -57,7 +57,10 @@ export default function Profile() {
   const [subscribed, setSubscribed] = useState(false)
   const [error, setError] = useState('')
   const [loadedId, setLoadedId] = useState()
-  const [projectTab, setProjectTab] = useState('all')
+  // The selected tab belongs to one profile; visiting another profile falls back to 'all'.
+  const [tabState, setTabState] = useState({ id, tab: 'all' })
+  const projectTab = tabState.id === id ? tabState.tab : 'all'
+  const setProjectTab = tab => setTabState({ id, tab })
   const [starredProjects, setStarredProjects] = useState([])
 
 
@@ -91,7 +94,6 @@ export default function Profile() {
 
   useEffect(() => {
     let active = true;
-    setProjectTab('all');
 
     async function loadProfile() {
       try {

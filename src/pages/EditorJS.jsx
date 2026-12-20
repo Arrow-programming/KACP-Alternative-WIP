@@ -1,7 +1,4 @@
-import { useState, useRef, useCallback, useEffect } from 'react'
-import SandboxPreview from '../components/SandboxPreview'
-import CodeMirror from '@uiw/react-codemirror'
-import { javascript } from "@codemirror/lang-javascript";
+import { useMemo, useState } from 'react'
 import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
 import { useProfileStatus } from '../App';
@@ -37,41 +34,30 @@ function draw() {
 }`;
 
 export default function EditorJS({ renderer = 'p5' }) {
-  const { session, loading: authLoading } = useAuth();
+  const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
-  const [JSCode, setJSCode] = useState(renderer === 'pjs' ? samplePJS : sampleP5);
 
-  const [project, setProject] = useState({
-    author_id: session?.user.id,
+  // `draft` is what the editor changes (title, saved code...). Who the author is comes
+  // from the session, so it is layered on top here rather than copied into state.
+  const [draft, setProject] = useState(() => ({
     title: "New Project",
-    code: JSCode,
+    code: renderer === 'pjs' ? samplePJS : sampleP5,
     is_published: false,
     newly_made: true,
     type: "js",
-    profiles: {
-      id: session?.user.id,
-      username: profileStatus?.username || "Not signed in",
-      project_moderators: [],
-    },
-  });
+  }));
 
-  useEffect(() => {
-    if (session) {
-      setProject(prevProject => ({
-        ...prevProject,
-        author_id: session.user.id,
-        profiles: {
-          id: session?.user.id,
-          username: profileStatus?.username || "Not signed in",
-          project_moderators: [],
-        },
-      }));
-    }
-  }, [session, profileStatus]);
+  const userId = session?.user.id;
+  const username = profileStatus?.username || "Not signed in";
+  const project = useMemo(() => ({
+    ...draft,
+    author_id: userId,
+    profiles: { id: userId, username, project_moderators: [] },
+  }), [draft, userId, username]);
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} setProject={setProject} currentUserId={session?.user.id} openHelpRequests={false} />
+      <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false} />
     </main>
   );
 };
