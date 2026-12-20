@@ -130,7 +130,7 @@ export default function buildJs(width, height, title, baseCode) {
     let imports =
         `<script src="https://cdn.jsdelivr.net/npm/p5@2.3.0/lib/p5.min.js"></script>`;
         
-    let codeWithBackend = String(baseCode ?? '');
+    let codeWithBackend;
     
     // pjs code requires different imports, a premade canvas element, and some backend wrapping
     if (useLegacyRenderer) {
