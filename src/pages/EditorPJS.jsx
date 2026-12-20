@@ -5,6 +5,7 @@ import CodeMirror from "@uiw/react-codemirror";
 import { javascript } from "@codemirror/lang-javascript";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/AuthContext";
+import useEditorTheme from "../lib/useEditorTheme";
 import Nav from '../components/Nav'
 
 const samplePJS = `background(0, 0, 0);
@@ -69,6 +70,7 @@ const wrapPJS = (width, height, title, pjs) => {
 };
 export const EditorPJS = () => {
     const { session, loading: authLoading } = useAuth();
+    const editorTheme = useEditorTheme();
 
     const [title, setTitle] = useState("Untitled");
     const [saving, setSaving] = useState(false);
@@ -157,6 +159,7 @@ export const EditorPJS = () => {
                                 value={PJSCode}
                                 height="55vh"
                                 extensions={[javascript()]}
+                                theme={editorTheme}
                                 //   editable={editorReady}
                                 onChange={setPJSCode}
                             />
