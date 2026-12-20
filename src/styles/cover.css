@@ -55,7 +55,6 @@
 html {
     overflow-x:clip;
     background:var(--background);
-    transition: background 0.3s, color 0.3s;
 }
 body {
     background: var(--background);
@@ -207,7 +206,7 @@ footer a:hover {
     padding:8svh 5vw;
     isolation:isolate;
 }
-.editor-preview::before, .editor-preview::after, footer::before {
+.contributors::before, .editor-preview::after, footer::before {
     --editor-wave-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0%200%201200%2040' preserveAspectRatio='none'%3E%3Cpath fill='white' d='M0%200H1200V20C1100%2020%201100%200%201000%200S900%2020%20800%2020S700%200%20600%200S500%2020%20400%2020S300%200%20200%200S100%2020%200%2020Z'/%3E%3C/svg%3E");
     position:absolute;
     content:"";
@@ -220,7 +219,7 @@ footer a:hover {
     mask:var(--editor-wave-mask) center / 100% 100% no-repeat;
     pointer-events:none;
 }
-.editor-preview::before {
+.contributors::before {
     top:-21px;
     transform:rotate(180deg);
 }
@@ -668,7 +667,83 @@ section:has(.page-changers) {
   'opsz' 24
 }
 
+.contributors {
+    position: relative;
+    padding-top:8svh;
+    display:flex;
+    text-align: right;
+    align-items: flex-end;
+    flex-direction: column;
+    gap:20px;
+    isolation: isolate;
+}
+.contributors > div:first-of-type {
+    display:flex;
+    text-align: right;
+    align-items: flex-end;
+    flex-direction: column;
+    padding:0 5vw;
+}
+.contributors h1 {
+    font-size:2rem;
+    margin-bottom: 8px;
+}
+.auto-scroll {
+    width: 100%;
+    /* overflow: hidden; */
+}
+#contributors {
+    width: max-content;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    animation: img-slider 100s linear infinite;
+}
+@keyframes img-slider {
+    to {
+        transform: translateX(calc(-50% - 8px));
+    }
+}
+.contributors a {
+    display: inline-flex;
+    flex: 0 0 auto;
+    width: max-content;
+    min-width: 0;
+    align-items: center;
+    justify-content: flex-start;
+    gap:6px;
+    padding:20px 30px 20px 20px;
+    background: transparent;
+    border:1px solid var(--border);
+    border-radius: 12px;
+    text-align: left;
+    text-decoration: none;
+    color:var(--muted);
+    height:100px;
+}
+.contributors h4 {
+    color:var(--bold);
+}
+.contributors a img {
+    border:1px solid var(--border);
+    border-radius: 50%;
+}
+.contributors a:hover {
+    background: var(--lighter);
+}
+
 @media (min-width: 768px) {
+    .contributors {
+        align-items: center;
+    }
+    .contributors h1 {
+        font-size:clamp(2.3rem, 4vw, 2.5rem);
+    }
+    .contributors > div:first-of-type {
+        padding:0 10vw;
+        text-align: center;
+        align-items: center;
+    }
     nav {
         display:none;
     }
