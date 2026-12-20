@@ -17709,7 +17709,7 @@
         return;
       }
       var c = new Char(PConstants.CODED);
-      p.key = c;
+      p.key = code;
       p.keyCode = code;
       pressedKeysMap[code] = c;
       p.keyPressed(e);
