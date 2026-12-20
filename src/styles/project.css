@@ -651,6 +651,30 @@
   height: 18px;
 }
 
+.project-tag-select {
+  min-width: 150px;
+  min-height: 40px;
+  padding: 8px 34px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.project-tag-select:hover {
+  border-color: var(--primary);
+}
+
+.project-tag-select:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(53, 109, 255, 0.16);
+}
+
 .project-settings-error {
   margin: 0;
   color: var(--dark-error);

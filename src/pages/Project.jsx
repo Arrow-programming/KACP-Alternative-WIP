@@ -687,6 +687,7 @@ export default function Project() {
                   <select
                     name="tag"
                     id="tag-select"
+                    className="project-tag-select"
                     value={settingTag}
                     onChange={event => setSettingTag(event.target.value)}
                   >
