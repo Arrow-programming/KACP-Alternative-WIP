@@ -1,21 +1,11 @@
-export default function FullscreenButton({ html, disabled = false }) {
-  function openFullscreenPreview() {
-    const previewWindow = window.open('about:blank', '_blank');
-    if (!previewWindow) return;
-
-    previewWindow.opener = null;
-    previewWindow.document.open();
-    previewWindow.document.write(html);
-    previewWindow.document.close();
-  }
-
+export default function FullscreenButton({ onClick, disabled = false }) {
   return (
     <button
       type="button"
       className="preview-fullscreen-action"
-      onClick={openFullscreenPreview}
+      onClick={onClick}
       disabled={disabled}
-      title="Open preview in a full screen new tab"
+      title="Show preview full screen"
     >
       <svg
         aria-hidden="true"

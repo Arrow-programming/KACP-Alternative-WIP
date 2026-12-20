@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import SandboxPreview from '../SandboxPreview';
 import { css as cssLang } from '@codemirror/lang-css';
@@ -41,6 +41,8 @@ export default function Workspace({ type, data }) {
     setSaveProjectStatus,
     previewVersion,
     previewRef,
+    projectId,
+    viewerId,
     liveCode,
     files = [],
     entryFile = 'index.html',
@@ -56,6 +58,9 @@ export default function Workspace({ type, data }) {
 
   const editorTheme = useEditorTheme();
   const isJsMode = type === 'js';
+  const hiddenFileNames = new Set((data.hiddenFileNames ?? []).map(name => name.toLowerCase()));
+  const lockedFileNames = new Set((data.lockedFileNames ?? []).map(name => name.toLowerCase()));
+  const visibleFiles = files.filter(file => !hiddenFileNames.has(file.name.toLowerCase()));
   const canvasWidth = data.canvasWidth ?? 400;
   const canvasHeight = data.canvasHeight ?? 400;
   const wideCanvas = canvasWidth > 600;
@@ -65,6 +70,23 @@ export default function Workspace({ type, data }) {
   const [renamingFile, setRenamingFile] = useState(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [shaderGuideOpen, setShaderGuideOpen] = useState(false);
+  const shaderGuideButtonRef = useRef(null);
+  const shaderGuideCloseRef = useRef(null);
+
+  useEffect(() => {
+    if (type !== 'shader' || !shaderGuideOpen) return undefined;
+    const guideButton = shaderGuideButtonRef.current;
+    shaderGuideCloseRef.current?.focus();
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') setShaderGuideOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape);
+      guideButton?.focus();
+    };
+  }, [shaderGuideOpen, type]);
 
   const activeFile = !isJsMode
     ? files.find(file => file.name === activeFileName) ?? files[0] ?? { name: entryFile, content: '' }
@@ -145,12 +167,12 @@ export default function Workspace({ type, data }) {
     >
       <section
         className="workspace-panel project-editor-panel"
-        aria-label={isJsMode ? 'JavaScript editor' : 'HTML project editor'}
+        aria-label={isJsMode ? 'JavaScript editor' : type === 'shader' ? 'Shader editor' : 'HTML project editor'}
       >
         <div className="panel-heading">
           <div className="panel-heading-left">
             <label className="panel-title" htmlFor="project-editor-title">
-              {isJsMode ? 'JS' : 'HTML'}
+              {data.editorLabel ?? (isJsMode ? 'JS' : type === 'shader' ? 'GLSL ES 3' : 'HTML')}
             </label>
             {isJsMode && (
               <select
@@ -178,10 +200,11 @@ export default function Workspace({ type, data }) {
 
         {!isJsMode && (
           <div className="file-tabs-wrapper">
-            <div className="file-tabs-bar" role="tablist" aria-label="Project files">
-              {files.map(file => {
+            <div className="file-tabs-bar" role="tablist" aria-label={type === 'shader' ? 'Shader passes' : 'Project files'}>
+              {visibleFiles.map(file => {
                 const isActive = file.name === activeFile?.name;
                 const isEntry = file.name.toLowerCase() === entryFile.toLowerCase();
+                const isLocked = lockedFileNames.has(file.name.toLowerCase());
                 const kind = getFileKindLabel(file.name);
                 const extClass = `file-kind-${kind.toLowerCase()}`;
 
@@ -246,13 +269,13 @@ export default function Workspace({ type, data }) {
                         setFileError('');
                       }}
                       onDoubleClick={() => {
-                        if (!isEntry && editorReady) startRename(file.name);
+                        if (!isEntry && !isLocked && editorReady) startRename(file.name);
                       }}
                     >
                       <span className={`file-tab-dot ${extClass}`} aria-hidden="true" />
                       <span className="file-tab-name">{file.name}</span>
                     </button>
-                    {!isEntry && editorReady && (
+                    {!isEntry && !isLocked && editorReady && (
                       <span className="file-tab-actions">
                         {isActive && (
                           <button
@@ -289,22 +312,113 @@ export default function Workspace({ type, data }) {
                 );
               })}
 
-              <button
-                type="button"
-                className="file-tab-add"
-                aria-label="Add new file"
-                title="Add new file (.css, .js, .txt, .html, .json, etc.)"
-                disabled={!editorReady}
-                onClick={() => {
-                  setRenamingFile(null);
-                  setPendingDelete(null);
-                  setFileError('');
-                  setAddingFile(open => !open);
+              {data.allowFileAdd !== false && (
+                <button
+                  type="button"
+                  className="file-tab-add"
+                  aria-label="Add new file"
+                  title={data.fileAddTitle ?? 'Add new file (.css, .js, .txt, .html, .json, etc.)'}
+                  disabled={!editorReady}
+                  onClick={() => {
+                    setRenamingFile(null);
+                    setPendingDelete(null);
+                    setFileError('');
+                    setAddingFile(open => !open);
+                  }}
+                >
+                  +
+                </button>
+              )}
+              {type === 'shader' && (
+                <div className="file-tab shader-guide-tab">
+                  <button
+                    ref={shaderGuideButtonRef}
+                    type="button"
+                    className="file-tab-select"
+                    aria-haspopup="dialog"
+                    aria-expanded={shaderGuideOpen}
+                    onClick={() => setShaderGuideOpen(true)}
+                  >
+                    Guide
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {shaderGuideOpen && (
+              <div
+                className="shader-guide-backdrop"
+                role="presentation"
+                onMouseDown={event => {
+                  if (event.target === event.currentTarget) setShaderGuideOpen(false);
                 }}
               >
-                +
-              </button>
-            </div>
+                <section
+                  className="shader-guide-dialog"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="shader-guide-title"
+                >
+                  <header className="shader-guide-heading">
+                    <div>
+                      <h2 id="shader-guide-title">Shader workspace guide</h2>
+                      <p>GLSL ES 3.00 - multipass rendering - named texture channels</p>
+                    </div>
+                    <button
+                      ref={shaderGuideCloseRef}
+                      type="button"
+                      className="shader-guide-close"
+                      aria-label="Close shader guide"
+                      onClick={() => setShaderGuideOpen(false)}
+                    >
+                      ×
+                    </button>
+                  </header>
+                  <div className="shader-guide-content">
+                    <h3>Shader passes</h3>
+                    <p>
+                      <code>image.glsl</code> draws the final picture. Add a <code>.glsl</code> tab to
+                      create a buffer pass, which is a shader run before Image. (In the order that the tabs are arranged.) Each shader
+                      writes its result to <code>fragColor</code>.
+                    </p>
+                    <p>
+                      A pass named <code>blur.glsl</code> can be sampled from another pass with:
+                    </p>
+                    <pre><code>{'uniform sampler2D channel_blur;\nvec4 blurred = texture(channel_blur, uv);'}</code></pre>
+                    <p>
+                      Pass channel names use the filename without <code>.glsl</code>, lowercased,
+                      with path separators and punctuation converted to underscores. Buffer passes read the previous
+                      frame's buffers; Image reads the current frame’s buffer outputs. (Since it is strictly last in line.)
+                    </p>
+
+                    <h3>Provided image textures</h3>
+                    <p>Declare a texture uniform to use an image. Only referenced images are loaded.</p>
+                    <pre><code>{'uniform sampler2D asset_blue_noise_rgba;\nvec4 noise = texture(asset_blue_noise_rgba, uv);'}</code></pre>
+                    <ul className="shader-guide-assets">
+                      {(data.shaderAssets ?? []).map(asset => (
+                        <li key={asset.channel}>
+                          <code>{asset.channel}</code>
+                          <span>{asset.name} ({asset.filename})</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p>
+                      These are ordinary 2D textures (including <code>cubemap.png</code>); sample
+                      them with <code>sampler2D</code>.
+                    </p>
+
+                    <h3>Built-in values</h3>
+                    <ul>
+                      <li><code>uv</code>: normalized pixel coordinates from 0 to 1.</li>
+                      <li><code>uResolution</code>: render size in pixels.</li>
+                      <li><code>uTime</code>, <code>uDeltaTime</code>, <code>uFrame</code>: animation clock.</li>
+                      <li><code>uMouse</code>: pointer position and last click position in pixels.</li>
+                    </ul>
+                    <p>Fix shader compile messages in the preview status area.</p>
+                  </div>
+                </section>
+              </div>
+            )}
 
             {addingFile && (
               <form className="file-tab-form" onSubmit={handleAddSubmit}>
@@ -312,7 +426,7 @@ export default function Workspace({ type, data }) {
                   type="text"
                   className="file-tab-input"
                   aria-label="New file name"
-                  placeholder="style.css, utils.js, notes.txt, css/theme.css"
+                  placeholder={data.fileNamePlaceholder ?? 'style.css, utils.js, notes.txt, css/theme.css'}
                   value={newFileName}
                   autoFocus
                   onChange={event => {
@@ -376,15 +490,24 @@ export default function Workspace({ type, data }) {
 
       <section className="workspace-panel preview-panel" aria-label="Preview">
         <div className="panel-heading">
-          <div className="panel-title">Preview</div>
+          <div className="panel-title">{type === 'shader' ? 'Shader preview' : 'Preview'}</div>
           {type === "html" && (
-            <FullscreenButton html={liveCode.source} disabled={!editorReady} />
+            <FullscreenButton
+              onClick={() => {
+                void previewRef.current?.enterFullscreen().catch(error => {
+                  setSaveProjectError(error instanceof Error ? error.message : 'Could not open full screen.');
+                });
+              }}
+              disabled={!editorReady}
+            />
           )}
         </div>
         <div className="preview-frame preview-frame-canvas">
           <SandboxPreview
             key={previewVersion}
             ref={previewRef}
+            projectId={projectId}
+            viewerId={viewerId}
             {...liveCode}
             captureEnabled
             viewportWidth={canvasWidth}

@@ -1,0 +1,41 @@
+import { useMemo, useState } from 'react';
+import CodeEditor from '../components/CodeEditor/main';
+import { useAuth } from '../lib/AuthContext';
+import { DEFAULT_SHADER_FILES } from '../lib/shaderProject';
+import { useProfileStatus } from '../App';
+
+export default function EditorShader() {
+  const { session } = useAuth();
+  const profileStatus = useProfileStatus(session?.user.id);
+  const [draft, setProject] = useState(() => ({
+    title: 'New Shader',
+    code: {
+      format: 'multifile',
+      kind: 'shader',
+      entry: 'index.html',
+      files: DEFAULT_SHADER_FILES.map(file => ({ ...file })),
+    },
+    is_published: false,
+    newly_made: true,
+    type: 'shader',
+  }));
+
+  const userId = session?.user.id;
+  const username = profileStatus?.username || 'Not signed in';
+  const project = useMemo(() => ({
+    ...draft,
+    author_id: userId,
+    profiles: { id: userId, username, project_moderators: [] },
+  }), [draft, userId, username]);
+
+  return (
+    <main className="project-page">
+      <CodeEditor
+        project={project}
+        setProject={setProject}
+        currentUserId={userId}
+        openHelpRequests={false}
+      />
+    </main>
+  );
+}
