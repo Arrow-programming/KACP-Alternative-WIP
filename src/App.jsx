@@ -9,6 +9,7 @@ import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
 import Login from './pages/auth-pages/Login';
 import Register from './pages/auth-pages/Register';
+import EditorShader from './pages/EditorShader';
 import Subscriptions from './pages/Subscriptions';
 import Project from './pages/Project';
 import Profile from './pages/Profile';
@@ -266,6 +267,16 @@ function Nav() {
                 <strong>Khan Processing</strong>
                 <span>KA-compatible Processing.js</span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
+                  nav('/new/shader');
+                }}
+              >
+                <strong>Shadercode</strong>
+                <span>GLSL ES 3 multipass shader workspace</span>
+              </button>
             </div>
           </section>
         </div>
@@ -344,6 +355,7 @@ function AppContent() {
         <Route path="/register" element={<Register />} />
         <Route path="/new/js" element={<EditorJS key="p5" />} />
         <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
+        <Route path="/new/shader" element={<EditorShader/>} />
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />

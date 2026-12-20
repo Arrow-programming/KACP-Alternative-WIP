@@ -59,6 +59,7 @@ const LABEL_BY_EXT = {
   mjs: 'JS',
   cjs: 'JS',
   json: 'JSON',
+  glsl: 'GLSL',
   svg: 'SVG',
   xml: 'XML',
   md: 'MD',
