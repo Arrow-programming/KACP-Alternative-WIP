@@ -7,7 +7,7 @@
   padding: 20px;
   items-align: center;
   justify-content: center;
-  background-color: var(--primary);
+  background-color: var(--mint2);
   border-radius: var(--radius);
   font-family: 'Segoe UI', Arial, sans-serif;
   text-align: center;
@@ -16,17 +16,16 @@
 }
 
 #login-container p {
-  margin-top: 15px;
+  margin-top: 10px;
   margin-bottom: 0px;
 }
 
 #login-container a {
-  color: var(--mint2);
+  color: var(--primary-hover);
   
 }
 
 #login-container a:hover {
-  color: var(--mint2);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -39,7 +38,7 @@
 }
 
 .login-info{
-  font-size: 25px;
+  font-size: 20px;
   margin: 0px;
   padding: 0px;
   margin-top: 10px;
@@ -47,30 +46,36 @@
 }
 
 .login-text {
-  background: var(--surface);
-  border: none;
-  padding: 5px;
-  width: 100%;
+  background: var(--mint-change);
+  padding: 8px 13px;
+  width: 80%;
+  margin: 0 10%;
   border-radius: 5px;
-  font-size: 20px;
+  font-size: 18px;
   border: none;
   color: var(--ink);
   font-family: 'Segoe UI', Arial, sans-serif;
+  color: white;
 }
 
 .login-text:focus {
   outline: none;
-  border: none;
-  background: var(--surface-hover);
+  border: 2px solid var(--primary);
+
+}
+
+.login-text::placeholder {
+  color: white;
+  opacity: 0.7;
 }
 
 #login-button {
-    background: var(--mint2);
-    color: var(--ink);
+    background: var(--primary);
+    color: var(--reverse-ink);
     border: none;
-    padding: 10px;
-    font-size: 25px;
-    border-radius: 5px;
-    margin: 20px 20%;
+    padding: 5px;
+    font-size: 20px;
+    border-radius: var(--radius);
+    margin: 20px 30%;
     margin-bottom: 0px;
 }

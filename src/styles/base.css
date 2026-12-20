@@ -12,11 +12,13 @@
   --bigger-radius: 18px;
 
   --ink: #092328;
+  --reverse-ink: #e7f0ec;
   --muted: #58716c;
   --primary: #2A835F;
   --primary-hover: #12544F;
   --mint: #8BBB92;
   --mint2: #bfe1c4;
+  --mint-change: #8BBB92;
   --border: #dce8e0;
   --surface: #fff;
   --shadow: rgba(34, 57, 91, .11);
@@ -34,6 +36,7 @@
   --dark-shadow: rgba(0, 0, 0, .3);
 
   --dark-ink: #e7f0ec;
+  --dark-reverse-ink: #092328;
   --dark-muted: #a6b7b0;
   --dark-subtle: #7e928a;
 
@@ -53,11 +56,13 @@
   --surface: var(--dark-surface);
   --border: var(--dark-border);
   --ink: var(--dark-ink);
+  --reverse-ink: var(--dark-reverse-ink);
   --muted: var(--dark-muted);
   --primary: var(--dark-primary);
   --primary-hover: var(--dark-primary-hover);
   --surface-hover: var(--dark-surface-hover);
   --mint2: #12544F;
+  --mint-change: #0b3330;
 }
 
 * {
