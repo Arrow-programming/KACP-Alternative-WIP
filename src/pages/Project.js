@@ -609,6 +609,14 @@ export default function Project() {
       }
 
       setContributors(current => [...current, profile]);
+      setProject(current => current ? {
+        ...current,
+        project_contributors: [
+          ...(current.project_contributors ?? []).filter(contributor =>
+            getProfile(contributor.profiles)?.id !== profile.id),
+          { user_id: profile.id, profiles: profile },
+        ],
+      } : current);
       setContributorUsername('');
       setContributorSuggestions([]);
     } catch (addError) {
@@ -633,6 +641,11 @@ export default function Project() {
       setCollabError(error.message);
     } else {
       setContributors(current => current.filter(contributor => contributor.id !== profileId));
+      setProject(current => current ? {
+        ...current,
+        project_contributors: (current.project_contributors ?? []).filter(contributor =>
+          getProfile(contributor.profiles)?.id !== profileId),
+      } : current);
     }
     setCollabSaving(false);
   }

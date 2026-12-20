@@ -35,7 +35,6 @@ function AuthorBar ({ project }) {
 }
 
 function ContributorsBar({ project }) {
-	const owner = getProfile(project?.profiles);
 	const collaborators = (project?.project_contributors ?? [])
 		.map(contributor => getProfile(contributor.profiles))
 		.filter(profile => profile && profile.id !== project.author_id);
@@ -43,7 +42,7 @@ function ContributorsBar({ project }) {
 		...collaborators.map(profile => ({ ...profile, isOwner: false })),
 	].filter(Boolean);
 
-	if (!project?.is_published || contributors.length <= 1) return null;
+	if (contributors.length === 0) return null;
 
 	return (
 		<section className="project-contributors-inline" aria-label="Contributors">
