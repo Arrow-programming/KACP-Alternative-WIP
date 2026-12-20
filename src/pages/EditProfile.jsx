@@ -20,7 +20,7 @@ const ColorOption = ({ name, color, onClick }) => {
 };
 
 export default function EditProfile() {
-  const { session, loading: authLoading } = useAuth();
+  const { session, loading: authLoading, refreshProfile } = useAuth();
   const [profile, setProfile] = useState({
     username: '',
     bio: '',
@@ -139,6 +139,7 @@ export default function EditProfile() {
         } else {
           setProfile(current => ({ ...current, username }));
           setSaved(true);
+          refreshProfile();
           navigate(`/profile/${session.user.id}`);
         }
       }
