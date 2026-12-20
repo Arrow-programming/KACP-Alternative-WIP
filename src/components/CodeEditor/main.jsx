@@ -67,7 +67,7 @@ function draw() {
   text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
 }`;
 
-export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
+export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const isShaderMode = project?.type === 'shader' || project?.code?.kind === 'shader';
@@ -366,7 +366,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       />
       <ActionBar
         data={{
-          currentUserId, project, openSettings, openHelpRequests, savingProject, save, editorReady, restartProgram,
+          currentUserId, project, openSettings, openHelpRequests, openCollab, savingProject, save, editorReady, restartProgram,
         }}
       />
       {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}

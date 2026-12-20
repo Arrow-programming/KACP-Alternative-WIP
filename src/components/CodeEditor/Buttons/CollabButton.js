@@ -1,27 +1,29 @@
 /*
 TO ADD LATER:
-alter policy "Project owners can remove contributors"
+drop policy if exists "Project owners can remove contributors"
+on "public"."project_contributors";
+
+drop policy if exists "Contributors can remove themselves"
+on "public"."project_contributors";
+
+create policy "Contributors can remove themselves"
 on "public"."project_contributors"
 to authenticated
+for delete
 using (
   user_id = (select auth.uid())
-  or exists (
-    select 1
-    from public.projects
-    where projects.id = project_contributors.project_id
-      and projects.author_id = (select auth.uid())
-  )
 );
-
-
-
 */
 
 
 export default function CollabButton({ userId, project, openCollab }) {
   if (!project) return null;
   if (project.newly_made) return null;
-  if (userId !== project.author_id) return null;
+  const isOwner = userId === project.author_id;
+  const isContributor = Boolean(project.project_contributors?.some(
+    contributor => contributor.user_id === userId
+  ));
+  if (!isOwner && !isContributor) return null;
 
   return (
     <button

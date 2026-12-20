@@ -673,8 +673,7 @@ export default function Project() {
 
   async function removeContributor(profileId) {
     if (!session) return;
-    const isOwner = currentUserId === project.author_id;
-    if (!isOwner && profileId !== currentUserId) return;
+    if (profileId !== currentUserId) return;
     setCollabSaving(true);
     setCollabError('');
 
@@ -896,17 +895,17 @@ export default function Project() {
                 ) : contributors.map(contributor => (
                   <div className="project-collab-person" key={contributor.id}>
                     <span>@{contributor.username || 'member'}</span>
-                    <button
-                      className="discrete-btn project-collab-remove"
-                      type="button"
-                      onClick={() => removeContributor(contributor.id)}
-                      disabled={collabSaving}
-                      aria-label={contributor.id === currentUserId
-                        ? 'Leave this project'
-                        : `Remove @${contributor.username || 'member'}`}
-                    >
-                      {contributor.id === currentUserId ? 'Leave' : 'Remove'}
-                    </button>
+                    {contributor.id === currentUserId && (
+                      <button
+                        className="discrete-btn project-collab-remove"
+                        type="button"
+                        onClick={() => removeContributor(contributor.id)}
+                        disabled={collabSaving}
+                        aria-label="Leave this project"
+                      >
+                        Leave
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
