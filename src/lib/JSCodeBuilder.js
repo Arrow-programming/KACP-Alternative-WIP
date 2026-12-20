@@ -1,3 +1,5 @@
+import { basepath } from "./api.js";
+
 function parseDirectives(baseCode) {
     const directives = [];
     const lines = String(baseCode ?? '').split('\n');
@@ -93,7 +95,6 @@ function escapeHtml(text) {
  * @returns {string}
 */
 export default function buildJs(width, height, title, baseCode) {
-    const baseURL = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
     const { directives } = parseDirectives(baseCode);
 
     let useLegacyRenderer = false;
@@ -135,8 +136,8 @@ export default function buildJs(width, height, title, baseCode) {
     // pjs code requires different imports, a premade canvas element, and some backend wrapping
     if (useLegacyRenderer) {
         imports = `<canvas class="sketch" width="${width}" height="${height}"></canvas>
-                         <script type="text/javascript" src="${baseURL}/processing.js"></script>
-                         <script type="text/javascript" src="${baseURL}/exporter.js"></script>`;
+                         <script type="text/javascript" src="${basepath}/assets/processing.js"></script>
+                         <script type="text/javascript" src="${basepath}/assets/exporter.js"></script>`;
         codeWithBackend = `const Program = () => {
             ${baseCode}
         };

@@ -51,8 +51,8 @@ const wrapPJS = (width, height, title, pjs) => {
         <canvas class="sketch" width="${width}" height="${height}"></canvas>
         
         <!-- Load PJS -->
-        <script type="text/javascript" src="${baseURL}/processing.js"></script>
-        <script type="text/javascript" src="${baseURL}/exporter.js"></script>
+        <script type="text/javascript" src="${baseURL}/assets/processing.js"></script>
+        <script type="text/javascript" src="${baseURL}/assets/exporter.js"></script>
         
         <script>
             const Program = () => {

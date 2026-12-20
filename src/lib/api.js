@@ -1,4 +1,4 @@
-export const basepath = "/KACP-Alternative-WIP";
+export const basepath = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
 
 export async function apiGet(path, params, session) {
   return await (

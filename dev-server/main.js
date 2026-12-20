@@ -3,23 +3,24 @@ import express from "express";
 import routerPublic from "./routes/public.js";
 import routerProfiles from "./routes/profiles.js";
 import routerHome from "./routes/home.js";
-
+import addProjectStorageProxy from "./middleware/project-storage-proxy.js";
 //import { getPostgres, stopPostgres } from "./db-connection.js";
 
 const app = express();
 //const db = await getPostgres();
 
+addProjectStorageProxy(app);
 app.use(express.json());
 
 app.get("/api/health", (_, res) => {
-    res.json({
-        message: "Server is up"
-    });
+  res.json({
+    message: "Server is up"
+  });
 });
 
 const PORT = 5173;
 const server = app.listen(PORT, () => {
-    console.log(`Server running at http://localhost:${PORT}`);
+  console.log(`Server running at http://localhost:${PORT}`);
 });
 
 const basepath = "/KACP-Alternative-WIP/";
@@ -28,16 +29,12 @@ app.use(basepath, routerPublic);
 app.use(basepath, routerProfiles);
 app.use(basepath, routerHome);
 
-app.use((req, res) => {
-    res.status(404).json({
-        message: `Not found. Cannot ${req.method} ${req.originalUrl}`
-    });
-});
+app.use((req, res) => res.status(404).json({ message: `Not found. Cannot ${req.method} ${req.originalUrl}` }));
 
 /*
 async function cleanup() {
-    await server.close();
-    await stopPostgres();
+  await server.close();
+  await stopPostgres();
 }
 
 process.on("SIGINT", cleanup);
