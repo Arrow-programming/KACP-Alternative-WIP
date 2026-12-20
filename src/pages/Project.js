@@ -57,6 +57,11 @@ function isProjectRecord(value) {
   const code = project.code;
   if (code.format === 'pjs') return typeof code.source === 'string';
   if (code.format === 'single') return typeof code.source === 'string';
+  if (code.format === 'multifile') {
+    return Array.isArray(code.files)
+      && code.files.length > 0
+      && code.files.every(file => file && typeof file.name === 'string' && typeof file.content === 'string');
+  }
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
 }
 

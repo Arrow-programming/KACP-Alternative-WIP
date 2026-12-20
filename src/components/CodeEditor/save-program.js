@@ -12,6 +12,8 @@ export default async function saveProgram(data) {
   const editorTitle = data.editorTitle;
   const liveCode = data.liveCode;
   const editedSource = data.editedSource;
+  const editedFiles = data.editedFiles;
+  const entryFile = data.entryFile || 'index.html';
   const shouldSaveAsSpinOff = data.shouldSaveAsSpinOff;
 
   const setSavingProject = data.setSavingProject;
@@ -22,12 +24,14 @@ export default async function saveProgram(data) {
   const navigate = data.navigate;
   const setEditorTitle = data.setEditorTitle;
   const projectType = project.type
-    ?? (project.code?.format === 'pjs'
-      || (project.code?.format === 'single'
-        && typeof project.code.source === 'string'
-        && (/processing\.js/.test(project.code.source) || /runPJS\(Program\)/.test(project.code.source)))
-      ? 'js'
-      : 'html');
+    ?? (project.code?.format === 'multifile'
+      ? 'html'
+      : project.code?.format === 'pjs'
+        || (project.code?.format === 'single'
+          && typeof project.code.source === 'string'
+          && (/processing\.js/.test(project.code.source) || /runPJS\(Program\)/.test(project.code.source)))
+        ? 'js'
+        : 'html');
 
 
   if (!session) {
@@ -51,7 +55,14 @@ export default async function saveProgram(data) {
 
     const code = projectType === 'js'
       ? { format: 'pjs', source: editedSource, thumbnail }
-      : { ...liveCode, thumbnail };
+      : Array.isArray(editedFiles) && editedFiles.length > 0
+        ? {
+            format: 'multifile',
+            entry: entryFile,
+            files: editedFiles.map(file => ({ name: file.name, content: file.content })),
+            thumbnail,
+          }
+        : { ...liveCode, thumbnail };
 
     async function createProject(fields) {
       const id = crypto.randomUUID();

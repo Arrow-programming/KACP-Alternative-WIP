@@ -1,33 +1,21 @@
-import { useRef, useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
 import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
+import { DEFAULT_HTML_FILES } from '../lib/projectFiles';
 import { useProfileStatus } from '../App';
 
-const starterHtml = `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8">
-  <style>
-    h1 { color: tomato; }
-  </style>
-</head>
-<body>
-  <h1>Hello!</h1>
-</body>
-</html>`;
-
 export default function Editor() {
-  const { session, loading: authLoading } = useAuth();
-  const nav = useNavigate();
-  const [singleHtml, setSingleHtml] = useState(starterHtml);
-  const previewCode = { format: 'single', source: singleHtml };
+  const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
 
-  const [project, setProject] = useState({
+  const [project, setProject] = useState(() => ({
     author_id: session?.user.id,
     title: "New Project",
-    code: previewCode,
+    code: {
+      format: 'multifile',
+      entry: 'index.html',
+      files: DEFAULT_HTML_FILES.map(file => ({ ...file })),
+    },
     is_published: false,
     newly_made: true,
     type: "html",
@@ -36,7 +24,7 @@ export default function Editor() {
       username: profileStatus?.username || "Not signed in",
       project_moderators: [],
     },
-  });
+  }));
 
   useEffect(() => {
     if (session) {

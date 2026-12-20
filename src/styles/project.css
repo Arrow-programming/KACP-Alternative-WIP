@@ -113,6 +113,37 @@
   gap: 12px;
 }
 
+.panel-heading-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.renderer-select,
+.preview-page-select {
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preview-page-select {
+  margin-left: auto;
+  max-width: 60%;
+}
+
+.renderer-select:focus,
+.preview-page-select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
 .project-editor-title {
   width: min(100%, 360px);
   min-width: 0;
@@ -520,6 +551,8 @@
 }
 
 .workspace-panel {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--border);
@@ -573,7 +606,8 @@
 }
 
 .preview-frame {
-  height: 430px;
+  flex: 1;
+  min-height: 430px;
   background: #fff;
 }
 
