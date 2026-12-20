@@ -8,7 +8,7 @@ let storage;
 
 before(async () => {
   vite = await createServer({ server: { middlewareMode: true }, appType: 'custom', optimizeDeps: { noDiscovery: true, entries: [] } });
-  ({ default: saveProgram } = await vite.ssrLoadModule('/src/components/CodeEditor/save-program.js'));
+  ({ default: saveProgram } = await vite.ssrLoadModule('/src/components/CodeEditor/save-program.jsx'));
   storage = await vite.ssrLoadModule('/src/lib/project-storage.js');
 });
 
