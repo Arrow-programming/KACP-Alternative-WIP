@@ -4,6 +4,7 @@ import routerPublic from "./routes/public.js";
 import routerProfiles from "./routes/profiles.js";
 import routerHome from "./routes/home.js";
 import routerProject from "./routes/project.js";
+import routerSubscriptions from "./routes/subscriptions.js";
 import addProjectStorageProxy from "./middleware/project-storage-proxy.js";
 //import { getPostgres, stopPostgres } from "./db-connection.js";
 
@@ -30,6 +31,7 @@ app.use(basepath, routerPublic);
 app.use(basepath, routerProfiles);
 app.use(basepath, routerHome);
 app.use(basepath, routerProject);
+app.use(basepath, routerSubscriptions);
 
 app.use((req, res) => res.status(404).json({ message: `Not found. Cannot ${req.method} ${req.originalUrl}` }));
 

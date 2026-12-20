@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+import { apiGet, apiPost } from '../lib/api';
 
 const subscriptionPageTabs = [
   { id: 'subscriptions', label: 'Subscriptions' },
@@ -53,10 +54,7 @@ export default function Subscriptions() {
 
   async function handleUnsubscribe(profileId) {
     setActionError('')
-    const { error: unsubscribeError } = await supabase.rpc('unsubscribe_from_profile', {
-      subscriber_id: userId,
-      profile_id: profileId
-    })
+    const { error: unsubscribeError } = await apiPost("/api/post-unsub-from-profile-reqauth", { userId, profileId }, session);
     if (unsubscribeError) {
       setActionError(unsubscribeError.message)
       return
@@ -69,10 +67,7 @@ export default function Subscriptions() {
     if (!userId || userId !== id) return
     let active = true
 
-    supabase.from('profile_subscriptions')
-      .select('created_at,profile:profiles!profile_subscriptions_profile_id_fkey(id,username,avatar_url)')
-      .eq('subscriber_id', userId)
-      .order('created_at', { ascending: false })
+    apiGet("/api/get-am-subbing-to-reqauth", { userId }, session)
       .then(({ data, error: queryError }) => {
         if (!active) return
         if (queryError) {
