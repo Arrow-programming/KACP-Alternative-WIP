@@ -6,6 +6,7 @@ import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
+import { saveProjectSettings } from '../lib/projectSettings';
 import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
 import { getCanvasDimension, isValidCanvasDimension, MAX_CANVAS_DIMENSION } from '../lib/canvasDimensions';
@@ -172,7 +173,13 @@ export default function Project() {
             : null;
           const code = await getProjectCode(data, storageSession);
           if (!active) return;
-          const loaded = { ...data, code, code_storage: stored ? 'spektor' : 'supabase' };
+          const loaded = {
+            ...data,
+            canvas_width: code.canvasWidth,
+            canvas_height: code.canvasHeight,
+            code,
+            code_storage: stored ? 'spektor' : 'supabase',
+          };
           if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
           setProject(loaded);
         } catch (loadError) {
@@ -526,8 +533,8 @@ export default function Project() {
   function openSettings() {
     setSettingTitle(project.title);
     setSettingPublished(project.is_published);
-    setSettingCanvasWidth(String(getCanvasDimension(project.code?.canvasWidth)));
-    setSettingCanvasHeight(String(getCanvasDimension(project.code?.canvasHeight)));
+    setSettingCanvasWidth(String(getCanvasDimension(project.canvas_width ?? project.code?.canvasWidth)));
+    setSettingCanvasHeight(String(getCanvasDimension(project.canvas_height ?? project.code?.canvasHeight)));
     setSettingError('');
     setSettingOpen(true);
   }
@@ -550,26 +557,20 @@ export default function Project() {
     }
 
     const title = settingTitle.trim() || project.title;
-    const code = {
-      ...project.code,
-      canvasWidth: Number(settingCanvasWidth),
-      canvasHeight: Number(settingCanvasHeight),
-    };
+    const canvasWidth = Number(settingCanvasWidth);
+    const canvasHeight = Number(settingCanvasHeight);
     setSettingSaving(true);
     setSettingError('');
 
     try {
-      const { data, error: updateError } = await supabase.from('projects')
-        .update({ title, is_published: settingPublished, code })
-        .eq('id', project.id)
-        .eq('author_id', session.user.id)
-        .select('id,title,is_published')
-        .maybeSingle();
+      const savedSettings = await saveProjectSettings(supabase, project, session, {
+        title,
+        is_published: settingPublished,
+        canvas_width: canvasWidth,
+        canvas_height: canvasHeight,
+      });
 
-      if (updateError) throw new Error(updateError.message);
-      if (!data) throw new Error('The project settings could not be saved.');
-
-      setProject(current => ({ ...current, title: data.title, is_published: data.is_published, code }));
+      setProject(current => ({ ...current, ...savedSettings }));
       setSettingOpen(false);
     } catch (saveError) {
       setSettingError(saveError instanceof Error ? saveError.message : String(saveError));

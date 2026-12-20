@@ -1,3 +1,4 @@
+import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../../lib/project-storage';
 import { getCanvasDimension } from '../../lib/canvasDimensions';
 export default async function saveProgram(data) {
 
@@ -18,6 +19,7 @@ export default async function saveProgram(data) {
   const setSaveProjectError = data.setSaveProjectError;
   const setSaveProjectStatus = data.setSaveProjectStatus;
   const setProject = data.setProject;
+  const uploadThumbnail = data.uploadThumbnail;
   const navigate = data.navigate;
   const setEditorTitle = data.setEditorTitle;
   const projectType = project.type
@@ -31,8 +33,8 @@ export default async function saveProgram(data) {
         ? 'js'
         : 'html');
 
-  const canvasWidth = getCanvasDimension(project.code?.canvasWidth);
-  const canvasHeight = getCanvasDimension(project.code?.canvasHeight);
+  const canvasWidth = getCanvasDimension(project.canvas_width ?? project.code?.canvasWidth);
+  const canvasHeight = getCanvasDimension(project.canvas_height ?? project.code?.canvasHeight);
 
   if (!session) {
     setSaveProjectError('Sign in before saving this program.');
@@ -50,7 +52,7 @@ export default async function saveProgram(data) {
   try {
     const capturedThumbnail = await previewRef.current?.captureThumbnail();
     if (!capturedThumbnail) throw new Error('Could not capture the program preview.');
-    const thumbnail = capturedThumbnail;
+    const thumbnail = await uploadThumbnail('thumbnails', capturedThumbnail);
     let title = editorTitle.trim() || project.title;
 
     const code = projectType === 'js'
@@ -65,15 +67,19 @@ export default async function saveProgram(data) {
             canvasHeight,
           }
         : { ...liveCode, thumbnail, canvasWidth, canvasHeight };
+    const codeMetadata = storedCodeMetadata(code);
 
     async function createProject(fields) {
       const id = crypto.randomUUID();
+      await putProjectCode(id, code, session);
       const { data: created, error: insertError } = await supabase.from('projects')
         .insert({ ...fields, id, author_id: session.user.id,
-          code, is_published: false })
+          code: codeMetadata, is_published: false })
         .select('id')
         .single();
       if (insertError || !created) {
+        try { await deleteProjectCode(id, session); }
+        catch (cleanupError) { console.warn('Project code cleanup failed:', cleanupError); }
         throw new Error(insertError?.message || 'Could not create the project.');
       }
       navigate(`/project/${created.id}`);
@@ -92,8 +98,12 @@ export default async function saveProgram(data) {
       await createProject({ title });
       return;
     } else {
+      await putProjectCode(project.id, code, session);
       const { data: updated, error: updateError } = await supabase.from('projects')
-        .update({ title, code })
+        .update({
+          title,
+          code: codeMetadata,
+        })
         .eq('id', project.id)
         .eq('author_id', session.user.id)
         .select('id')
@@ -102,7 +112,15 @@ export default async function saveProgram(data) {
       if (!updated) throw new Error('The program was saved, but its details could not be updated.');
     }
 
-    setProject(current => ({ ...current, title, code, type: projectType, code_storage: 'supabase' }));
+    setProject(current => ({
+      ...current,
+      title,
+      code,
+      type: projectType,
+      code_storage: 'spektor',
+      canvas_width: canvasWidth,
+      canvas_height: canvasHeight,
+    }));
     setSaveProjectStatus('Saved!');
   } catch (saveError) {
     setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError));

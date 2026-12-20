@@ -13,6 +13,7 @@ import {
 
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
+import { uploadDataUrl } from '../../lib/storage';
 import { getCanvasDimension } from '../../lib/canvasDimensions';
 
 // Components
@@ -70,8 +71,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const navigate = useNavigate();
   const projectType = project?.type ?? (isPjsCode(project?.code) ? 'js' : 'html');
   const editorReady = Boolean(project);
-  const canvasWidth = getCanvasDimension(project?.code?.canvasWidth);
-  const canvasHeight = getCanvasDimension(project?.code?.canvasHeight);
+  const canvasWidth = getCanvasDimension(project?.canvas_width ?? project?.code?.canvasWidth);
+  const canvasHeight = getCanvasDimension(project?.canvas_height ?? project?.code?.canvasHeight);
 
   const initialHtmlState = useMemo(() => parseHtmlProjectFiles(project?.code), [project?.code]);
   const [files, setFiles] = useState(initialHtmlState.files);
@@ -270,7 +271,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       editedFiles: projectType === 'html' ? files : undefined,
       entryFile,
 
-      setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, navigate, setEditorTitle,
+      setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, navigate, setEditorTitle,
     });
   }
 

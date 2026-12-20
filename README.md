@@ -17,7 +17,7 @@ Create a production build with `npm run build`, preview it with `npm run preview
 
 ## Project storage
 
-New saves store the complete code object, including its captured thumbnail, in the Supabase `projects.code` field. Older projects marked as externally stored continue to load from the storage server; Vite proxies local development requests because the storage server only allows approved browser origins.
+New saves upload program code and canvas dimensions to Spektor, and thumbnails to image storage. Supabase stores only the Spektor marker and thumbnail URL. Older projects marked as externally stored continue to load from the storage server; Vite proxies local development storage requests to avoid browser CORS restrictions.
 
 ## Hosting deployment
 

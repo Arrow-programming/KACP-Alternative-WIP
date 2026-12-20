@@ -1,11 +1,11 @@
-// Supabase Edge Function: returns a short-lived presigned upload URL for the S3 (Garage) bucket.
+// Supabase Edge Function: uploads validated image data to the S3 (Garage) bucket.
 // The S3 keys live ONLY here, as Supabase secrets. Never put them in the website code.
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { S3Client, PutObjectCommand } from 'npm:@aws-sdk/client-s3@3'
-import { getSignedUrl } from 'npm:@aws-sdk/s3-request-presigner@3'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
 }
 const json = (body: unknown, status = 200) =>
@@ -50,15 +50,31 @@ Deno.serve(async req => {
 
   let body
   try { body = await req.json() } catch { return json({ error: 'Bad request' }, 400) }
-  const { kind, contentType, size } = body ?? {}
+  const { kind, contentType, size, fileBase64 } = body ?? {}
   if (!KINDS.includes(kind) || !TYPES[contentType]) return json({ error: 'Bad request' }, 400)
   if (!Number.isFinite(size) || size <= 0 || size > MAX_BYTES) return json({ error: 'File too large' }, 400)
+  if (
+    typeof fileBase64 !== 'string'
+    || fileBase64.length !== Math.ceil(size / 3) * 4
+    || !/^[A-Za-z0-9+/]*={0,2}$/.test(fileBase64)
+  ) return json({ error: 'Invalid image data' }, 400)
 
+  let binary: string
+  try { binary = atob(fileBase64) } catch { return json({ error: 'Invalid image data' }, 400) }
+  if (binary.length !== size) return json({ error: 'Invalid image size' }, 400)
+  const file = Uint8Array.from(binary, character => character.charCodeAt(0))
   const key = `${kind}/${user.id}/${crypto.randomUUID()}.${TYPES[contentType]}`
-  const uploadUrl = await getSignedUrl(
-    s3,
-    new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType }),
-    { expiresIn: 60 },
-  )
-  return json({ uploadUrl, key, publicUrl: `${publicBase}/${key}` })
+  try {
+    await s3.send(new PutObjectCommand({
+      Bucket: bucket,
+      Key: key,
+      Body: file,
+      ContentLength: file.byteLength,
+      ContentType: contentType,
+    }))
+  } catch (error) {
+    console.error('S3 image upload failed:', error)
+    return json({ error: 'Could not upload the image to storage.' }, 502)
+  }
+  return json({ key, publicUrl: `${publicBase}/${key}` })
 })
