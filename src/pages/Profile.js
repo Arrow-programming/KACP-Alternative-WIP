@@ -31,20 +31,20 @@ function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscrib
 
 
 
-function SubscribeButton ({session, subscribed, subscribers, handleSubscribe}) {
-  const [isHovered, setIsHovered] = useState(false);
+// function SubscribeButton ({session, subscribed, subscribers, handleSubscribe}) {
+//   const [isHovered, setIsHovered] = useState(false);
 
-  return (
-    <button 
-      className="button-primary profile-subscribe"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      disabled={subscribed}
-      onClick={handleSubscribe}>
-        {isHovered ? "Subscribe" : "Subscribers • " + subscribers}
-      </button>
-  );
-}
+//   return (
+//     <button 
+//       className="button-primary profile-subscribe"
+//       onMouseEnter={() => setIsHovered(true)}
+//       onMouseLeave={() => setIsHovered(false)}
+//       disabled={subscribed}
+//       onClick={handleSubscribe}>
+//         {isHovered ? "Subscribe" : "Subscribers • " + subscribers}
+//       </button>
+//   );
+// }
 
 
 export default function Profile() {
