@@ -2,13 +2,41 @@
   padding: 28px 0 80px;
 }
 
+.sub-page-main-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 28px;
+  overflow-x: auto;
+  border-bottom: 1px solid #d5d8dc;
+}
+.sub-page-main-tab {
+  flex: 0 0 auto;
+  padding: 16px 8px 12px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #737b88;
+  font-size: 15px;
+  font-weight: 600;
+}
+.sub-page-main-tab.is-active {
+  border-bottom-color: #356dff;
+  color: #356dff;
+}
+
+.sub-page-tab-message {
+  min-height: 190px;
+  padding: 28px;
+  border-bottom: 1px solid #d5d8dc;
+  color: #30343b;
+}
+
 .subscriptions-body {
   position: relative;
   display: flex;
   flex-direction: column;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 25px;
   padding: 32px;
   border: 1px solid var(--border);
   border-radius: var(--bigger-radius);

@@ -41,8 +41,8 @@ export default function Notifications() {
       }
     }
 
-    document.addEventListener('mousedown', handlePointerDown);
-    return () => document.removeEventListener('mousedown', handlePointerDown);
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
   }, [closeNotifications]);
   useEffect(() => {
     let active = true;
@@ -127,7 +127,20 @@ export default function Notifications() {
   }
 
   if (authLoading || (session && loadedForUser !== userId)) {
-    return <main className="notifications-page" ref={panelRef}><p className="state-message">Loading notifications…</p></main>;
+    return (
+      <main className="notifications-page" ref={panelRef}>
+        <section className="notifications-card">
+          <header className="notifications-heading">
+            <button className="notifications-back" aria-label="Go back" onClick={closeNotifications}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7M8 12h12" /></svg>
+            </button>
+            <h1>Notifications</h1>
+            <span />
+          </header>
+          <p className="notifications-empty">Loading notifications…</p>
+        </section>
+      </main>
+    );
   }
   if (!session) {
     return (

@@ -1,4 +1,5 @@
 import react from '@vitejs/plugin-react'
+import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, transformWithOxc } from 'vite'
 
@@ -18,11 +19,30 @@ const jsWithJsx = {
 }
 
 export default defineConfig({
-  base: '/KACP-Alternative-WIP/',
+  // GitHub Pages uses a subpath; CloverCode hosting sets the domain root.
+  base: process.env.DEPLOY_BASE_PATH || '/KACP-Alternative-WIP/',
   devtools: {
     apply: 'serve',
   },
   server: {
+    proxy: {
+      '/__project-storage': {
+        target: 'https://storage.64-130-34-143.sslip.io',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/__project-storage/, ''),
+        configure(proxy) {
+          proxy.on('proxyReq', proxyReq => proxyReq.removeHeader('origin'));
+        },
+      },
+      '/__s3-upload': {
+        target: 'https://storage.64-130-34-143.sslip.io',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/__s3-upload/, ''),
+        configure(proxy) {
+          proxy.on('proxyReq', proxyReq => proxyReq.removeHeader('origin'));
+        },
+      },
+    },
     forwardConsole: {
       unhandledErrors: true,
       logLevels: ['log', 'info', 'warn', 'error', 'debug'],

@@ -38,7 +38,7 @@ create policy "Users can mark their own project notifications as read"
     and read_at is not null
   );
 
-drop policy "Signed-in users can comment on published projects" on public.project_comments;
+drop policy "Users can comment on published projects" on public.project_comments;
 create policy "Users can comment on published projects"
   on public.project_comments
   for insert
