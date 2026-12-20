@@ -6,7 +6,6 @@ import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import pencil from '../assets/pencil.png';
 
-
 function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
   const [isHovered, setIsHovered] = useState(false);
   const disabled = subscribed || isOwnProfile;
@@ -28,24 +27,6 @@ function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscrib
     </button>
   );
 }
-
-
-
-// function SubscribeButton ({session, subscribed, subscribers, handleSubscribe}) {
-//   const [isHovered, setIsHovered] = useState(false);
-
-//   return (
-//     <button 
-//       className="button-primary profile-subscribe"
-//       onMouseEnter={() => setIsHovered(true)}
-//       onMouseLeave={() => setIsHovered(false)}
-//       disabled={subscribed}
-//       onClick={handleSubscribe}>
-//         {isHovered ? "Subscribe" : "Subscribers • " + subscribers}
-//       </button>
-//   );
-// }
-
 
 export default function Profile() {
   const { id } = useParams()
