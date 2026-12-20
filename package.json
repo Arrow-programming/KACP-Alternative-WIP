@@ -1,12 +1,13 @@
 {
-  "name": "kacp-alternative-wip",
+  "name": "clovercode",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test:storage": "node --test tests/project-storage.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

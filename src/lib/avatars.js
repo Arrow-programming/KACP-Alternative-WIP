@@ -1,53 +1,43 @@
-const colors = ['Blue', 'Red', 'Yellow', 'Green', 'Purple']
+const colors = ['Blue', 'Red', 'Yellow', 'Green', 'Purple', 'Orange']
 
-const buildPresets = (modules, prefix, labelSuffix) =>
-  colors
-    .map((color) => {
+export const avatarColors = colors
+
+const allModules = import.meta.glob(
+  '../assets/Avatars/**/*.{png,PNG,jpg,JPG,jpeg,webp,svg}',
+  { eager: true, import: 'default' }
+)
+
+const buildPresets = (prefix, labelSuffix) =>
+  colors.map((color) => {
       const id = `${prefix}${color}`
-      const entry = Object.entries(modules).find(([path]) =>
+      const entry = Object.entries(allModules).find(([path]) =>
         path.split('/').pop().toLowerCase().startsWith(id.toLowerCase() + '.')
       )
-      return entry ? { id, label: `${color} ${labelSuffix}`, src: entry[1] } : null
+      return entry ? { id, color, label: `${color} ${labelSuffix}`, src: entry[1] } : null
     })
     .filter(Boolean)
-const leafModules = import.meta.glob(
-  '../assets/Avatars/Leaves/*.{png,PNG,jpg,jpeg,webp,svg}',
-  { eager: true, import: 'default' }
-)
 
-const dinoModules = import.meta.glob(
-  '../assets/Avatars/Dinos/*.{png,PNG,jpg,jpeg,webp,svg}',
-  { eager: true, import: 'default' }
-)
+const leafPresets = buildPresets('leaf', 'Leaf')
+const cloverPresets = buildPresets('clover', 'Clover')
+const dinoPresets = buildPresets('dino', 'Dino')
+const planetPresets = buildPresets('planet', 'Planet')
+const birdPresets = buildPresets('bird', 'Bird')
 
-const planetModules = import.meta.glob(
-  '../assets/Avatars/Planets/*.{png,PNG,jpg,jpeg,webp,svg}',
-  { eager: true, import: 'default' }
-)
-
-const birdModules = import.meta.glob(
-  '../assets/Avatars/Birds/*.{png,PNG,jpg,jpeg,webp,svg}',
-  { eager: true, import: 'default' }
-)
-
-const leafPresets = buildPresets(leafModules, 'leaf', 'Leaf')
-const dinoPresets = buildPresets(dinoModules, 'dino', 'Dino')
-const planetPresets = buildPresets(planetModules, 'planet', 'Planet')
-const birdPresets = buildPresets(birdModules, 'bird', 'Bird')
 
 export const avatarPresets = [
   ...leafPresets,
+  ...cloverPresets,
   ...dinoPresets,
   ...planetPresets,
   ...birdPresets,
 ]
 
-export const avatarOptions = avatarPresets.map(({ id, label }) => ({
+export const avatarOptions = avatarPresets.map(({ id, label, color }) => ({
   id,
   label,
+  color,
   value: `image:${id}`,
 }))
-
 
 export const DEFAULT_AVATAR_ID = 'leafBlue'
 export const DEFAULT_AVATAR_VALUE = `image:${DEFAULT_AVATAR_ID}`
@@ -60,9 +50,8 @@ const legacyMap = {
   flower: 'leafRed',
   wave: 'leafBlue',
 }
-export function getAvatarPreset(avatarUrl) {
-  console.log('avatar value:', avatarUrl, 'preset ids:', avatarPresets.map(p => p.id))
 
+export function getAvatarPreset(avatarUrl) {
   let id = ''
   if (typeof avatarUrl === 'string') {
     if (avatarUrl.startsWith('image:')) id = avatarUrl.slice('image:'.length)
@@ -74,3 +63,7 @@ export function getAvatarPreset(avatarUrl) {
     avatarPresets[0]
   )
 }
+
+
+console.log('files found:', Object.keys(allModules))
+console.log('presets:', avatarPresets.map((p) => p.id))

@@ -58,7 +58,7 @@ SOFTWARE.
 		function loadCache() {
 			return Promise.all([
 				// Load cached image URLs
-				new Promise((resolve, reject) => {
+				new Promise(resolve => {
 					let index = 0,
 						next = () => {
 							currentProgress++;
@@ -74,7 +74,7 @@ SOFTWARE.
 					});
 				}).catch(console.error),
 				// Load cached sound URLs
-				new Promise((resolve, reject) => {
+				new Promise(resolve => {
 					let index = 0,
 						next = () => {
 							currentProgress++;
@@ -182,13 +182,8 @@ SOFTWARE.
 				let parentRect = parent.getBoundingClientRect();
 				var parentWidth = parentRect.right - parentRect.left;
 				var parentHeight = parentRect.bottom - parentRect.top;
-				var scaleX = parentWidth / canvas.width;
-				var scaleY = parentHeight / canvas.height;
-				if (Math.min(scaleX, scaleY) > 1) {
-					canvas.style.scale = 1;
-					return;
-				}
-				canvas.style.scale = Math.min(scaleX, scaleY);
+				canvas.style.width = parentWidth + "px";
+				canvas.style.height = parentHeight + "px";
 			};
 			return {
 				update: function() {
@@ -229,7 +224,6 @@ SOFTWARE.
 			background: processing.background.bind(processing),
 			resetMatrix: processing.resetMatrix.bind(processing),
 			filter: processing.filter.bind(processing),
-			loadImage: processing.loadImage.bind(processing),
 		};
 
 		function snapToIncrement(val, increment) {
@@ -239,11 +233,9 @@ SOFTWARE.
 		const resize = function(width, height) {
 			let scaleIncrement = Math.min(processing.width, processing.height);
 			if (!doResize) return;
-			width = snapToIncrement(width, scaleIncrement);
 			height = snapToIncrement(height, scaleIncrement);
 			// Match to the aspect ratio of the canvas
 			width = height * (processing.width / processing.height);
-			height = height;
 			canvas.width = width;
 			canvas.height = height;
 			canvasScaleX = width / processing.width;
@@ -256,14 +248,21 @@ SOFTWARE.
 		processing.size = function(w, h) {
 			processing.width = w;
 			processing.height = h;
-			var w = window.parent !== window.top ? document.body.clientWidth : screen.width;
-			var h = window.parent !== window.top ? document.body.clientHeight : screen.height;
-			var targetW = w;
-			var targetH = h;
-			resize(targetW, targetH);
+			var targetW = document.documentElement.clientWidth || window.innerWidth;
+			var targetH = document.documentElement.clientHeight || window.innerHeight;
+			canvas.width = targetW;
+			canvas.height = targetH;
+			canvasScaleX = targetW / processing.width;
+			canvasScaleY = targetH / processing.height;
+			old.resetMatrix();
+			processing.scale(canvasScaleX, canvasScaleY);
 			layout.update();
 			processing.background(255);
 		};
+		processing.size(window.innerWidth, window.innerHeight);
+		window.addEventListener("resize", () => {
+			processing.size(processing.width, processing.height);
+		});
 		// Sets the title for the project
 		processing.title = function(value) {
 			document.title = value;
