@@ -28,3 +28,6 @@ dist-ssr
 
 # Arrows crap
 supabase/.temp
+
+# Local dev database
+dev-server/db

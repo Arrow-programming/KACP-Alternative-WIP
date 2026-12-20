@@ -16,7 +16,9 @@
     "@codemirror/lang-javascript": "^6.2.5",
     "@supabase/supabase-js": "^2.120.1",
     "@uiw/react-codemirror": "^4.25.14",
+    "express": "^5.3.0",
     "html2canvas": "^1.4.1",
+    "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"
