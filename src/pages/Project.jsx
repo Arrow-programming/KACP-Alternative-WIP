@@ -109,6 +109,7 @@ export default function Project() {
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
+  const [settingTag, setSettingTag] = useState('other');
   const [settingCanvasWidth, setSettingCanvasWidth] = useState('400');
   const [settingCanvasHeight, setSettingCanvasHeight] = useState('400');
   const [settingSaving, setSettingSaving] = useState(false);
@@ -161,7 +162,7 @@ export default function Project() {
       }
 
       const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
+        .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
         .eq('id', id)
         .maybeSingle();
 
@@ -422,7 +423,7 @@ export default function Project() {
     setPendingVote(comment.id);
     setDiscussionActionError('');
     const currentVote = comment.project_comment_votes?.[0]?.value;
-
+    
     try {
       if (comment.author_id === session?.user.id) {
         console.error("You cannot upvote or downvote your own comment");
@@ -433,7 +434,7 @@ export default function Project() {
         result = await supabase.from('project_comment_votes')
           .delete()
           .eq('comment_id', comment.id)
-          .eq('user_id', session.user.id);
+          .eq('user_id', session.user.id); 
       } else if (currentVote === 1 || currentVote === -1) {
         result = await supabase.from('project_comment_votes')
           .update({ value })
@@ -454,6 +455,7 @@ export default function Project() {
     } finally {
       setPendingVote('');
     }
+      
   }
 
   async function deleteComment(comment) {
@@ -538,6 +540,7 @@ export default function Project() {
   function openSettings() {
     setSettingTitle(project.title);
     setSettingPublished(project.is_published);
+    setSettingTag(project.tags ?? 'other');
     setSettingCanvasWidth(String(getCanvasDimension(project.canvas_width ?? project.code?.canvasWidth)));
     setSettingCanvasHeight(String(getCanvasDimension(project.canvas_height ?? project.code?.canvasHeight)));
     setSettingError('');
@@ -550,7 +553,7 @@ export default function Project() {
 
   async function saveSettings(event) {
     event.preventDefault();
-
+    
     if (!session || currentUserId !== project.author_id) {
       setSettingError('Only the project owner can change these settings.');
       return;
@@ -573,9 +576,13 @@ export default function Project() {
         is_published: settingPublished,
         canvas_width: canvasWidth,
         canvas_height: canvasHeight,
+        tags: settingTag,
       });
 
-      setProject(current => ({ ...current, ...savedSettings }));
+      setProject(current => ({
+        ...current,
+        ...savedSettings,
+      }));
       setSettingOpen(false);
     } catch (saveError) {
       setSettingError(saveError instanceof Error ? saveError.message : String(saveError));
@@ -740,6 +747,28 @@ export default function Project() {
                     checked={settingPublished}
                     onChange={event => setSettingPublished(event.target.checked)}
                   />
+                </label>
+
+                <label className="project-settings-visibility">
+                  <span>
+                    <strong>Project Tags</strong>
+                    <small>Tags help other users find your project.</small>
+                  </span>
+                  <select
+                    name="tag"
+                    id="tag-select"
+                    className="project-tag-select"
+                    value={settingTag}
+                    onChange={event => setSettingTag(event.target.value)}
+                  >
+                    <option value="other">Other</option>
+                    <option value="game">Game</option>
+                    <option value="animation">Animation</option>
+                    <option value="graphic">Graphic</option>
+                    <option value="simulation">Simulation</option>
+                    <option value="mathematics">Mathematics</option>
+                    <option value="demo">Demo</option>
+                  </select>
                 </label>
 
                 {settingError && <p className="project-settings-error" role="alert">{settingError}</p>}
