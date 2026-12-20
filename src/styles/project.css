@@ -426,6 +426,13 @@
   overflow-y: auto;
 }
 
+.project-collab-status {
+  margin: 4px 0 0;
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .project-collab-empty {
   margin: 4px 0;
   color: var(--muted);

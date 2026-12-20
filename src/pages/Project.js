@@ -97,6 +97,7 @@ export default function Project() {
   const [contributors, setContributors] = useState([]);
   const [collabSaving, setCollabSaving] = useState(false);
   const [collabError, setCollabError] = useState('');
+  const [collabStatus, setCollabStatus] = useState('');
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -552,6 +553,7 @@ export default function Project() {
     setContributorUsername('');
     setContributorSuggestions([]);
     setCollabError('');
+    setCollabStatus('');
     setCollabOpen(true);
 
     const { data, error } = await supabase
@@ -583,6 +585,7 @@ export default function Project() {
 
     setCollabSaving(true);
     setCollabError('');
+    setCollabStatus('');
 
     try {
       const pattern = username.replace(/[\\%_]/g, '\\$&');
@@ -599,24 +602,21 @@ export default function Project() {
         throw new Error(`@${profile.username} is already a contributor.`);
       }
 
-      const { error: insertError } = await supabase
-        .from('project_contributors')
-        .insert({ project_id: project.id, user_id: profile.id });
+      const { error: inviteError } = await supabase
+        .from('project_notifications')
+        .insert({
+          recipient_id: profile.id,
+          actor_id: currentUserId,
+          project_id: project.id,
+          comment_id: null,
+          notification_type: 'contributor_invite',
+        });
 
-      if (insertError) {
-        if (insertError.code === '23505') throw new Error(`@${profile.username} is already a contributor.`);
-        throw new Error(insertError.message);
+      if (inviteError) {
+        if (inviteError.code === '23505') throw new Error(`@${profile.username} already has a pending invitation.`);
+        throw new Error(inviteError.message);
       }
-
-      setContributors(current => [...current, profile]);
-      setProject(current => current ? {
-        ...current,
-        project_contributors: [
-          ...(current.project_contributors ?? []).filter(contributor =>
-            getProfile(contributor.profiles)?.id !== profile.id),
-          { user_id: profile.id, profiles: profile },
-        ],
-      } : current);
+      setCollabStatus(`Invitation sent to @${profile.username}.`);
       setContributorUsername('');
       setContributorSuggestions([]);
     } catch (addError) {
@@ -839,6 +839,7 @@ export default function Project() {
               </div>
 
               {collabError && <p className="project-settings-error" role="alert">{collabError}</p>}
+              {collabStatus && <p className="project-collab-status" role="status">{collabStatus}</p>}
 
               <div className="project-collab-list" aria-label="Current contributors">
                 {contributors.length === 0 ? (
