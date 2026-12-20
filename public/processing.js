@@ -17681,7 +17681,8 @@
     function simulateKeyTyped(code, e) {
       pressedKeysMap[code] = getKeyChar(e);
       lastPressedKeyCode = null;
-      p.key = code;
+      p.key = e.key;
+      
       p.keyCode = code;
       p.keyPressed(e);
       if (!p.__usingDebugger) {
