@@ -1,5 +1,5 @@
 import express from "express";
-import supabase from "../lib/supabase.js";
+import { supabase } from "../lib/supabase.js";
 import { genericGet } from "../lib/generic-api.js"
 
 const router = express.Router();

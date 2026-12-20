@@ -104,7 +104,7 @@ export default function Profile() {
           return;
         }
 
-        const { data, error: profileError } = await apiGet("/api/get-profile", { id });
+        const { data, error: profileError } = await apiGet("/api/get-profile", { id }, session);
         if (!active) return;
         if (profileError) {
           setError(profileError.message);
@@ -130,11 +130,7 @@ export default function Profile() {
         let projectData, projectError;
 
         if (session?.user.id === id) {
-          ({ data: projectData, error: projectError } = await supabase.from('projects')
-            .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
-            .eq('author_id', id)
-            .order('created_at', { ascending: false })
-          );
+          ({ data: projectData, error: projectError } = await apiGet("/api/get-own-projs-for-profile-reqauth", { id }, session));
         } else {
           ({ data: projectData, error: projectError } = await apiGet("/api/get-projs-for-profile", { id }));
         }

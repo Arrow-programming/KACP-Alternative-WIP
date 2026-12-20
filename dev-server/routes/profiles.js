@@ -1,5 +1,5 @@
 import express from "express";
-import supabase from "../lib/supabase.js";
+import { supabase, authSupabase } from "../lib/supabase.js";
 import { genericGet } from "../lib/generic-api.js"
 
 const router = express.Router();
@@ -10,7 +10,6 @@ router.get("/api/get-profile", genericGet(["id"], ({ id }) => supabase
   .eq('id', id)
   .maybeSingle()
 ));
-
 router.get("/api/get-profile-subs", genericGet(["id"], ({ id }) => supabase
   .rpc('get_profile_subscription', { profile_id: id })
 ));
@@ -20,6 +19,13 @@ router.get("/api/get-projs-for-profile", genericGet(["id"], ({ id }) => supabase
   .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
   .eq('author_id', id)
   .eq('is_published', true)
+  .order('created_at', { ascending: false })
+));
+
+router.get("/api/get-own-projs-for-profile-reqauth", genericGet(["id"], ({ id }, authToken) => authSupabase(authToken)
+  .from('projects')
+  .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+  .eq('author_id', id)
   .order('created_at', { ascending: false })
 ));
 
