@@ -1,12 +1,12 @@
 # 1. General Conduct
 
 ## Treat other users respectfully.
-__NAME__ is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
+__CloverCode__ is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
 - Do NOT use discriminatory or offensive language.
 - Do NOT attack a person because of their race, ethnicity, biological sex, gender identity, sexual orientation, religion, disability, or any other personal characteristic.
 
 ## Phrase your criticism constructively.
-Everyone on __NAME__ is learning. On a project, feel free to say something you like about it and offer suggestions, but don't be rude or condescending.
+Everyone on CloverCode is learning. On a project, feel free to say something you like about it and offer suggestions, but don't be rude or condescending.
 - For example, instead of: "There are so many things wrong with your project: ..."
 - Try this: "Great work! \[something you appreciate\] I have a few suggestions though: ..."
 
@@ -16,16 +16,16 @@ Avoid sharing or requesting:
 - Phone numbers
 - Addresses
 - Hometowns
-- Any other details that may reveal details about you outside of __NAME__.
+- Any other details that may reveal details about you outside of CloverCode..
 
 ## Keep all language appropriate for all ages.
-Do not use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on __NAME__, including usernames, project titles, program content, comments, and forum posts.
+Do not use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on CloverCode, including usernames, project titles, program content, comments, and forum posts.
 
 ## Stay away from divisive and inflammatory topics.
 Debating politics, religion, or other inflammatory topics only serves to divide the community, disrespecting its purpose which is to provide a welcoming environment for all programmers to flourish. As such:
 - Do not post projects, discussions, or any other content that may create heated debates about inflammatory topics.
 - If you find an inflammatory post, don't engage with it; simply flag it and move on.
-Religious expression is allowed on __NAME__; just remember to be respectful about it.
+Religious expression is allowed on CloverCode; just remember to be respectful about it.
 
 # 2. Discussion Guidelines
 
