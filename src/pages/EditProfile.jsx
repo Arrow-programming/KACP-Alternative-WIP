@@ -4,7 +4,6 @@ import ProfileAvatar from '../components/ProfileAvatar'
 import { avatarOptions } from '../lib/avatars'
 import { useAuth, signIn } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
-import Nav from '../components/Nav'
 import { useProfileStatus } from '../App'
 
 const defaultAvatar = avatarOptions[0].value;
@@ -21,7 +20,7 @@ const ColorOption = ({ name, color, onClick }) => {
 };
 
 export default function EditProfile() {
-  const { session, loading: authLoading } = useAuth();
+  const { session, loading: authLoading, refreshProfile } = useAuth();
   const [profile, setProfile] = useState({
     username: '',
     bio: '',
@@ -32,7 +31,7 @@ export default function EditProfile() {
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [loadedForUser, setLoadedForUser] = useState();
-  const [selectedColor, setSelectedColor] = useState("Yellow");
+  const [selectedColor] = useState("Yellow");
   const profileStatus = useProfileStatus(session?.user.id);
 
   const [curAvatars, setCurAvatars] = useState(avatarOptions.filter(
@@ -105,7 +104,6 @@ export default function EditProfile() {
     }
 
     setSaving(true);
-    navigate(`/profile/${session?.user.id}`);
 
     setError('');
     setSaved(false);
@@ -141,6 +139,8 @@ export default function EditProfile() {
         } else {
           setProfile(current => ({ ...current, username }));
           setSaved(true);
+          refreshProfile();
+          navigate(`/profile/${session.user.id}`);
         }
       }
     } catch (saveError) {

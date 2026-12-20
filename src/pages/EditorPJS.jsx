@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useMemo, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import SandboxPreview from "../components/SandboxPreview";
 import CodeMirror from "@uiw/react-codemirror";
@@ -74,8 +74,10 @@ export const EditorPJS = () => {
     const [saving, setSaving] = useState(false);
 
     const [PJSCode, setPJSCode] = useState(samplePJS);
-    const [wrappedPJS, setWrappedPJS] = useState(
-        wrapPJS(320, 320, title, samplePJS),
+    // Derived, so editing the title re-wraps the preview too (it used to keep a stale title).
+    const wrappedPJS = useMemo(
+        () => wrapPJS(320, 320, title, PJSCode),
+        [title, PJSCode],
     );
 
     const [saveError, setSaveError] = useState("");
@@ -124,11 +126,6 @@ export const EditorPJS = () => {
         }
     }
 
-    const updateHtml = useCallback((val) => {
-        setPJSCode(val);
-        setWrappedPJS(wrapPJS(320, 320, title, val));
-    }, []);
-
     // console.log(wrapPJS(title, samplePJS));
     return (
         <>
@@ -161,7 +158,7 @@ export const EditorPJS = () => {
                                 height="55vh"
                                 extensions={[javascript()]}
                                 //   editable={editorReady}
-                                onChange={updateHtml}
+                                onChange={setPJSCode}
                             />
                         </section>
                     </section>

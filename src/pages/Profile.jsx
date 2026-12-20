@@ -6,7 +6,6 @@ import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import pencil from '../assets/pencil.png';
 
-
 function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
   const [isHovered, setIsHovered] = useState(false);
   const disabled = subscribed || isOwnProfile;
@@ -29,24 +28,6 @@ function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscrib
   );
 }
 
-
-
-// function SubscribeButton ({session, subscribed, subscribers, handleSubscribe}) {
-//   const [isHovered, setIsHovered] = useState(false);
-
-//   return (
-//     <button 
-//       className="button-primary profile-subscribe"
-//       onMouseEnter={() => setIsHovered(true)}
-//       onMouseLeave={() => setIsHovered(false)}
-//       disabled={subscribed}
-//       onClick={handleSubscribe}>
-//         {isHovered ? "Subscribe" : "Subscribers • " + subscribers}
-//       </button>
-//   );
-// }
-
-
 export default function Profile() {
   const { id } = useParams()
   const { session } = useAuth()
@@ -57,7 +38,10 @@ export default function Profile() {
   const [subscribed, setSubscribed] = useState(false)
   const [error, setError] = useState('')
   const [loadedId, setLoadedId] = useState()
-  const [projectTab, setProjectTab] = useState('all')
+  // The selected tab belongs to one profile; visiting another profile falls back to 'all'.
+  const [tabState, setTabState] = useState({ id, tab: 'all' })
+  const projectTab = tabState.id === id ? tabState.tab : 'all'
+  const setProjectTab = tab => setTabState({ id, tab })
   const [starredProjects, setStarredProjects] = useState([])
   const [contributingProjects, setContributingProjects] = useState([])
 
@@ -92,7 +76,6 @@ export default function Profile() {
 
   useEffect(() => {
     let active = true;
-    setProjectTab('all');
 
     async function loadProfile() {
       try {
@@ -134,13 +117,13 @@ export default function Profile() {
 
         if (session?.user.id === id) {
           ({ data: projectData, error: projectError } = await supabase.from('projects')
-            .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+            .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
             .eq('author_id', id)
             .order('created_at', { ascending: false })
           );
         } else {
           ({ data: projectData, error: projectError } = await supabase.from('projects')
-            .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+            .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
             .eq('author_id', id)
             .eq('is_published', true)
             .order('created_at', { ascending: false })
@@ -171,7 +154,7 @@ export default function Profile() {
               setStarredProjects([]);
             } else {
               const { data: favoriteProjects, error: favoriteProjectsError } = await supabase.from('projects')
-                .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+                .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
                 .in('id', favoriteIds)
                 .eq('is_published', true);
 
@@ -335,6 +318,11 @@ export default function Profile() {
             : <div className="project-grid">
               {visibleProjects.map(project => (
                 <article className="project-card" key={project.id}>
+                  {project.tags && project.tags.toLowerCase() !== 'other' && (
+                    <span className="project-card-tag" title={project.tags}>
+                      {project.tags.toUpperCase()}
+                    </span>
+                  )}
                   <Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
                     {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
                   </Link>

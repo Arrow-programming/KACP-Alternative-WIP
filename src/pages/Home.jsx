@@ -19,7 +19,7 @@ function fetchProjectsPage({ page, term, searchType, category, sort }) {
   const byAuthor = searchType === 'author' && term !== '';
   let query = supabase.from('projects')
     .select(
-      `id,title,created_at,vote_count,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
+      `id,title,created_at,vote_count,tags,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
       { count: 'exact' }
     )
     .eq('is_published', true);
@@ -159,7 +159,25 @@ export default function Home() {
             </div>
 
           </div>
-          {loading && <p className="state-message">Loading…</p>}
+        {loading && <div className="project-grid">{
+          (() => {
+            const out = []
+
+            for (let i = 0; i < PAGE_SIZE; i++) {
+              out.push(<article
+                className="project-card" key={i}>
+                <div className='project-card-preview loading' aria-label='loading'></div>
+                <div className='project-card-details'>
+                  <h2 className='loading loading-text'></h2>
+                  <div className="project-card-author-row">
+                    <span className='project-card-author loading loading-text loading-author'></span>
+                    <span className='project-card-votes loading loading-text loading-votes'></span>
+                  </div>
+                </div>
+              </article>)
+            }
+            return out
+          })()}</div>}
           {error && <p className="state-message state-error" role="alert">{error}</p>}
           {!loading && !error && projects.length === 0 && (
             <p className="state-message">{filtering ? 'No matching programs.' : 'No programs.'}</p>
@@ -173,6 +191,11 @@ export default function Home() {
 
               return (
                 <article className="project-card" key={project.id}>
+                  {project.tags && project.tags.toLowerCase() !== 'other' && (
+                    <span className="project-card-tag" title={project.tags}>
+                      {project.tags.toUpperCase()}
+                    </span>
+                  )}
                   <Link
                     className="project-card-preview"
                     to={`/project/${project.id}`}

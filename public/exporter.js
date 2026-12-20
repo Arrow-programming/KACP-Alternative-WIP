@@ -58,7 +58,7 @@ SOFTWARE.
 		function loadCache() {
 			return Promise.all([
 				// Load cached image URLs
-				new Promise((resolve, reject) => {
+				new Promise(resolve => {
 					let index = 0,
 						next = () => {
 							currentProgress++;
@@ -74,7 +74,7 @@ SOFTWARE.
 					});
 				}).catch(console.error),
 				// Load cached sound URLs
-				new Promise((resolve, reject) => {
+				new Promise(resolve => {
 					let index = 0,
 						next = () => {
 							currentProgress++;
@@ -179,17 +179,24 @@ SOFTWARE.
 			// Updates the scale of the canvas to fit its parent element
 			function updateScaling() {
 				var parent = canvas.parentElement;
-				let parentRect = parent.getBoundingClientRect();
-				var parentWidth = parentRect.right - parentRect.left;
-				var parentHeight = parentRect.bottom - parentRect.top;
-				canvas.style.width = parentWidth + "px";
-				canvas.style.height = parentHeight + "px";
-			};
+				var parentRect = parent.getBoundingClientRect();
+				var parentWidth = parentRect.width;
+				var parentHeight = parentRect.height;
+
+				var scaleX = parentWidth / canvas.width;
+				var scaleY = parentHeight / canvas.height;
+
+				canvas.style.width = canvas.width + "px";
+				canvas.style.height = canvas.height + "px";
+				canvas.style.transformOrigin = "top left";
+				canvas.style.scale = Math.min(scaleX, scaleY);
+			}
+
 			return {
 				update: function() {
 					updateScaling();
 				},
-			}
+			};
 		})(canvas);
 		// Subsribe to various events to update the layout.
 		screen.orientation.addEventListener("change", layout.update);
@@ -199,11 +206,12 @@ SOFTWARE.
 		window.addEventListener("touchstart", () => layout.update(), {
 			once: true,
 		});
-		// Apply defaults
-		processing.size(400, 400);
+		// Keep the logical and backing canvas dimensions set by the project.
+		const canvasWidth = canvas.width;
+		const canvasHeight = canvas.height;
+		processing.size(canvasWidth, canvasHeight);
 		processing.angleMode = "degrees";
 		processing.draw = function() {}; // draw() needs a value for PJS to run it
-		var doResize = true;
 		var canvasScaleX = 1;
 		var canvasScaleY = 1;
 		// Tells processing.js what the width and height actually is for certain rendering functions
@@ -224,48 +232,19 @@ SOFTWARE.
 			background: processing.background.bind(processing),
 			resetMatrix: processing.resetMatrix.bind(processing),
 			filter: processing.filter.bind(processing),
-			loadImage: processing.loadImage.bind(processing),
 		};
 
-		function snapToIncrement(val, increment) {
-			return Math.ceil(val / increment) * increment;
-		}
-		// Resizes the canvas to render at a higher resolution.
-		const resize = function(width, height) {
-			let scaleIncrement = Math.min(processing.width, processing.height);
-			if (!doResize) return;
-			width = snapToIncrement(width, scaleIncrement);
-			height = snapToIncrement(height, scaleIncrement);
-			// Match to the aspect ratio of the canvas
-			width = height * (processing.width / processing.height);
-			height = height;
-			canvas.width = width;
-			canvas.height = height;
-			canvasScaleX = width / processing.width;
-			canvasScaleY = height / processing.height;
+		// Ignore sketch-level size() requests; project settings own the canvas dimensions.
+		processing.size = function() {
+			processing.width = canvasWidth;
+			processing.height = canvasHeight;
+			canvasScaleX = 1;
+			canvasScaleY = 1;
 			old.resetMatrix();
-			processing.scale(canvasScaleX, canvasScaleY);
-			layout.update();
-		};
-		// Size only sets the actual variable "width" and "height". resize() takes care of the rest.
-		processing.size = function(w, h) {
-			processing.width = w;
-			processing.height = h;
-			var targetW = document.documentElement.clientWidth || window.innerWidth;
-			var targetH = document.documentElement.clientHeight || window.innerHeight;
-			canvas.width = targetW;
-			canvas.height = targetH;
-			canvasScaleX = targetW / processing.width;
-			canvasScaleY = targetH / processing.height;
-			old.resetMatrix();
-			processing.scale(canvasScaleX, canvasScaleY);
 			layout.update();
 			processing.background(255);
 		};
-		processing.size(window.innerWidth, window.innerHeight);
-		window.addEventListener("resize", () => {
-			processing.size(processing.width, processing.height);
-		});
+		
 		// Sets the title for the project
 		processing.title = function(value) {
 			document.title = value;
@@ -372,8 +351,7 @@ SOFTWARE.
 		};
 		// Disabled scaling the canvas to be fullscreen
 		processing.noResize = function() {
-			resize(processing.width, processing.height);
-			doResize = false;
+			layout.update();
 		};
 		processing.noCursor = function() {
 			processing.cursor("none");
@@ -937,7 +915,7 @@ SOFTWARE.
 	};
 	// Credit to Bluebird for their thumbnail script
 	// https://www.khanacademy.org/computer-programming/spin-off-of-the-thumbnail-script-20/4798504312684544
-	window.parent.html2canvas = function() {
+	window.html2canvas = function() {
 		let thumbnailCanvas = document.createElement("canvas");
 		let context = thumbnailCanvas.getContext("2d");
 		thumbnailCanvas.width = "600";

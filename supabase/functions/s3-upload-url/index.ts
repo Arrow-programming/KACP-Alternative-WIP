@@ -6,6 +6,7 @@ import { getSignedUrl } from 'npm:@aws-sdk/s3-request-presigner@3'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
 }
 const json = (body: unknown, status = 200) =>
@@ -53,11 +54,10 @@ Deno.serve(async req => {
   const { kind, contentType, size } = body ?? {}
   if (!KINDS.includes(kind) || !TYPES[contentType]) return json({ error: 'Bad request' }, 400)
   if (!Number.isFinite(size) || size <= 0 || size > MAX_BYTES) return json({ error: 'File too large' }, 400)
-
   const key = `${kind}/${user.id}/${crypto.randomUUID()}.${TYPES[contentType]}`
   const uploadUrl = await getSignedUrl(
     s3,
-    new PutObjectCommand({ Bucket: bucket, Key: key, ContentType: contentType }),
+    new PutObjectCommand({ Bucket: bucket, Key: key, ContentLength: size, ContentType: contentType }),
     { expiresIn: 60 },
   )
   return json({ uploadUrl, key, publicUrl: `${publicBase}/${key}` })

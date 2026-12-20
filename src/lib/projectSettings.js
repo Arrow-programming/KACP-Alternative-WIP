@@ -1,0 +1,40 @@
+import { getCanvasDimension } from './canvasDimensions';
+import { putProjectCode, storedCodeMetadata } from './project-storage';
+
+export async function saveProjectSettings(client, project, session, settings) {
+  const isStored = project.code_storage === 'spektor';
+  const dimensionsChanged = getCanvasDimension(project.canvas_width ?? project.code?.canvasWidth) !== settings.canvas_width
+    || getCanvasDimension(project.canvas_height ?? project.code?.canvasHeight) !== settings.canvas_height;
+  const shouldUploadCode = !isStored || dimensionsChanged;
+  const updatedCode = shouldUploadCode
+    ? {
+        ...project.code,
+        canvasWidth: settings.canvas_width,
+        canvasHeight: settings.canvas_height,
+      }
+    : null;
+
+  if (shouldUploadCode) await putProjectCode(project.id, updatedCode, session);
+
+  const update = {
+    title: settings.title,
+    is_published: settings.is_published,
+  };
+  if (!isStored) update.code = storedCodeMetadata(updatedCode);
+
+  const { data, error } = await client.from('projects')
+    .update(update)
+    .eq('id', project.id)
+    .eq('author_id', session.user.id)
+    .select('id,title,is_published')
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+  if (!data) throw new Error('The project settings could not be saved.');
+  return {
+    ...data,
+    canvas_width: settings.canvas_width,
+    canvas_height: settings.canvas_height,
+    ...(isStored ? {} : { code_storage: 'spektor' }),
+  };
+}
