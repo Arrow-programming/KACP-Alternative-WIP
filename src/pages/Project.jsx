@@ -5,7 +5,7 @@ import Comment from '../components/Comment';
 import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
-import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
+import { deleteProjectCode, getProjectCode, putProjectCode, isStoredProject } from '../lib/project-storage';
 import { saveProjectSettings } from '../lib/projectSettings';
 import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
@@ -229,6 +229,7 @@ export default function Project() {
 
     apiGet("/api/get-proj-discns", { id: projectId, discussionTab })
       .then(({ data, error: queryError }) => {
+        
         if (!active) return;
         setDiscussionData({
           key: discussionKey,
@@ -329,8 +330,7 @@ export default function Project() {
 
     // Optimistic: the button locks right away, then we confirm with the database
     setVotedProjectId(project.id);
-    const { error: voteError } = await supabase.from('project_votes')
-      .insert({ project_id: project.id, user_id: session.user.id });
+    const { error: voteError } = await apiPost("/api/post-am-voting-up-proj-reqauth", { projectId: project.id, userId: session.user.id }, session);
 
     // 23505 = already voted (primary key), so the vote is there either way
     if (voteError && voteError.code !== '23505') {
@@ -399,7 +399,7 @@ export default function Project() {
         console.error("You cannot upvote or downvote your own comment");
         return;
       }
-      console.log(currentVote)
+      
       const result = await apiPost("/api/post-proj-discn-vote-reqauth", {
         commentId: comment.id,
         userId: session.user.id,
@@ -426,9 +426,7 @@ export default function Project() {
     setDeletingCommentId(comment.id);
     setDiscussionActionError('');
     try {
-      const { error: deleteError } = await supabase.from('project_comments')
-        .delete()
-        .eq('id', comment.id);
+      const { error: deleteError } = await apiPost("/api/post-proj-discn-del-reqauth", { id: comment.id }, session);
 
       if (deleteError) {
         setDiscussionActionError(deleteError.message);
@@ -461,9 +459,7 @@ export default function Project() {
     setSubmittingEdit(true);
     setDiscussionActionError('');
     try {
-      const { error: updateError } = await supabase.from('project_comments')
-        .update({ body })
-        .eq('id', comment.id);
+      const { error: updateError } = await apiPost("/api/post-proj-discn-edit-reqauth", { id: comment.id, body }, session);
 
       if (updateError) {
         setDiscussionActionError(updateError.message);
@@ -513,6 +509,7 @@ export default function Project() {
   }
 
   async function saveSettings(event) {
+    console.log(project)
     event.preventDefault();
     
     if (!session || currentUserId !== project.author_id) {
@@ -563,22 +560,29 @@ export default function Project() {
     setSettingError('');
 
     try {
-      const { data, error: deleteError } = await supabase.from('projects')
-        .delete()
-        .eq('id', project.id)
-        .eq('author_id', session.user.id)
-        .select('id')
-        .maybeSingle();
-
-      if (deleteError) throw new Error(deleteError.message);
-      if (!data) throw new Error('The project could not be deleted.');
-
       if (project.code_storage === 'spektor') {
-        try {
-          await deleteProjectCode(project.id, session);
-        } catch (storageError) {
-          console.warn('Project code cleanup failed:', storageError);
-        }
+        await deleteProjectCode(project.id, session);
+      }
+
+      try {
+        const { data, error: deleteError } = await apiPost("/api/post-proj-del-reqauth", { projectId: project.id, userId: session.user.id }, session);
+
+        if (deleteError) throw new Error(deleteError.message);
+        if (!data) throw new Error('The project could not be deleted.');
+      } catch (e) {
+        // TODO: someone more knowledgeable than me should do this -xyzyyxx
+        /*await putProjectCode(project.id, {
+          format: "multifile",
+          canvasHeight: 400,
+          canvasWidth: 400,
+          entry: "index.html",
+          files: {
+            name: "index.html",
+            content: "Code deletion was successful, but the project couldn't be deleted. This message occurs if this happens."
+          },
+          thumbnail: project.thumbnail
+        }, session);*/
+        throw e;
       }
 
       setSettingOpen(false);

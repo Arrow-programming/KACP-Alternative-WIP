@@ -98,6 +98,7 @@ export default async function saveProgram(data) {
       await createProject({ title });
       return;
     } else {
+      console.log(project.id, code)
       await putProjectCode(project.id, code, session);
       const { data: updated, error: updateError } = await supabase.from('projects')
         .update({

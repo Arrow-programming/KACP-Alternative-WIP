@@ -62,6 +62,11 @@ router.post("/api/post-am-faving-proj-reqauth", genericPost(["projectId", "userI
   );
 }));
 
+router.post("/api/post-am-voting-up-proj-reqauth", genericPost(["projectId", "userId"], ({ projectId, userId }, authToken) => authSupabase(authToken)
+  .from('project_votes')
+  .insert({ project_id: projectId, user_id: userId })
+))
+
 router.post("/api/post-proj-discn-reqauth", genericPost(["projectId", "userId", "parentId", "category", "body"], ({ projectId, userId, parentId, category, body }, authToken) => authSupabase(authToken)
   .from('project_comments').insert({
     project_id: projectId,
@@ -85,6 +90,27 @@ router.post("/api/post-proj-discn-vote-reqauth", genericPost(["commentId", "user
       .eq('user_id', userId)
     : query.upsert({ comment_id: commentId, user_id: userId, value }, { onConflict: "comment_id,user_id" })
   )
-}))
+}));
+
+router.post("/api/post-proj-discn-del-reqauth", genericPost(["id"], ({ id }, authToken) => authSupabase(authToken)
+  .from('project_comments')
+  .delete()
+  .eq('id', id)
+));
+
+router.post("/api/post-proj-discn-edit-reqauth", genericPost(["id", "body"], ({ id, body }, authToken) => authSupabase(authToken)
+  .from('project_comments')
+  .update({ body })
+  .eq('id', id)
+));
+
+router.post("/api/post-proj-del-reqauth", genericPost(["projectId", "userId"], ({ projectId, userId }, authToken) => authSupabase(authToken)
+  .from('projects')
+  .delete()
+  .eq('id', projectId)
+  .eq('author_id', userId)
+  .select('id')
+  .maybeSingle()
+));
 
 export default router;
