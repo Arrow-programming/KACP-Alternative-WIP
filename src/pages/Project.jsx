@@ -588,7 +588,10 @@ export default function Project() {
   }
 
   async function openCollab() {
-    if (!project || currentUserId !== project.author_id) return;
+    const isOwner = Boolean(project && currentUserId === project.author_id);
+    const isContributor = Boolean(project?.project_contributors?.some(contributor =>
+      contributor.user_id === currentUserId));
+    if (!project || (!isOwner && !isContributor)) return;
     setContributorUsername('');
     setContributorSuggestions([]);
     setCollabError('');
@@ -605,7 +608,10 @@ export default function Project() {
       setCollabError(error.message);
       setContributors([]);
     } else {
-      setContributors((data ?? []).map(contributor => getProfile(contributor.profiles)).filter(Boolean));
+      const profiles = (data ?? []).map(contributor => getProfile(contributor.profiles)).filter(Boolean);
+      setContributors(isOwner
+        ? profiles
+        : profiles.filter(contributor => contributor.id === currentUserId));
     }
   }
 
@@ -666,7 +672,9 @@ export default function Project() {
   }
 
   async function removeContributor(profileId) {
-    if (!session || currentUserId !== project.author_id) return;
+    if (!session) return;
+    const isOwner = currentUserId === project.author_id;
+    if (!isOwner && profileId !== currentUserId) return;
     setCollabSaving(true);
     setCollabError('');
 
@@ -685,6 +693,9 @@ export default function Project() {
         project_contributors: (current.project_contributors ?? []).filter(contributor =>
           getProfile(contributor.profiles)?.id !== profileId),
       } : current);
+      if (profileId === currentUserId) {
+        setCollabStatus('You are no longer a contributor to this project.');
+      }
     }
     setCollabSaving(false);
   }
@@ -834,43 +845,47 @@ export default function Project() {
               </button>
             </div>
 
-            <form className="project-settings-form" onSubmit={addContributor}>
-              <label htmlFor="project-collab-username">Add contributor</label>
-              <div className="project-collab-input">
-                <div className="project-collab-input-row">
-                  <input
-                    id="project-collab-username"
-                    type="text"
-                    value={contributorUsername}
-                    onChange={event => setContributorUsername(event.target.value)}
-                    placeholder="@username"
-                    autoComplete="off"
-                    disabled={collabSaving}
-                  />
-                  <button className="button-primary" type="submit" disabled={collabSaving}>
-                    {collabSaving ? 'Adding…' : 'Add'}
-                  </button>
-                </div>
-                {contributorSuggestions.length > 0 && (
-                  <div className="project-collab-suggestions" role="listbox" aria-label="Username suggestions">
-                    {contributorSuggestions.map(profile => (
-                      <button
-                        className="project-collab-suggestion"
-                        type="button"
-                        role="option"
-                        key={profile.id}
-                        onMouseDown={event => event.preventDefault()}
-                        onClick={() => {
-                          setContributorUsername(profile.username);
-                          setContributorSuggestions([]);
-                        }}
-                      >
-                        @{profile.username}
+            <div className="project-settings-form">
+              {currentUserId === project.author_id && (
+                <form onSubmit={addContributor}>
+                  <label htmlFor="project-collab-username">Add contributor</label>
+                  <div className="project-collab-input">
+                    <div className="project-collab-input-row">
+                      <input
+                        id="project-collab-username"
+                        type="text"
+                        value={contributorUsername}
+                        onChange={event => setContributorUsername(event.target.value)}
+                        placeholder="@username"
+                        autoComplete="off"
+                        disabled={collabSaving}
+                      />
+                      <button className="button-primary" type="submit" disabled={collabSaving}>
+                        {collabSaving ? 'Adding…' : 'Add'}
                       </button>
-                    ))}
+                    </div>
+                    {contributorSuggestions.length > 0 && (
+                      <div className="project-collab-suggestions" role="listbox" aria-label="Username suggestions">
+                        {contributorSuggestions.map(profile => (
+                          <button
+                            className="project-collab-suggestion"
+                            type="button"
+                            role="option"
+                            key={profile.id}
+                            onMouseDown={event => event.preventDefault()}
+                            onClick={() => {
+                              setContributorUsername(profile.username);
+                              setContributorSuggestions([]);
+                            }}
+                          >
+                            @{profile.username}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
+                </form>
+              )}
 
               {collabError && <p className="project-settings-error" role="alert">{collabError}</p>}
               {collabStatus && <p className="project-collab-status" role="status">{collabStatus}</p>}
@@ -886,14 +901,16 @@ export default function Project() {
                       type="button"
                       onClick={() => removeContributor(contributor.id)}
                       disabled={collabSaving}
-                      aria-label={`Remove @${contributor.username || 'member'}`}
+                      aria-label={contributor.id === currentUserId
+                        ? 'Leave this project'
+                        : `Remove @${contributor.username || 'member'}`}
                     >
-                      Remove
+                      {contributor.id === currentUserId ? 'Leave' : 'Remove'}
                     </button>
                   </div>
                 ))}
               </div>
-            </form>
+            </div>
           </section>
         </div>
       )}

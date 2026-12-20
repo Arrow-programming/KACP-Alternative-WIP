@@ -1,14 +1,19 @@
 export default function CollabButton({ userId, project, openCollab }) {
   if (!project) return null;
   if (project.newly_made) return null;
-  if (userId !== project.author_id) return null;
+  const isOwner = userId === project.author_id;
+  const isContributor = (project.project_contributors ?? []).some(contributor => {
+    const contributorId = typeof contributor === 'string' ? contributor : contributor.user_id;
+    return contributorId === userId;
+  });
+  if (!isOwner && !isContributor) return null;
 
   return (
     <button
       className="project-reload-action"
       type="button"
-      aria-label="Manage contributors"
-      title="Manage contributors"
+      aria-label={isOwner ? 'Manage contributors' : 'Manage your contributor status'}
+      title={isOwner ? 'Manage contributors' : 'Manage your contributor status'}
       onClick={openCollab}
     >
       <svg
