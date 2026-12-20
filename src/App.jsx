@@ -351,8 +351,8 @@ function AppContent() {
         <Route path="/" element={<Home />} />
         <Route path="/new/html" element={<Editor />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/new/js" element={<EditorJS />} />
-        <Route path="/new/pjs" element={<EditorJS renderer="pjs" />} />
+        <Route path="/new/js" element={<EditorJS key="p5" />} />
+        <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
         <Route path="/new/shader" element={<EditorShader/>} />
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />

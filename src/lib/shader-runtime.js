@@ -4,6 +4,10 @@
 
   const imageFile = 'image.glsl';
   const passFiles = Array.isArray(window.shaderPassFiles) ? window.shaderPassFiles : [];
+  const assetUrls = window.shaderAssets && typeof window.shaderAssets === 'object'
+    ? window.shaderAssets
+    : {};
+  const assetChannels = new Set(Object.keys(assetUrls));
   const bufferPasses = passFiles
     .filter(file => typeof file === 'string' && /\.glsl$/i.test(file) && file.toLowerCase() !== imageFile)
     .map(file => {
@@ -27,15 +31,23 @@ void main() {
 }`;
 
 //Popups for the workspace.
+  let statusTimeout = null;
   function showStatus(message, isError = false) {
+    if (statusTimeout !== null) {
+      clearTimeout(statusTimeout);
+      statusTimeout = null;
+    }
+
+    status.hidden = false;
     status.textContent = message;
     status.classList.toggle('is-error', isError);
 
-    if(!isError){
-      setTimeout(() => {
+    if (!isError) {
+      statusTimeout = setTimeout(() => {
         status.hidden = true;
-    },3000);
-  }
+        statusTimeout = null;
+      }, 3000);
+    }
   }
 
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true });
@@ -80,14 +92,46 @@ void main() {
     const response = await fetch(pass.file);
     if (!response.ok) throw new Error(`${pass.name}: Could not load ${pass.file}.`);
     const source = await response.text();
-    const channels = [...source.matchAll(/\buniform\s+sampler2D\s+(channel_[a-zA-Z0-9_]+)\s*;/g)]
+    const channels = [...source.matchAll(/\buniform\s+sampler2D\s+((?:channel|asset)_[a-zA-Z0-9_]+)\s*;/g)]
       .map(match => match[1]);
-    const knownChannels = new Set(bufferPasses.map(buffer => buffer.channel));
-    const unknownChannel = channels.find(channel => !knownChannels.has(channel));
+    const bufferChannels = new Set(bufferPasses.map(buffer => buffer.channel));
+    const unknownChannel = channels.find(channel =>
+      !bufferChannels.has(channel) && !assetChannels.has(channel));
     if (unknownChannel) {
-      throw new Error(`${pass.name}: ${unknownChannel} does not match a GLSL pass tab.`);
+      throw new Error(`${pass.name}: ${unknownChannel} does not match a GLSL pass or provided texture.`);
     }
     return { program: createProgram(source, pass.name), channels };
+  }
+
+  function loadAssetTexture(channel, url) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => {
+        const texture = gl.createTexture();
+        if (!texture) {
+          reject(new Error(`${channel}: Could not allocate a texture.`));
+          return;
+        }
+
+        try {
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
+          resolve(texture);
+        } catch (error) {
+          gl.deleteTexture(texture);
+          reject(error);
+        } finally {
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        }
+      };
+      image.onerror = () => reject(new Error(`${channel}: Could not load the provided texture.`));
+      image.src = url;
+    });
   }
 
   function createTarget(width, height) {
@@ -187,7 +231,7 @@ void main() {
     //clickY = 0;
   });
 
-  function drawPass(pass, target, textures, time, deltaTime) {
+  function drawPass(pass, target, bufferTextures, assetTextures, channelUnits, time, deltaTime) {
     const program = pass.program;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target?.framebuffer ?? null);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -219,11 +263,13 @@ void main() {
     if (mouseLocation !== null) gl.uniform4f(mouseLocation, pointerX, pointerY, clickX, clickY);
 
     pass.channels.forEach(channel => {
-      const index = bufferPasses.findIndex(buffer => buffer.channel === channel);
-      gl.activeTexture(gl.TEXTURE0 + index);
-      gl.bindTexture(gl.TEXTURE_2D, textures[index]);
+      const bufferIndex = bufferPasses.findIndex(buffer => buffer.channel === channel);
+      const texture = bufferIndex >= 0 ? bufferTextures[bufferIndex] : assetTextures.get(channel);
+      const textureUnit = channelUnits.get(channel);
+      gl.activeTexture(gl.TEXTURE0 + textureUnit);
+      gl.bindTexture(gl.TEXTURE_2D, texture);
       const location = gl.getUniformLocation(program, channel);
-      if (location !== null) gl.uniform1i(location, index);
+      if (location !== null) gl.uniform1i(location, textureUnit);
     });
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -238,6 +284,21 @@ void main() {
       throw new Error('Two GLSL pass names resolve to the same channel name.');
     }
     const programs = await Promise.all(allPasses.map(loadShader));
+    const referencedAssets = [...new Set(
+      programs.flatMap(pass => pass.channels.filter(channel => assetChannels.has(channel))),
+    )];
+    const referencedBuffers = bufferPasses
+      .filter(buffer => programs.some(pass => pass.channels.includes(buffer.channel)))
+      .map(buffer => buffer.channel);
+    const textureChannels = [...referencedBuffers, ...referencedAssets];
+    const maxTextureUnits = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS);
+    if (textureChannels.length > maxTextureUnits) {
+      throw new Error(`This shader uses ${textureChannels.length} textures, but this device supports ${maxTextureUnits} per pass.`);
+    }
+    const channelUnits = new Map(textureChannels.map((channel, index) => [channel, index]));
+    const assetTextures = new Map(await Promise.all(
+      referencedAssets.map(async channel => [channel, await loadAssetTexture(channel, assetUrls[channel])]),
+    ));
     quadBuffer = gl.createBuffer();
     if (!quadBuffer) throw new Error('Could not create fullscreen quad vertex buffer.');
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
@@ -271,6 +332,8 @@ void main() {
           programs[index],
           bufferTargets[index].write,
           bufferTargets.map(targets => targets.read.texture),
+          assetTextures,
+          channelUnits,
           time,
           deltaTime,
         );
@@ -280,6 +343,8 @@ void main() {
         programs[programs.length - 1],
         null,
         bufferTargets.map(targets => targets.write.texture),
+        assetTextures,
+        channelUnits,
         time,
         deltaTime,
       );

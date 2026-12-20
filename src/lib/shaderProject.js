@@ -1,4 +1,17 @@
 import shaderRuntime from './shader-runtime.js?raw';
+import blueNoiseUrl from '../assets/shader_assets/blue_noise_RGBA.png?url';
+import cubemapUrl from '../assets/shader_assets/cubemap.png?url';
+import organicUrl from '../assets/shader_assets/organic.png?url';
+import textUrl from '../assets/shader_assets/text.png?url';
+import whiteNoiseUrl from '../assets/shader_assets/white_noise_RGBA.png?url';
+
+export const SHADER_ASSETS = [
+  { channel: 'asset_blue_noise_rgba', name: 'Blue noise', filename: 'blue_noise_RGBA.png', url: blueNoiseUrl },
+  { channel: 'asset_cubemap', name: 'Cubemap texture', filename: 'cubemap.png', url: cubemapUrl },
+  { channel: 'asset_organic', name: 'Organic texture', filename: 'organic.png', url: organicUrl },
+  { channel: 'asset_text', name: 'Text texture', filename: 'text.png', url: textUrl },
+  { channel: 'asset_white_noise_rgba', name: 'White noise', filename: 'white_noise_RGBA.png', url: whiteNoiseUrl },
+];
 
 //Using u for uniforms since that is less misleading than the i from shadertoy.  Makes it seem like it's going to be an int.
 const shaderHeader = `#version 300 es
@@ -32,6 +45,7 @@ const indexHtml = `<!doctype html>
   <canvas id="shader-canvas" aria-label="Live shader output"></canvas>
   <div id="shader-status" role="status"></div>
   <script>window.shaderPassFiles = /*SHADER_PASS_FILES*/;</script>
+  <script>window.shaderAssets = /*SHADER_ASSETS*/;</script>
   <script>${shaderRuntime.replace(/<\/script/gi, '<\\/script')}</script>
 </body>
 </html>`;
@@ -40,23 +54,15 @@ export const DEFAULT_SHADER_FILES = [
   { name: 'index.html', content: indexHtml },
   {
     name: 'image.glsl',
-    content: `${shaderHeader}// Add a .glsl tab to create a buffer pass.
-// To sample pass named blur.glsl, sample it with uniform sampler2D channel_blur
-void main() {
-  //render a simple uv gradient.
+    content: `${shaderHeader}void main() {
   fragColor = vec4(uv.x, uv.y, 0.5, 1.0);
 }
 `,
   },
 ];
 
-export function getShaderPassStarter(name) {
-  const identifier = String(name)
-    .replace(/\.glsl$/i, '')
-    .replace(/[^a-zA-Z0-9_]/g, '_')
-    .toLowerCase();
-  return `${shaderHeader}// Read this pass with uniform sampler2D channel_${identifier};
-// Then sample it with texture(channel_${identifier}, uv).
+export function getShaderPassStarter() {
+  return `${shaderHeader}
 void main() {
   fragColor = vec4(uv.x, uv.y, 0.5, 1.0);
 }

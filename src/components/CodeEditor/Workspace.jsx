@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import SandboxPreview from '../SandboxPreview';
 import { css as cssLang } from '@codemirror/lang-css';
@@ -66,6 +66,23 @@ export default function Workspace({ type, data }) {
   const [renamingFile, setRenamingFile] = useState(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [shaderGuideOpen, setShaderGuideOpen] = useState(false);
+  const shaderGuideButtonRef = useRef(null);
+  const shaderGuideCloseRef = useRef(null);
+
+  useEffect(() => {
+    if (type !== 'shader' || !shaderGuideOpen) return undefined;
+    const guideButton = shaderGuideButtonRef.current;
+    shaderGuideCloseRef.current?.focus();
+    const closeOnEscape = event => {
+      if (event.key === 'Escape') setShaderGuideOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape);
+      guideButton?.focus();
+    };
+  }, [shaderGuideOpen, type]);
 
   const activeFile = !isJsMode
     ? files.find(file => file.name === activeFileName) ?? files[0] ?? { name: entryFile, content: '' }
@@ -308,7 +325,96 @@ export default function Workspace({ type, data }) {
                   +
                 </button>
               )}
+              {type === 'shader' && (
+                <div className="file-tab shader-guide-tab">
+                  <button
+                    ref={shaderGuideButtonRef}
+                    type="button"
+                    className="file-tab-select"
+                    aria-haspopup="dialog"
+                    aria-expanded={shaderGuideOpen}
+                    onClick={() => setShaderGuideOpen(true)}
+                  >
+                    Guide
+                  </button>
+                </div>
+              )}
             </div>
+
+            {shaderGuideOpen && (
+              <div
+                className="shader-guide-backdrop"
+                role="presentation"
+                onMouseDown={event => {
+                  if (event.target === event.currentTarget) setShaderGuideOpen(false);
+                }}
+              >
+                <section
+                  className="shader-guide-dialog"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="shader-guide-title"
+                >
+                  <header className="shader-guide-heading">
+                    <div>
+                      <h2 id="shader-guide-title">Shader workspace guide</h2>
+                      <p>GLSL ES 3.00 - multipass rendering - named texture channels</p>
+                    </div>
+                    <button
+                      ref={shaderGuideCloseRef}
+                      type="button"
+                      className="shader-guide-close"
+                      aria-label="Close shader guide"
+                      onClick={() => setShaderGuideOpen(false)}
+                    >
+                      ×
+                    </button>
+                  </header>
+                  <div className="shader-guide-content">
+                    <h3>Shader passes</h3>
+                    <p>
+                      <code>image.glsl</code> draws the final picture. Add a <code>.glsl</code> tab to
+                      create a buffer pass, which is a shader run before Image. (In the order that the tabs are arranged.) Each shader
+                      writes its result to <code>fragColor</code>.
+                    </p>
+                    <p>
+                      A pass named <code>blur.glsl</code> can be sampled from another pass with:
+                    </p>
+                    <pre><code>{'uniform sampler2D channel_blur;\nvec4 blurred = texture(channel_blur, uv);'}</code></pre>
+                    <p>
+                      Pass channel names use the filename without <code>.glsl</code>, lowercased,
+                      with path separators and punctuation converted to underscores. Buffer passes read the previous
+                      frame's buffers; Image reads the current frame’s buffer outputs. (Since it is strictly last in line.)
+                    </p>
+
+                    <h3>Provided image textures</h3>
+                    <p>Declare a texture uniform to use an image. Only referenced images are loaded.</p>
+                    <pre><code>{'uniform sampler2D asset_blue_noise_rgba;\nvec4 noise = texture(asset_blue_noise_rgba, uv);'}</code></pre>
+                    <ul className="shader-guide-assets">
+                      {(data.shaderAssets ?? []).map(asset => (
+                        <li key={asset.channel}>
+                          <code>{asset.channel}</code>
+                          <span>{asset.name} ({asset.filename})</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p>
+                      These are ordinary 2D textures (including <code>cubemap.png</code>); sample
+                      them with <code>sampler2D</code>.
+                    </p>
+
+                    <h3>Built-in values</h3>
+                    <ul>
+                      <li><code>uv</code>: normalized pixel coordinates from 0 to 1.</li>
+                      <li><code>uResolution</code>: render size in pixels.</li>
+                      <li><code>uTime</code>, <code>uDeltaTime</code>, <code>uFrame</code>: animation clock.</li>
+                      <li><code>uMouse</code>: pointer position and last click position in pixels.</li>
+                    </ul>
+                    <p>Fix shader compile messages in the preview status area.</p>
+                  </div>
+                </section>
+              </div>
+            )}
 
             {addingFile && (
               <form className="file-tab-form" onSubmit={handleAddSubmit}>
