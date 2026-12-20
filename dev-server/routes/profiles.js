@@ -16,7 +16,7 @@ router.get("/api/get-profile-subs", genericGet(["id"], ({ id }) => supabase
 
 router.get("/api/get-projs-for-profile", genericGet(["id"], ({ id }) => supabase
   .from('projects')
-  .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+  .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
   .eq('author_id', id)
   .eq('is_published', true)
   .order('created_at', { ascending: false })
@@ -24,7 +24,7 @@ router.get("/api/get-projs-for-profile", genericGet(["id"], ({ id }) => supabase
 
 router.get("/api/get-own-projs-for-profile-reqauth", genericGet(["id"], ({ id }, authToken) => authSupabase(authToken)
   .from('projects')
-  .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+  .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
   .eq('author_id', id)
   .order('created_at', { ascending: false })
 ));
@@ -38,7 +38,7 @@ router.get("/api/get-own-favd-projs-reqauth", genericGet(["id"], ({ id }, authTo
 
 router.get("/api/get-projs-thumbnails", genericGet(["favoriteIds"], ({ favoriteIds }) => supabase
   .from('projects')
-  .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+  .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
   .in('id', JSON.parse(favoriteIds))
   .eq('is_published', true)
 ));

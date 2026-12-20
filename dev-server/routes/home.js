@@ -24,7 +24,7 @@ router.get("/api/get-projs-page", genericGet(["page", "searchType", "category", 
   const byAuthor = searchType === 'author' && term !== '';
   let query = supabase.from('projects')
     .select(
-      `id,title,created_at,vote_count,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
+      `id,title,created_at,vote_count,tags,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
       { count: 'exact' }
     )
     .eq('is_published', true);

@@ -12,13 +12,17 @@
   --bigger-radius: 18px;
 
   --ink: #092328;
+  --reverse-ink: #e7f0ec;
   --muted: #58716c;
   --primary: #2A835F;
   --primary-hover: #12544F;
   --mint: #8BBB92;
   --mint2: #bfe1c4;
+  --mint-change: #8BBB92;
   --border: #dce8e0;
   --surface: #fff;
+  --surface-hover: #eef5f0;
+  --tab-idle-bg: rgba(9, 35, 40, .05);
   --shadow: rgba(34, 57, 91, .11);
 
   --warning: #865900;
@@ -41,6 +45,7 @@
   --dark-primary-hover: #7ed69f;
   --dark-primary-text: #0b1a14;
   --dark-mint-glow: rgba(139, 187, 146, 0.14);
+  --dark-reverse-ink: #092328;
 
   --dark-link: #79a8ff;
   --dark-error: #ff8a80;
@@ -57,7 +62,10 @@
   --primary: var(--dark-primary);
   --primary-hover: var(--dark-primary-hover);
   --surface-hover: var(--dark-surface-hover);
+  --tab-idle-bg: rgba(255, 255, 255, .04);
   --mint2: #12544F;
+  --mint-change: #0b3330;
+  --reverse-ink: var(--dark-reverse-ink);
 }
 
 * {
@@ -445,4 +453,43 @@ button {
   font-family: 'Segoe UI', Arial, sans-serif;
   font-size: clamp(32px, 5vw, 48px);
   letter-spacing: -1.8px;
+}
+
+.loading {
+  position: relative;
+  overflow: hidden;
+  background-color:var(--ink);
+}
+
+.loading::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.2) 50%,
+    transparent 100%
+  );
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading::after {
+    animation: none;
+  }
+}
+
+.loading-text {
+    border: none;
+    height: 1em;
+    background: none;
+    border-radius: 5px;
 }

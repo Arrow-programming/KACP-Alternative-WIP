@@ -6,6 +6,7 @@ import { html as htmlLang } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
 import FullscreenButton from './Buttons/FullscreenButton';
 import { getFileExtension, getFileKindLabel } from '../../lib/projectFiles';
+import useEditorTheme from '../../lib/useEditorTheme';
 
 // Picks the CodeMirror language support for a file. Unknown types (txt, md, csv, ...)
 // fall back to plain text instead of being mis-highlighted.
@@ -53,7 +54,11 @@ export default function Workspace({ type, data }) {
     changeJsRenderer,
   } = data;
 
+  const editorTheme = useEditorTheme();
   const isJsMode = type === 'js';
+  const canvasWidth = data.canvasWidth ?? 400;
+  const canvasHeight = data.canvasHeight ?? 400;
+  const wideCanvas = canvasWidth > 600;
   const [addingFile, setAddingFile] = useState(false);
   const [newFileName, setNewFileName] = useState('');
   const [fileError, setFileError] = useState('');
@@ -67,6 +72,11 @@ export default function Workspace({ type, data }) {
 
   const editorValue = isJsMode ? editedSource : (activeFile?.content ?? '');
   const editorKey = isJsMode ? 'js-editor' : `html-file:${activeFile?.name ?? entryFile}`;
+  const workspaceClassName = [
+    'project-workspace',
+    'sized-canvas-workspace',
+    wideCanvas ? 'wide-canvas-workspace' : '',
+  ].filter(Boolean).join(' ');
   // Memoised so CodeMirror isn't reconfigured with a fresh array on every keystroke.
   const activeName = activeFile?.name;
   const editorExtensions = useMemo(
@@ -124,7 +134,15 @@ export default function Workspace({ type, data }) {
   }
 
   return (
-    <section className="project-workspace" aria-label="Program">
+    <section
+      className={workspaceClassName}
+      aria-label="Program"
+      style={{
+        '--preview-width': `calc(${canvasWidth}px + 2px)`,
+        '--preview-height': `${canvasHeight}px`,
+        '--preview-aspect-ratio': `${canvasWidth} / ${canvasHeight}`,
+      }}
+    >
       <section
         className="workspace-panel project-editor-panel"
         aria-label={isJsMode ? 'JavaScript editor' : 'HTML project editor'}
@@ -340,8 +358,9 @@ export default function Workspace({ type, data }) {
         <CodeMirror
           key={editorKey}
           value={editorValue}
-          height="55vh"
+          height={`${canvasHeight}px`}
           extensions={editorExtensions}
+          theme={editorTheme}
           editable={editorReady}
           onChange={value => {
             if (isJsMode) {
@@ -362,12 +381,14 @@ export default function Workspace({ type, data }) {
             <FullscreenButton html={liveCode.source} disabled={!editorReady} />
           )}
         </div>
-        <div className="preview-frame">
+        <div className="preview-frame preview-frame-canvas">
           <SandboxPreview
             key={previewVersion}
             ref={previewRef}
             {...liveCode}
             captureEnabled
+            viewportWidth={canvasWidth}
+            viewportHeight={canvasHeight}
           />
         </div>
       </section>
