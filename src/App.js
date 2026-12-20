@@ -7,6 +7,7 @@ import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
 import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
+import EditorPY from './pages/EditorPY';
 import Login from './pages/Login';
 import Subscriptions from './pages/Subscriptions';
 import Project from './pages/Project';
@@ -16,47 +17,47 @@ import Notifications from './pages/Notifications';
 import DarkModeBtn from './components/DarkModeButton';
 
 export function useProfileStatus(userId) {
-    const [profileStatus, setProfileStatus] = useState(null);
+  const [profileStatus, setProfileStatus] = useState(null);
 
-    useEffect(() => {
-        let active = true;
-        if (!userId) return () => { active = false; };
+  useEffect(() => {
+    let active = true;
+    if (!userId) return () => { active = false; };
 
-        supabase.from('profiles')
-            .select('id,username,bio,avatar_url,project_moderators(role)')
-            .eq('id', userId)
-            .maybeSingle()
-            .then(({ data, error }) => {
-                if (active) {
-                    setProfileStatus({
-                        userId: data?.id ?? userId,
-                        username: data?.username ?? '',
-                        bio: data?.bio ?? '',
-                        avatarUrl: data?.avatar_url ?? '',
-                        avatar_url: data?.avatar_url ?? '',
-                        project_moderators: data?.project_moderators ?? [],
-                        error: error?.message ?? ''
-                    });
-                }
-            })
-            .catch(error => {
-                if (active) {
-                    setProfileStatus({
-                        userId,
-                        username: '',
-                        bio: '',
-                        avatarUrl: '',
-                        avatar_url: '',
-                        project_moderators: [],
-                        error: error instanceof Error ? error.message : String(error)
-                    });
-                }
-            });
+    supabase.from('profiles')
+      .select('id,username,bio,avatar_url,project_moderators(role)')
+      .eq('id', userId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (active) {
+          setProfileStatus({
+            userId: data?.id ?? userId,
+            username: data?.username ?? '',
+            bio: data?.bio ?? '',
+            avatarUrl: data?.avatar_url ?? '',
+            avatar_url: data?.avatar_url ?? '',
+            project_moderators: data?.project_moderators ?? [],
+            error: error?.message ?? ''
+          });
+        }
+      })
+      .catch(error => {
+        if (active) {
+          setProfileStatus({
+            userId,
+            username: '',
+            bio: '',
+            avatarUrl: '',
+            avatar_url: '',
+            project_moderators: [],
+            error: error instanceof Error ? error.message : String(error)
+          });
+        }
+      });
 
-        return () => { active = false; };
-    }, [userId]);
+    return () => { active = false; };
+  }, [userId]);
 
-    return profileStatus?.userId === userId ? profileStatus : null;
+  return profileStatus?.userId === userId ? profileStatus : null;
 }
 
 
@@ -69,7 +70,7 @@ function Nav() {
   const accountMenuRef = useRef(null);
   const notificationBackground = location.pathname === '/notifications'
     ? location.state?.backgroundLocation ??
-      { ...location, pathname: '/', search: '', hash: '', state: null }
+    { ...location, pathname: '/', search: '', hash: '', state: null }
     : location;
   const profileStatus = useProfileStatus(userId);
   const communityUsername = profileStatus?.username
@@ -153,54 +154,54 @@ function Nav() {
           </button>
           {session
             ? <details className="nav-account" ref={accountMenuRef}>
-                <summary
-                  aria-label="Open account menu"
-                  title={profileStatus?.error || undefined}
+              <summary
+                aria-label="Open account menu"
+                title={profileStatus?.error || undefined}
+              >
+                <ProfileAvatar
+                  avatarUrl={profileStatus?.avatarUrl}
+                  size="small"
+                />
+                <span>{communityUsername}</span>
+                {userId && unreadCount > 0 && <span className="nav-unread-dot" aria-hidden="true" />}
+                <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></svg>
+              </summary>
+              <div className="nav-account-menu">
+                <Link
+                  aria-label={notificationError
+                    ? `Notifications (unread count unavailable: ${notificationError})`
+                    : `Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+                  className="nav-account-notifications"
+                  to="/notifications"
+                  state={{ backgroundLocation: notificationBackground }}
+                  onClick={event => { event.currentTarget.closest('details').open = false; }}
                 >
-                  <ProfileAvatar
-                    avatarUrl={profileStatus?.avatarUrl}
-                    size="small"
-                  />
-                  <span>{communityUsername}</span>
-                  {userId && unreadCount > 0 && <span className="nav-unread-dot" aria-hidden="true" />}
-                  <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></svg>
-                </summary>
-                <div className="nav-account-menu">
-                  <Link
-                    aria-label={notificationError
-                      ? `Notifications (unread count unavailable: ${notificationError})`
-                      : `Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
-                    className="nav-account-notifications"
-                    to="/notifications"
-                    state={{ backgroundLocation: notificationBackground }}
-                    onClick={event => { event.currentTarget.closest('details').open = false; }}
-                  >
-                    <span>
-                      Notifications
-                      {notificationError && <span className="notification-count" title={notificationError}>!</span>}
-                    </span>
-                    {userId && unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
-                    <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5" /></svg>
-                  </Link>
-                  <Link
-                    to={`/profile/${session.user.id}`}
-                    onClick={event => { event.currentTarget.closest('details').open = false; }}
-                  >
-                    Profile
-                  </Link>
-                  <Link
-                    to="/profile/edit"
-                    onClick={event => { event.currentTarget.closest('details').open = false; }}
-                  >
-                    Settings
-                  </Link>
-                  <button className="nav-auth" onClick={signOut}>Sign out</button>
-                </div>
-              </details>
+                  <span>
+                    Notifications
+                    {notificationError && <span className="notification-count" title={notificationError}>!</span>}
+                  </span>
+                  {userId && unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
+                  <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5" /></svg>
+                </Link>
+                <Link
+                  to={`/profile/${session.user.id}`}
+                  onClick={event => { event.currentTarget.closest('details').open = false; }}
+                >
+                  Profile
+                </Link>
+                <Link
+                  to="/profile/edit"
+                  onClick={event => { event.currentTarget.closest('details').open = false; }}
+                >
+                  Settings
+                </Link>
+                <button className="nav-auth" onClick={signOut}>Sign out</button>
+              </div>
+            </details>
             : <>
-                <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
-                <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
-              </>}
+              <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
+              <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
+            </>}
           <DarkModeBtn />
         </nav>
       </header>
@@ -263,6 +264,16 @@ function Nav() {
               >
                 <strong>Khan Processing</strong>
                 <span>KA-compatible Processing.js</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
+                  nav('/new/py');
+                }}
+              >
+                <strong>Python</strong>
+                <span>Text-only Python environment</span>
               </button>
             </div>
           </section>
@@ -345,6 +356,7 @@ function AppContent() {
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
         <Route path="/subscriptions/:id" element={<Subscriptions />} />
+        <Route path="/new/py" element={<EditorPY />} />
       </Routes>
       {isNotificationsOpen && (
         <Routes location={location}>
