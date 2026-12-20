@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import CodeMirror from '@uiw/react-codemirror';
-import { html as htmlLang } from '@codemirror/lang-html';
 import CommentThread from '../components/CommentThread';
 import Comment from '../components/Comment';
 import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
 import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
 
@@ -56,7 +55,24 @@ function isProjectRecord(value) {
   const code = project.code;
   if (code.format === 'pjs') return typeof code.source === 'string';
   if (code.format === 'single') return typeof code.source === 'string';
+  if (code.format === 'multifile') {
+    return Array.isArray(code.files)
+      && code.files.length > 0
+      && code.files.every(file => file && typeof file.name === 'string' && typeof file.content === 'string');
+  }
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
+}
+
+// Declared at module level so it keeps its identity between renders of <Project />.
+function VoteUpButton({ isAuthor, voted, voteCount, onVote }) {
+  const label = isAuthor
+    ? `Votes • ${voteCount}`
+    : `${voted ? 'Voted Up!' : 'Vote Up'} • ${voteCount}`;
+  return (
+    <button className="button-primary" disabled={voted || isAuthor} onClick={onVote}>
+      {label}
+    </button>
+  );
 }
 
 export default function Project() {
@@ -142,18 +158,30 @@ export default function Project() {
       if (!active) return;
       if (queryError) {
         setError(queryError.message);
-      } else if (!data || !isProjectRecord(data) ||
-        (!data.is_published && data.author_id !== session?.user.id)) {
+      } else if (!data || (!data.is_published && data.author_id !== currentUserId)) {
         setError('This project doesn’t exist or isn’t available to you.');
       } else {
-        setProject(data);
+        try {
+          const stored = isStoredProject(data.code);
+          const storageSession = stored && !data.is_published
+            ? (await supabase.auth.getSession()).data.session
+            : null;
+          const code = await getProjectCode(data, storageSession);
+          if (!active) return;
+          const loaded = { ...data, code, code_storage: stored ? 'spektor' : 'supabase' };
+          if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
+          setProject(loaded);
+        } catch (loadError) {
+          if (!active) return;
+          setError(loadError instanceof Error ? loadError.message : String(loadError));
+        }
       }
-      setLoading(false);
+      if (active) setLoading(false);
     }
 
     void loadProject();
     return () => { active = false; };
-  }, [authLoading, id, session?.user.id]);
+  }, [authLoading, id, currentUserId]);
 
   useEffect(() => {
     if (!projectId || projectTab !== 'spin-offs') return;
@@ -243,10 +271,8 @@ export default function Project() {
   }, [currentUserId]);
 
   useEffect(() => {
-    if (!projectId || !currentUserId) {
-      setStarredProjectId(null);
-      return;
-    }
+    // `voted` / `starred` are derived with currentUserId && projectId, so nothing to reset when signed out.
+    if (!projectId || !currentUserId) return;
     let active = true;
     supabase.from('project_votes')
       .select('project_id')
@@ -376,6 +402,10 @@ export default function Project() {
     const currentVote = comment.project_comment_votes?.[0]?.value;
 
     try {
+      if (comment.author_id === session?.user.id) {
+        console.error("You cannot upvote or downvote your own comment");
+        return;
+      }
       let result;
       if (currentVote === value) {
         result = await supabase.from('project_comment_votes')
@@ -546,6 +576,12 @@ export default function Project() {
       if (deleteError) throw new Error(deleteError.message);
       if (!data) throw new Error('The project could not be deleted.');
 
+      try {
+        await deleteProjectCode(project.id, session);
+      } catch (storageError) {
+        console.warn('Project code cleanup failed:', storageError);
+      }
+
       setSettingOpen(false);
       navigate('/');
     } catch (deleteError) {
@@ -585,21 +621,6 @@ export default function Project() {
           <Link className="button-primary" to="/">Browse</Link>
         </section>
       </main>
-    );
-  }
-
-  function VoteUpButton({ userId, project, voted, vote_count }) {
-    const isAuthor = userId === project.author_id;
-    return (
-      <button
-        className='button-primary'
-        disabled={voted || isAuthor}
-        onClick={voteUpProject}>
-        {
-          isAuthor && "Votes • " + vote_count ||
-          (!voted ? "Vote Up" : "Voted Up!") + " • " + vote_count
-        }
-      </button>
     );
   }
 
@@ -712,7 +733,12 @@ export default function Project() {
               </svg>
               {starred ? 'Starred' : 'Star'}
             </button>
-            <VoteUpButton userId={currentUserId} project={project} voted={voted} vote_count={project.vote_count ?? 0} />
+            <VoteUpButton
+              isAuthor={currentUserId === project.author_id}
+              voted={voted}
+              voteCount={project.vote_count ?? 0}
+              onVote={voteUpProject}
+            />
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (

@@ -30,6 +30,23 @@ function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscrib
 }
 
 
+
+// function SubscribeButton ({session, subscribed, subscribers, handleSubscribe}) {
+//   const [isHovered, setIsHovered] = useState(false);
+
+//   return (
+//     <button 
+//       className="button-primary profile-subscribe"
+//       onMouseEnter={() => setIsHovered(true)}
+//       onMouseLeave={() => setIsHovered(false)}
+//       disabled={subscribed}
+//       onClick={handleSubscribe}>
+//         {isHovered ? "Subscribe" : "Subscribers • " + subscribers}
+//       </button>
+//   );
+// }
+
+
 export default function Profile() {
   const { id } = useParams()
   const { session } = useAuth()
@@ -40,7 +57,10 @@ export default function Profile() {
   const [subscribed, setSubscribed] = useState(false)
   const [error, setError] = useState('')
   const [loadedId, setLoadedId] = useState()
-  const [projectTab, setProjectTab] = useState('all')
+  // The selected tab belongs to one profile; visiting another profile falls back to 'all'.
+  const [tabState, setTabState] = useState({ id, tab: 'all' })
+  const projectTab = tabState.id === id ? tabState.tab : 'all'
+  const setProjectTab = tab => setTabState({ id, tab })
   const [starredProjects, setStarredProjects] = useState([])
 
 
@@ -74,7 +94,6 @@ export default function Profile() {
 
   useEffect(() => {
     let active = true;
-    setProjectTab('all');
 
     async function loadProfile() {
       try {

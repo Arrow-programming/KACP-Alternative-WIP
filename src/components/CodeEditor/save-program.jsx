@@ -1,0 +1,114 @@
+
+import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../../lib/project-storage';
+
+export default async function saveProgram(data) {
+
+  const session = data.session;
+  const project = data.project;
+  const supabase = data.supabase;
+
+  const editorReady = data.editorReady;
+  const previewRef = data.previewRef;
+  const editorTitle = data.editorTitle;
+  const liveCode = data.liveCode;
+  const editedSource = data.editedSource;
+  const editedFiles = data.editedFiles;
+  const entryFile = data.entryFile || 'index.html';
+  const shouldSaveAsSpinOff = data.shouldSaveAsSpinOff;
+
+  const setSavingProject = data.setSavingProject;
+  const setSaveProjectError = data.setSaveProjectError;
+  const setSaveProjectStatus = data.setSaveProjectStatus;
+  const setProject = data.setProject;
+  const uploadThumbnail = data.uploadThumbnail;
+  const navigate = data.navigate;
+  const setEditorTitle = data.setEditorTitle;
+  const projectType = project.type
+    ?? (project.code?.format === 'multifile'
+      ? 'html'
+      : project.code?.format === 'pjs'
+        || (project.code?.format === 'single'
+          && typeof project.code.source === 'string'
+          && (/processing\.js/.test(project.code.source) || /runPJS\(Program\)/.test(project.code.source)))
+        ? 'js'
+        : 'html');
+
+
+  if (!session) {
+    setSaveProjectError('Sign in before saving this program.');
+    return;
+  }
+  if (!editorReady) {
+    setSaveProjectError('The program editor is still loading.');
+    return;
+  }
+
+  setSavingProject(true);
+  setSaveProjectError('');
+  setSaveProjectStatus('');
+
+  try {
+    const capturedThumbnail = await previewRef.current?.captureThumbnail();
+    if (!capturedThumbnail) throw new Error('Could not capture the program preview.');
+    const thumbnail = await uploadThumbnail('thumbnails', capturedThumbnail);
+    let title = editorTitle.trim() || project.title;
+
+    const code = projectType === 'js'
+      ? { format: 'pjs', source: editedSource, thumbnail }
+      : Array.isArray(editedFiles) && editedFiles.length > 0
+        ? {
+            format: 'multifile',
+            entry: entryFile,
+            files: editedFiles.map(file => ({ name: file.name, content: file.content })),
+            thumbnail,
+          }
+        : { ...liveCode, thumbnail };
+
+    async function createProject(fields) {
+      const id = crypto.randomUUID();
+      await putProjectCode(id, code, session);
+      const { data: created, error: insertError } = await supabase.from('projects')
+        .insert({ ...fields, id, author_id: session.user.id,
+          code: storedCodeMetadata(code), is_published: false })
+        .select('id')
+        .single();
+      if (insertError || !created) {
+        try { await deleteProjectCode(id, session); }
+        catch (cleanupError) { console.warn('Project code cleanup failed:', cleanupError); }
+        throw new Error(insertError?.message || 'Could not create the project.');
+      }
+      navigate(`/project/${created.id}`);
+    }
+
+    if (shouldSaveAsSpinOff) {
+      setSaveProjectError('');
+      if (/^Spin-off of "(.*)"$/.test(project.title)) title = project.title;
+      else title = `Spin-off of "${project.title}"`;
+      setEditorTitle(title);
+      await createProject({ parent_project_id: project.id, title });
+      return;
+    }
+
+    if (project.newly_made) {
+      await createProject({ title });
+      return;
+    } else {
+      await putProjectCode(project.id, code, session);
+      const { data: updated, error: updateError } = await supabase.from('projects')
+        .update({ title, code: storedCodeMetadata(code) })
+        .eq('id', project.id)
+        .eq('author_id', session.user.id)
+        .select('id')
+        .maybeSingle();
+      if (updateError) throw new Error(updateError.message);
+      if (!updated) throw new Error('The program was saved, but its details could not be updated.');
+    }
+
+    setProject(current => ({ ...current, title, code, type: projectType, code_storage: 'spektor' }));
+    setSaveProjectStatus('Saved!');
+  } catch (saveError) {
+    setSaveProjectError(saveError instanceof Error ? saveError.message : String(saveError));
+  } finally {
+    setSavingProject(false);
+  }
+}

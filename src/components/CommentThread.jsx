@@ -68,6 +68,7 @@ export default function CommentThread({
       style={{ '--thread-level': Math.min(level, 4) }}
     >
       <Comment
+        currentProfile={currentProfile}
         profile={profile}
         comment={comment}
         edit={{
@@ -133,6 +134,7 @@ export default function CommentThread({
           ))}
           {replyToId === comment.id && (
             <Comment
+              currentProfile={currentProfile}
               profile={currentProfile}
               comment={{ author_id: currentProfile.userId }}
               isForm
