@@ -1,32 +1,50 @@
 
+.login-page {
+  background: url(/src/assets/login_background.svg) no-repeat center center;
+  background-size: cover;
+  height: 90VH;
+  width: 100%;
+  top: 0px;
+  left: 0px;
+  z-index: -0.9;
+  padding-top: 10VH;
+}
+
 #login-container {
   display: flex;
   flex-direction: column;
   width: min(90%, 400px);
   margin: 10VH auto;
-  padding: 20px;
+  padding: 25px 40px;
   items-align: center;
-  justify-content: center;
-  background-color: var(--primary);
-  border-radius: var(--radius);
+  justify-content: left;
+  /* background-color: var(--mint2); */
+  background-color: #12544F;
+  border-radius: 20px;
   font-family: 'Segoe UI', Arial, sans-serif;
   text-align: center;
-  color: var(--ink);
+  color: white;
   font-size: 18px;
+  text-align: left;
+  z-index: 100;
+  box-shadow: 5px 5px 5px rgba(0, 0, 0, 0.4), -5px 5px 5px rgba(0, 0, 0, 0.2);
 }
 
 #login-container p {
-  margin-top: 15px;
+  margin-top: 10px;
   margin-bottom: 0px;
 }
 
+#signup-link{
+    padding-top: 5px;
+}
+
 #login-container a {
-  color: var(--mint2);
+  color: rgb(99, 196, 138, 1);
   
 }
 
 #login-container a:hover {
-  color: var(--mint2);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -36,10 +54,11 @@
   font-weight: bold;
   margin-top: 0px;
   margin-bottom: 20px;
+  text-align: center;
 }
 
 .login-info{
-  font-size: 25px;
+  font-size: 20px;
   margin: 0px;
   padding: 0px;
   margin-top: 10px;
@@ -47,30 +66,64 @@
 }
 
 .login-text {
-  background: var(--surface);
-  border: none;
-  padding: 5px;
+  background: #0b3330;
+  padding: 8px 13px;
   width: 100%;
-  border-radius: 5px;
-  font-size: 20px;
+  margin: 0 0%;
+  margin-right: 0%;
+  margin-left: 0px;
+  border-radius: 8px;
+  font-size: 18px;
   border: none;
-  color: var(--ink);
+  color: white;
   font-family: 'Segoe UI', Arial, sans-serif;
+  color: white;
 }
 
 .login-text:focus {
   outline: none;
-  border: none;
-  background: var(--surface-hover);
+  border: 2px solid rgb(99, 196, 138, 0.75);
+
+}
+
+.login-text::placeholder {
+  color: white;
+  opacity: 0.1;
 }
 
 #login-button {
-    background: var(--mint2);
-    color: var(--ink);
-    border: none;
-    padding: 10px;
-    font-size: 25px;
-    border-radius: 5px;
-    margin: 20px 20%;
-    margin-bottom: 0px;
+  background: rgb(99, 196, 138, 1);
+  color: #092328;
+  border: none;
+  padding: 6px 8px;
+  font-size: 22px;
+  border-radius: 11px;
+  margin: 20px 0%;
+  margin-left: 0px;
+  margin-right: 0%;
+  margin-bottom: 0px;
+}
+
+#github-login-button {
+  background: rgb(99, 196, 138, 0.4);
+  border: 2px solid rgb(99, 196, 138, 1);
+  color: white;
+  padding: 8px 8px;
+  font-size: 22px;
+  border-radius: 11px;
+  margin: 20px 0%;
+  margin-left: 0px;
+  margin-right: 0%;
+  margin-bottom: 0px;
+}
+
+#github-login-button:hover {
+  background: rgb(99, 196, 138, 0.3);
+}
+
+#github-login-button img {
+  width: 24px;
+  height: 24px;
+  margin-right: 10px;
+  margin-bottom: -3px;
 }

@@ -6,7 +6,7 @@ export default function SettingsButton({ userId, project, openSettings }) {
   if (userId !== project.author_id) return null;
 
   return (
-    <button className="project-reload-action" onClick={() => console.log(openSettings())}>
+    <button className="project-reload-action" onClick={openSettings} type="button">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 24 24"

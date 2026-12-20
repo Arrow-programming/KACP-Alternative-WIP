@@ -101,9 +101,27 @@
 
 .project-workspace {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) minmax(0, var(--preview-width, 1fr));
   align-items: stretch;
   gap: 14px;
+}
+
+.project-workspace.sized-canvas-workspace {
+  overflow-x: auto;
+  grid-template-columns: minmax(0, 1fr) var(--preview-width);
+  scroll-snap-type: x proximity;
+}
+
+.sized-canvas-workspace > .workspace-panel {
+  scroll-snap-align: start;
+}
+
+.project-workspace.wide-canvas-workspace {
+  grid-template-columns: minmax(520px, 1fr) var(--preview-width);
+}
+
+.wide-canvas-workspace > .workspace-panel {
+  scroll-snap-align: start;
 }
 
 .project-editor-panel {
@@ -143,6 +161,273 @@
 .preview-page-select:focus {
   outline: none;
   border-color: var(--primary);
+}
+
+.file-tabs-wrapper {
+  position: relative;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.file-tabs-bar {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  min-height: 42px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  background: rgba(226, 226, 226, 0.22);
+  
+  
+}
+
+.file-tab {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  max-width: 220px;
+  min-height: 25px;
+  
+  background: rgba(226, 226, 226, 0.22);
+  color: var(--muted);
+  transition: 140ms;
+  border-top-left-radius: 10px;
+  border-top-right-radius: 10px;
+  margin-left: 10px;
+}
+
+.file-tab:hover {
+  
+  
+  color: var(--ink);
+}
+
+.file-tab.is-active {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--primary);
+}
+
+.file-tab-select {
+  display: flex;
+  min-width: 0;
+  min-height: 34px;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.file-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-tab-dot {
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: grey;
+}
+
+.file-kind-html {
+  background: tomato;
+}
+
+.file-kind-css {
+  background: var(--primary);
+}
+
+.file-kind-js {
+  background: #d4a72c;
+}
+
+.file-kind-json {
+  background: #7d61c9;
+}
+
+.file-kind-text,
+.file-kind-markdown,
+.file-kind-other {
+  background: grey;
+}
+
+.file-tab-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-right: 5px;
+}
+
+.file-tab-icon-btn {
+  width: 25px;
+  height: 25px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.file-tab-icon-btn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.file-tab-icon-btn svg,
+.file-tab-mini-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.file-tab-close:hover {
+  color: var(--dark-error);
+}
+
+.file-tab-add {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  margin: 2px 7px;
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: #737b88;
+  cursor: pointer;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.file-tab-add:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--surface-hover);
+}
+
+.file-tab-add:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.file-tab-form,
+.file-tab-confirm,
+.file-tab-error {
+  padding: 10px;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.file-tab-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.file-tab-input,
+.file-tab-rename-input {
+  min-width: 0;
+  min-height: 34px;
+  padding: 7px 9px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.file-tab-input {
+  flex: 1 1 220px;
+}
+
+.file-tab-rename-form {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 5px;
+  min-height: 41px;
+  padding: 5px 7px;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.file-tab-rename-input {
+  width: 120px;
+}
+
+.file-tab-submit,
+.file-tab-cancel,
+.file-tab-mini-btn,
+.file-tab-delete-btn {
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.file-tab-submit,
+.file-tab-delete-btn,
+.file-tab-mini-btn[type='submit'] {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--surface);
+}
+
+.file-tab-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.file-tab-confirm-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.file-tab-delete-btn {
+  border-color: var(--dark-error);
+  background: var(--dark-error);
+}
+
+.file-tab-error {
+  margin: 0;
+  color: var(--dark-error);
+  font-size: 12px;
+}
+
+.file-tab-select:focus-visible,
+.file-tab-add:focus-visible,
+.file-tab-icon-btn:focus-visible,
+.file-tab-input:focus-visible,
+.file-tab-rename-input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }
 
 .project-editor-title {
@@ -219,8 +504,6 @@
 }
 
 .project-editor-panel .cm-editor {
-  min-height: 360px;
-  max-height: 520px;
   font-size: 13px;
   /* dark theme messes with code editor theme. */
   /* this prevents that. reading light gray on white sucks. */
@@ -359,6 +642,37 @@
   font: inherit;
 }
 
+.project-settings-dimensions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.project-settings-dimensions label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.project-settings-dimensions input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.project-settings-dimensions-note {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .project-settings-visibility {
   display: flex;
   align-items: center;
@@ -383,6 +697,30 @@
 .project-settings-visibility input {
   width: 18px;
   height: 18px;
+}
+
+.project-tag-select {
+  min-width: 150px;
+  min-height: 40px;
+  padding: 8px 34px 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.project-tag-select:hover {
+  border-color: var(--primary);
+}
+
+.project-tag-select:focus-visible {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(53, 109, 255, 0.16);
 }
 
 .project-settings-error {
@@ -612,7 +950,24 @@
 .preview-frame {
   flex: 1;
   min-height: 430px;
+  height: var(--preview-height, 430px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
   background: #fff;
+}
+
+.preview-frame.preview-frame-canvas {
+  flex: 0 0 auto;
+  min-height: 0;
+  height: var(--preview-height);
+  overflow: hidden;
+}
+
+.preview-frame.preview-frame-pjs {
+  height: auto;
+  aspect-ratio: var(--preview-aspect-ratio);
 }
 
 .preview-frame iframe {

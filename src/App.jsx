@@ -17,6 +17,7 @@ import DarkModeBtn from './components/DarkModeButton';
 
 export function useProfileStatus(userId) {
     const [profileStatus, setProfileStatus] = useState(null);
+    const { profileRevision } = useAuth();
 
     useEffect(() => {
         let active = true;
@@ -54,7 +55,7 @@ export function useProfileStatus(userId) {
             });
 
         return () => { active = false; };
-    }, [userId]);
+    }, [userId, profileRevision]);
 
     return profileStatus?.userId === userId ? profileStatus : null;
 }
