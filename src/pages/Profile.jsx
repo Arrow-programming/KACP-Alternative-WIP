@@ -5,7 +5,7 @@ import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import pencil from '../assets/pencil.png';
-
+import { apiGet } from '../lib/api';
 
 function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
   const [isHovered, setIsHovered] = useState(false);
@@ -104,11 +104,7 @@ export default function Profile() {
           return;
         }
 
-        const { data, error: profileError } = await supabase.from('profiles')
-          .select('id,username,bio,avatar_url,project_moderators(role)')
-          .eq('id', id)
-          .maybeSingle();
-
+        const { data, error: profileError } = await apiGet("/api/get-profile", { id });
         if (!active) return;
         if (profileError) {
           setError(profileError.message);
@@ -126,7 +122,7 @@ export default function Profile() {
         setProfile(data)
 
         // Subscriber count, and whether the signed-in user is already subscribed
-        const { data: subscription } = await supabase.rpc('get_profile_subscription', { profile_id: id })
+        const { data: subscription } = await apiGet("/api/get-profile-subs", { id });
         if (!active) return;
         setSubscribers(subscription?.subscriber_count ?? 0)
         setSubscribed(Boolean(subscription?.is_subscribed))
@@ -140,12 +136,7 @@ export default function Profile() {
             .order('created_at', { ascending: false })
           );
         } else {
-          ({ data: projectData, error: projectError } = await supabase.from('projects')
-            .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
-            .eq('author_id', id)
-            .eq('is_published', true)
-            .order('created_at', { ascending: false })
-          );
+          ({ data: projectData, error: projectError } = await apiGet("/api/get-projs-for-profile", { id }));
         }
 
         if (!active) return;

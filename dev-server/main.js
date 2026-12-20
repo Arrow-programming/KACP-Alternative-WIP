@@ -1,10 +1,12 @@
 import express from "express";
 
-import router from "./routes/public.js";
-import { getPostgres, stopPostgres } from "./db-connection.js";
+import routerPublic from "./routes/public.js";
+import routerProfiles from "./routes/profiles.js";
+
+//import { getPostgres, stopPostgres } from "./db-connection.js";
 
 const app = express();
-const db = await getPostgres();
+//const db = await getPostgres();
 
 app.use(express.json());
 
@@ -19,12 +21,20 @@ const server = app.listen(PORT, () => {
     console.log(`Server running at http://localhost:${PORT}`);
 });
 
-app.use("/KACP-Alternative-WIP/", router);
+app.use("/KACP-Alternative-WIP/", routerPublic);
+app.use("/KACP-Alternative-WIP/", routerProfiles);
 
+app.use((req, res) => {
+    res.status(404).json({
+        message: `Not found. Cannot ${req.method} ${req.originalUrl}`
+    });
+});
+
+/*
 async function cleanup() {
     await server.close();
     await stopPostgres();
 }
 
 process.on("SIGINT", cleanup);
-process.on("SIGTERM", cleanup);
+process.on("SIGTERM", cleanup);*/
