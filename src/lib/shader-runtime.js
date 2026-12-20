@@ -30,6 +30,12 @@ void main() {
   function showStatus(message, isError = false) {
     status.textContent = message;
     status.classList.toggle('is-error', isError);
+
+    if(!isError){
+      setTimeout(() => {
+        status.hidden = true;
+    },3000);
+  }
   }
 
   const gl = canvas.getContext('webgl2', { alpha: false, antialias: true });

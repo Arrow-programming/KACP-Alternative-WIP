@@ -41,9 +41,9 @@ export const DEFAULT_SHADER_FILES = [
   {
     name: 'image.glsl',
     content: `${shaderHeader}// Add a .glsl tab to create a buffer pass.
-// For a pass named blur.glsl, sample it with uniform sampler2D channel_blur;
+// To sample pass named blur.glsl, sample it with uniform sampler2D channel_blur
 void main() {
-  // uv ranges from 0 to 1 across the canvas.
+  //render a simple uv gradient.
   fragColor = vec4(uv.x, uv.y, 0.5, 1.0);
 }
 `,
