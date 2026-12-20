@@ -82,7 +82,7 @@ function draw() {
 
 
 
-export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
+export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const projectType = project?.type ?? (isPjsCode(project?.code) ? "js" : "html");
@@ -128,7 +128,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   function getActionBarData() {
     return {
-      currentUserId, project, openSettings, openHelpRequests, savingProject, save, editorReady, restartProgram,
+      currentUserId, project, openSettings, openHelpRequests, openCollab, savingProject, save, editorReady, restartProgram,
     };
   }
 
