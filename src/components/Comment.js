@@ -28,6 +28,7 @@ function formatTimeAgo(value) {
 }
 
 export default function Comment({
+  currentProfile,
   profile,
   comment,
   isForm,
@@ -81,10 +82,10 @@ export default function Comment({
               )}
 
               <button
-                className={`comment-vote${vote === 1 ? ' is-selected' : ''}`}
+                className={`comment-vote${vote === 1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
                 aria-label="Upvote"
                 aria-pressed={vote === 1}
-                disabled={pendingVoteId === comment?.id}
+                disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
                 onClick={() => onVote(comment, 1)}
               >
                 {/* upvote */}
@@ -95,7 +96,7 @@ export default function Comment({
                 className={`comment-vote${vote === -1 ? ' is-selected' : ''}`}
                 aria-label="Downvote"
                 aria-pressed={vote === -1}
-                disabled={pendingVoteId === comment?.id}
+                disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
                 onClick={() => onVote(comment, -1)}
               >
                 {/* downvote */}

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
+    "test:storage": "node --test tests/project-storage.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -6,13 +6,13 @@ import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
 import { useProfileStatus } from '../App';
 
-const samplePJS = `// renderer:pjs or renderer:legacy makes the environment use PJS for rendering,
+const samplePJS = `// renderer:pjs  makes the environment use PJS for rendering,
 // which is outdated but will always be compatible with programs from KA.
-// You MUST use three slashes and no space to enable it.
 ///renderer:pjs
 
 background(0, 0, 0);
 
+smooth();
 fill(255, 0, 0);
 ellipse(200, 200, 100, 100);`;
 
@@ -36,10 +36,10 @@ function draw() {
   text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
 }`;
 
-export default function EditorJS() {
+export default function EditorJS({ renderer = 'p5' }) {
   const { session, loading: authLoading } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
-  const [JSCode, setJSCode] = useState(sampleP5);
+  const [JSCode, setJSCode] = useState(renderer === 'pjs' ? samplePJS : sampleP5);
 
   const [project, setProject] = useState({
     author_id: session?.user.id,
