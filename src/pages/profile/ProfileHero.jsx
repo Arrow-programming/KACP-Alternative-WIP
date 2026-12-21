@@ -26,9 +26,6 @@ export default function ProfileHero ({ data }) {
 		subscribeToProfile,
 	} = data;
 
-	console.log(session);
-	console.log(profile);
-
 	return (
 		<section className="profile-hero">
 			<ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
