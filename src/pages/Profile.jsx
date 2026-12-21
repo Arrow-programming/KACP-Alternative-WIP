@@ -236,20 +236,22 @@ export default function Profile() {
   }
 
   const isOwnProfile = session?.user.id === profile.id;
-  const visibleProjects = projectTab === 'published'
-    ? projects.filter(project => project.is_published)
-    : projectTab === 'unpublished'
-      ? projects.filter(project => !project.is_published)
-      : projectTab === 'starred'
-        ? starredProjects
-        : projects;
-  const emptyProjectMessage = projectTab === 'published'
-    ? 'No published programs.'
-    : projectTab === 'unpublished'
-      ? 'No unpublished programs.'
-      : projectTab === 'starred'
-        ? 'No starred programs.'
-        : 'No programs.';
+
+  const [visibleProjects, emptyProjectMessage] = (() => {
+    if (projectTab === "published") 
+      return [projects.filter(project => project.is_published), "No published programs."];
+
+    else if (projectTab === 'unpublished') 
+      return [projects.filter(project => !project.is_published), "No unpublished programs."];
+
+    else if (projectTab === 'starred') 
+      return [starredProjects, "No starred programs."];
+
+    else if (projectTab === 'contributing') 
+      return [contributingProjects, "Not contributing to any programs."];
+
+    else return [projects, "No programs."];
+  })();
 
   return (
     <main className="profile-page">
@@ -313,6 +315,17 @@ export default function Profile() {
               onClick={() => setProjectTab('starred')}
             >
               Starred
+
+            </button>
+            <button
+              type="button"
+              className={`profile-project-tab${projectTab === 'contributing' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'contributing'}
+              onClick={() => setProjectTab('contributing')}
+            >
+              Contributing
+            
             </button>
           </div>
           )}
@@ -334,47 +347,6 @@ export default function Profile() {
                       <span className="unpublished-badge" title="This project is not visible to the public. Go into the project and into to the settings to publish it!">Unpublished</span>
                     )}
                     {session?.user.id === profile.id && project.is_published && (
-                      <span className="published-badge" title="This project is visible to the public.">Published</span>
-                    )}
-                    <div className="project-card-title-row">
-                      <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
-                      <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
-                        {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
-                      </span>
-                    </div>
-                    <div className="project-card-meta" aria-label="Program stats">
-                      {project.created_at && (
-                        <time dateTime={project.created_at}>
-                          {new Date(project.created_at).toLocaleDateString(undefined, {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
-                        </time>
-                      )}
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>}
-        </section>
-        <section className="profile-contributing-projects">
-          <div className="section-heading">
-            <h2>Contributing to</h2>
-          </div>
-          {contributingProjects.length === 0
-            ? <p className="state-message">Not contributing to any programs.</p>
-            : <div className="project-grid">
-              {contributingProjects.map(project => (
-                <article className="project-card" key={project.id}>
-                  <Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
-                    {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
-                  </Link>
-                  <div className="project-card-details">
-                    {isOwnProfile && !project.is_published && (
-                      <span className="unpublished-badge" title="This project is not visible to the public.">Unpublished</span>
-                    )}
-                    {isOwnProfile && project.is_published && (
                       <span className="published-badge" title="This project is visible to the public.">Published</span>
                     )}
                     <div className="project-card-title-row">
