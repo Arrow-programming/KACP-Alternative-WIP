@@ -9,7 +9,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: calc(100svh - 72px - var(--beta-notice-height));
+  min-height: calc(100svh - 72px);
   padding: 24px 12px;
   font-family: "Google Sans Flex", "Segoe UI", Arial, sans-serif;
   color: var(--ink);
