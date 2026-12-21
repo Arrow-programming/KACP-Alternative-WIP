@@ -4,7 +4,7 @@
   "version": "0.2.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite build && node dev-server/main.js",
     "build": "vite build",
     "lint": "eslint .",
     "test:storage": "node --test --test-concurrency=1 tests/project-storage.test.mjs tests/supabase-write-path.test.mjs",
