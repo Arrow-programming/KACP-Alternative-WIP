@@ -7,7 +7,8 @@ import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
 import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
-import Login from './pages/Login';
+import AuthPage from './pages/auth-pages/AuthPage';
+import EditorShader from './pages/EditorShader';
 import Subscriptions from './pages/Subscriptions';
 import Project from './pages/Project';
 import Profile from './pages/Profile';
@@ -142,7 +143,7 @@ function Nav() {
       <header className="site-header">
         <Link className="brand" to="/">CloverCode</Link>
         <nav className="site-nav" aria-label="Main navigation">
-          {!session && <Link to="/login">Login</Link>}
+          
           <Link to="/">Browse</Link>
           <button
             className="nav-create"
@@ -153,8 +154,7 @@ function Nav() {
           >
             New
           </button>
-          {session
-            ? <details className="nav-account" ref={accountMenuRef}>
+          {session && <details className="nav-account" ref={accountMenuRef}>
                 <summary
                   aria-label="Open account menu"
                   title={profileStatus?.error || undefined}
@@ -199,10 +199,8 @@ function Nav() {
                   <button className="nav-auth" onClick={signOut}>Sign out</button>
                 </div>
               </details>
-            : <>
-                <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
-                <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
-              </>}
+          }
+          { !session && <Link to="/login">Login</Link>}
           <DarkModeBtn />
         </nav>
       </header>
@@ -265,6 +263,16 @@ function Nav() {
               >
                 <strong>Khan Processing</strong>
                 <span>KA-compatible Processing.js</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
+                  nav('/new/shader');
+                }}
+              >
+                <strong>Shadercode</strong>
+                <span>GLSL ES 3 multipass shader workspace</span>
               </button>
             </div>
           </section>
@@ -340,9 +348,13 @@ function AppContent() {
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<Home />} />
         <Route path="/new/html" element={<Editor />} />
-        <Route path="/login" element={<Login />} />
+        <Route element={<AuthPage />}>
+          <Route path="/login" />
+          <Route path="/register" />
+        </Route>
         <Route path="/new/js" element={<EditorJS key="p5" />} />
         <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
+        <Route path="/new/shader" element={<EditorShader/>} />
         <Route path="/project/:id" element={<Project />} />
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
