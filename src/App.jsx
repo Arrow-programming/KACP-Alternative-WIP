@@ -143,7 +143,7 @@ function Nav() {
       <header className="site-header">
         <Link className="brand" to="/">CloverCode</Link>
         <nav className="site-nav" aria-label="Main navigation">
-          {!session && <Link to="/login">Login</Link>}
+          
           <Link to="/">Browse</Link>
           <button
             className="nav-create"
@@ -154,8 +154,7 @@ function Nav() {
           >
             New
           </button>
-          {session
-            ? <details className="nav-account" ref={accountMenuRef}>
+          {session && <details className="nav-account" ref={accountMenuRef}>
                 <summary
                   aria-label="Open account menu"
                   title={profileStatus?.error || undefined}
@@ -200,10 +199,8 @@ function Nav() {
                   <button className="nav-auth" onClick={signOut}>Sign out</button>
                 </div>
               </details>
-            : <>
-                <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
-                <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
-              </>}
+          }
+          { !session && <Link to="/login">Login</Link>}
           <DarkModeBtn />
         </nav>
       </header>
