@@ -1,6 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
 import dotenv from "dotenv";
-import e from 'express';
 
 dotenv.config({ path: '.env.local' });
 
