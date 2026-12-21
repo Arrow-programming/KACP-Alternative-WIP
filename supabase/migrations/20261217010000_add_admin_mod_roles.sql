@@ -1,13 +1,16 @@
 alter table public.project_moderators
-  add column role text not null default 'moderator',
-  drop constraint project_moderators_pkey,
+  add column if not exists role text not null default 'moderator',
+  drop constraint if exists project_moderators_pkey,
   add constraint project_moderators_pkey primary key (user_id, role),
+  drop constraint if exists project_moderators_role_check,
   add constraint project_moderators_role_check check (role in ('admin', 'moderator')),
+  drop constraint if exists project_moderators_profile_fkey,
   add constraint project_moderators_profile_fkey
     foreign key (user_id) references public.profiles (id) on delete cascade not valid;
 
 grant select on public.project_moderators to anon, authenticated;
 
+drop policy if exists "Role badges are public" on public.project_moderators;
 create policy "Role badges are public"
   on public.project_moderators
   for select

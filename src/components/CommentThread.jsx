@@ -1,0 +1,134 @@
+import Comment from './Comment';
+import { useState } from 'react';
+
+function getProfile(profiles) {
+  return Array.isArray(profiles) ? profiles[0] : profiles;
+}
+
+export default function CommentThread({
+  currentProfile,
+  comment,
+  level = 0,
+  rootComment = comment,
+  isModerator,
+  currentUserId,
+  pendingVoteId,
+  deletingCommentId,
+  editingCommentId,
+  editingCommentText,
+  submittingEdit,
+  replyToId,
+  replyText,
+  replyAvatarUrl,
+  submittingReply,
+  onReply,
+  onReplyTextChange,
+  onReplySubmit,
+  onReplyCancel,
+  onVote,
+  onDelete,
+  onEdit,
+  onEditTextChange,
+  onEditSubmit,
+  onEditCancel,
+}) {
+  const profile = getProfile(comment.profiles);
+  const vote = comment.project_comment_votes?.[0]?.value ?? 0;
+  const voteCount = comment.upvotes - comment.downvotes;
+  const [repliesExpanded, setRepliesExpanded] = useState(true);
+  const showReplies = repliesExpanded || replyToId === comment.id;
+
+  return (
+    <article
+      className="comment-thread"
+      style={{ '--thread-level': Math.min(level, 4) }}
+    >
+      <Comment
+        currentProfile={currentProfile}
+        profile={profile}
+        comment={comment}
+        edit={{
+          onEdit,
+          showEdit: comment.author_id === currentUserId,
+          onEditSubmit,
+          onEditTextChange,
+          onEditCancel,
+          submittingEdit,
+          editingCommentId,
+          editingCommentText
+        }}
+        delete={{
+          onDelete,
+          showDelete: isModerator || comment.author_id === currentUserId,
+          deletingCommentId
+        }}
+        vote={{
+          onVote,
+          vote,
+          pendingVoteId,
+          voteCount
+        }}
+        reply={{
+          onReply,
+          rootComment,
+          level,
+          repliesExpanded,
+          setRepliesExpanded
+        }}
+      />
+      {showReplies && (comment.replies?.length > 0 || replyToId === comment.id) && (
+        <div className="comment-replies">
+          {comment.replies.map(reply => (
+            <CommentThread
+              currentProfile={currentProfile}
+              key={reply.id}
+              comment={reply}
+              level={level + 1}
+              rootComment={rootComment}
+              isModerator={isModerator}
+              currentUserId={currentUserId}
+              pendingVoteId={pendingVoteId}
+              deletingCommentId={deletingCommentId}
+              editingCommentId={editingCommentId}
+              editingCommentText={editingCommentText}
+              submittingEdit={submittingEdit}
+              replyToId={replyToId}
+              replyText={replyText}
+              replyAvatarUrl={replyAvatarUrl}
+              submittingReply={submittingReply}
+              onReply={onReply}
+              onReplyTextChange={onReplyTextChange}
+              onReplySubmit={onReplySubmit}
+              onReplyCancel={onReplyCancel}
+              onVote={onVote}
+              onDelete={onDelete}
+              onEdit={onEdit}
+              onEditTextChange={onEditTextChange}
+              onEditSubmit={onEditSubmit}
+              onEditCancel={onEditCancel}
+            />
+          ))}
+          {replyToId === comment.id && (
+            <Comment
+              currentProfile={currentProfile}
+              profile={currentProfile}
+              comment={{ author_id: currentProfile.userId }}
+              isForm
+              form={{
+                formPrompt: "Comment",
+                formAriaLabel: "Write a comment",
+                formId: `reply-${comment.id}`,
+                formPlaceholder: "Post a comment...",
+                onSubmit: onReplySubmit,
+                onCancel: onReplyCancel,
+                onTextChange: onReplyTextChange,
+                text: replyText,
+                submitting: submittingReply
+              }}
+            />
+          )}
+        </div>
+      )}
+    </article>
+  );
+}

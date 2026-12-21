@@ -93,9 +93,7 @@
 }
 
 .comment-composer-label {
-  color: #353b45;
-  font-size: 16px;
-  font-weight: 600;
+  color: var(--ink);
 }
 
 .comment-composer textarea {
@@ -105,14 +103,14 @@
   border: 1px solid #b6bbc3;
   border-radius: 5px;
   outline: none;
-  color: #30343b;
+  color: var(--ink);
   font: inherit;
   font-size: 16px;
   resize: vertical;
 }
 
 .comment-composer textarea:focus {
-  border-color: #356dff;
+  border-color: var(--primary);
   box-shadow: 0 0 0 2px rgba(53, 109, 255, .16);
 }
 
@@ -174,11 +172,20 @@
   min-width: 86px;
   margin: 0;
   border-radius: 5px;
-  background: #356dff;
+  background: var(--primary);
 }
 
 .comment-composer .button-primary:hover {
-  background: #2457db;
+  background: var(--primary-hover);
+}
+
+:root.dark .comment-composer .button-primary {
+  background: var(--dark-primary);
+  color: var(--dark-primary-text);
+}
+
+:root.dark .comment-composer .button-primary:hover {
+  background: var(--dark-primary-hover);
 }
 
 .help-request-note {
@@ -502,4 +509,3 @@
   font-size: 14px;
   font-weight: 600;
 }
-

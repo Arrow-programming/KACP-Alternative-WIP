@@ -1,4 +1,4 @@
-# KACL
+# CloverCode
 
 A community coding project built with React, JavaScript, and Vite.
 
@@ -14,6 +14,16 @@ npm run dev
 ```
 
 Create a production build with `npm run build`, preview it with `npm run preview`, and run lint with `npm run lint`.
+
+## Project storage
+
+New saves upload program code, including canvas dimensions, to Spektor and thumbnails to image storage. Supabase stores only the Spektor marker and thumbnail URL alongside project metadata. Saving Settings migrates older inline-code projects to Spektor. Vite proxies local development storage requests to avoid browser CORS restrictions.
+
+## Hosting deployment
+
+The existing `deploy.yml` workflow continues to publish the GitHub Pages beta under `/KACP-Alternative-WIP/`. `deploy-clovercode.yml` builds separately with `DEPLOY_BASE_PATH=/` and uploads the result to CloverCode's Namecheap hosting account after each push to `main`. It can also be started manually from GitHub Actions.
+
+Add the repository Actions secret `CLOVERCODE_FTPS_PASSWORD` with the password for the `githubactions@clovercode.org` FTP account. That account's home directory must be `public_html`. The deployment uses explicit FTP over TLS to `server210-2.web-hosting.com`, whose certificate matches that hostname, and never deletes existing remote files. The workflow uploads assets before HTML pages, so pages reference files already present on the host. Do not commit the password or put it in a workflow variable.
 
 ## Discussions
 

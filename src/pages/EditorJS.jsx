@@ -1,16 +1,20 @@
+import { useMemo, useState } from 'react'
+import CodeEditor from '../components/CodeEditor/main';
+import { useAuth } from '../lib/AuthContext';
+import { useProfileStatus } from '../App';
 import { useState, useRef, useCallback } from 'react'
 import SandboxPreview from '../components/SandboxPreview'
 import CodeMirror from '@uiw/react-codemirror'
 import { javascript } from "@codemirror/lang-javascript";
 import { addErrorHandler, buildJs } from '../lib/JSCodeBuilder';
 
-const samplePJS = `// renderer:pjs or renderer:legacy makes the environment use PJS for rendering,
+const samplePJS = `// renderer:pjs  makes the environment use PJS for rendering,
 // which is outdated but will always be compatible with programs from KA.
-// You MUST use three slashes and no space to enable it.
 ///renderer:pjs
 
 background(0, 0, 0);
 
+smooth();
 fill(255, 0, 0);
 ellipse(200, 200, 100, 100);`;
 
@@ -34,64 +38,31 @@ draw = () => {
     text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
 };`;
 
-export default function EditorJS() {
-    const codeRef = useRef(sampleP5);
+export default function EditorJS({ renderer = 'p5' }) {
+  const { session } = useAuth();
+  const profileStatus = useProfileStatus(session?.user.id);
 
-    const [JSCode, setJSCode] = useState(codeRef.current);
-    const [title, setTitle] = useState("Untitled");
-    const [wrappedUserCode, setWrappedUserCode] =
-        useState(buildJs(400, 400, title, addErrorHandler(codeRef.current)));
+  // `draft` is what the editor changes (title, saved code...). Who the author is comes
+  // from the session, so it is layered on top here rather than copied into state.
+  const [draft, setProject] = useState(() => ({
+    title: "New Project",
+    code: renderer === 'pjs' ? samplePJS : sampleP5,
+    is_published: false,
+    newly_made: true,
+    type: "js",
+  }));
 
-    const previewCode = { format: 'single', source: wrappedUserCode };
-    const previewRef = useRef(null);
+  const userId = session?.user.id;
+  const username = profileStatus?.username || "Not signed in";
+  const project = useMemo(() => ({
+    ...draft,
+    author_id: userId,
+    profiles: { id: userId, username, project_moderators: [] },
+  }), [draft, userId, username]);
 
-    const updateHtml = useCallback((val) => {
-        codeRef.current = val;
-        setJSCode(codeRef.current);
-        setWrappedUserCode(buildJs(400, 400, title, addErrorHandler(codeRef.current)));
-    }, []);
-
-    try {
-        return (
-            <main className="editor-page">
-                <div className="editor-workspace">
-                    <section className="editor-code-panel">
-                        <div className="editor-toolbar">
-                            <input
-                                className="editor-title-input"
-                                aria-label="Project title"
-                                //   disabled={!editorReady}
-                                value={title}
-                                onChange={e => setTitle(e.target.value)}
-                                />
-                            <div className="editor-actions">
-                            {/* <button className="button-primary" disabled={saving || !editorReady} onClick={saveProject}>
-                                {saving ? 'Saving…' : 'Save'}
-                            </button> */}
-                            </div>
-                        </div>
-                            {/* {saveError && <p className="editor-save-error" role="alert">{saveError}</p>} */}
-                            <section className="editor-language-panel editor-single-panel"
-                                    aria-label="Single JavaScript editor">
-                                <h2 className="editor-language-label">JS</h2>
-                                <CodeMirror
-                                value={JSCode}
-                                height="55vh"
-                                extensions={[javascript()]}
-                                //   editable={editorReady}
-                                onChange={updateHtml}
-                                />
-                            </section>
-                            </section>
-                <section className="editor-preview-panel" aria-label="Preview">
-                    <h2>Preview</h2>
-                    <SandboxPreview ref={previewRef} {...previewCode} captureEnabled />
-                </section>
-                </div>
-            </main>
-        );
-    }
-    catch (e) {
-        console.error(e);
-    }
+  return (
+    <main className="project-page">
+      <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false} />
+    </main>
+  );
 };

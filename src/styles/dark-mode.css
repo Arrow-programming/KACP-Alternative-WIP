@@ -16,6 +16,15 @@
   background: rgba(23, 35, 31, .88);
 }
 
+:root.dark .beta-notice {
+  background: #1d3628;
+  color: #d7ecdc;
+}
+
+:root.dark .beta-notice a {
+  color: #9de0b0;
+}
+
 :root.dark .site-nav,
 :root.dark .nav-auth {
   color: var(--dark-muted);
@@ -96,6 +105,9 @@
 }
 
 :root.dark .comment-composer textarea,
+:root.dark .post-composer textarea,
+:root.dark .project-settings-form > input,
+:root.dark .project-settings-dimensions input,
 :root.dark .profile-field input,
 :root.dark .profile-field textarea,
 :root.dark .editor-title-input {
@@ -105,6 +117,8 @@
 }
 
 :root.dark .comment-composer textarea::placeholder,
+:root.dark .post-composer textarea::placeholder,
+:root.dark .project-settings-form > input::placeholder,
 :root.dark .profile-field input::placeholder,
 :root.dark .profile-field textarea::placeholder,
 :root.dark .editor-title-input::placeholder {
@@ -136,6 +150,28 @@
 :root.dark .comment-vote.is-selected,
 :root.dark .comment-reply-count {
   color: var(--dark-link);
+}
+
+:root.dark .mention-suggestions,
+:root.dark .mention-profile-card {
+  border-color: var(--dark-border);
+  background: var(--dark-surface);
+  color: var(--dark-ink);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .35);
+}
+
+:root.dark .mention-suggestion.is-active,
+:root.dark .mention-suggestion:hover {
+  background: var(--dark-surface-hover);
+  color: var(--dark-ink);
+}
+
+:root.dark .mention-text {
+  color: var(--dark-link);
+}
+
+:root.dark .mention-error {
+  color: var(--dark-error);
 }
 
 :root.dark .profile-field small {
@@ -185,6 +221,26 @@
 :root.dark .nav-account-menu .nav-account-notifications {
   border-bottom-color: var(--dark-border);
   color: var(--dark-ink);
+}
+
+:root.dark .new-project-modal {
+  border-color: var(--dark-border);
+  background: var(--dark-surface);
+  box-shadow: 0 16px 48px var(--dark-shadow);
+}
+
+:root.dark .new-project-heading,
+:root.dark .new-project-options button {
+  border-color: var(--dark-border);
+}
+
+:root.dark .new-project-options button {
+  background: var(--dark-surface);
+}
+
+:root.dark .new-project-options button:hover,
+:root.dark .new-project-close:hover {
+  background: var(--dark-surface-hover);
 }
 
 :root.dark .notifications-card {
@@ -243,17 +299,15 @@
 :root.dark .comments-toolbar,
 :root.dark .comment-composer-label,
 :root.dark .spin-offs-intro > p,
-:root.dark .reply-cancel
+:root.dark .reply-cancel,
+:root.dark .post-composer-main > label,
+:root.dark .post-cancel
 {
   color: var(--dark-ink)
 }
 
 :root.dark .thread-reply-composer-main > label {
   color: var(--dark-ink)
-}
-
-:root.dark .comment-replies {
-  background: var(--dark-surface-hover)
 }
 
 :root.dark #comment-sort {
@@ -269,6 +323,10 @@
   border-color: var(--dark-subtle)
 }
 
+:root.dark .post-composer-main > label {
+  color: var(--dark-ink);
+}
+
 :root.dark .site-footer
 {
   background-color: var(--dark-surface);
@@ -276,4 +334,19 @@
 
 :root.dark #footer-svg polygon {
   fill: var(--dark-surface)
+}
+
+:root.dark .post-composer textarea {
+  background: var(--dark-bg);
+  border-color: var(--dark-border);
+  color: var(--dark-ink);
+}
+
+:root.dark .mention-suggestions {
+  background: var(--dark-surface);
+}
+
+:root.dark .mention-suggestions > button:hover {
+  background: var(--dark-surface-hover);
+  color: var(--dark-ink);
 }

@@ -1,0 +1,229 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import ProfileAvatar from '../components/ProfileAvatar';
+import { useAuth, signIn } from '../lib/AuthContext';
+import { supabase } from '../lib/supabase';
+
+function timeAgo(value) {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+  if (!Number.isFinite(seconds)) return '';
+  if (seconds < 60) return 'just now';
+  const [unit, duration] = seconds < 3600
+    ? ['minute', 60]
+    : seconds < 86400
+      ? ['hour', 3600]
+      : ['day', 86400];
+  const count = Math.floor(seconds / duration);
+  return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+}
+
+export default function Notifications() {
+  const { session, loading: authLoading } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [notifications, setNotifications] = useState([]);
+  const [error, setError] = useState('');
+  const [loadedForUser, setLoadedForUser] = useState(null);
+  const userId = session?.user.id;
+  const panelRef = useRef(null);
+  const closeNotifications = useCallback(() => {
+    const background = location.state?.backgroundLocation;
+    navigate(background
+      ? `${background.pathname}${background.search || ''}${background.hash || ''}`
+      : '/',
+    { replace: true });
+  }, [location.state?.backgroundLocation, navigate]);
+
+  useEffect(() => {
+    function handlePointerDown(event) {
+      if (panelRef.current && !panelRef.current.contains(event.target)) {
+        closeNotifications();
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [closeNotifications]);
+  useEffect(() => {
+    let active = true;
+    if (authLoading || !userId) return () => { active = false; };
+
+    async function loadNotifications() {
+      try {
+        const { data, error: queryError } = await supabase.from('project_notifications')
+          .select('id,actor_id,project_id,comment_id,notification_type,created_at,read_at')
+          .eq('recipient_id', userId)
+          .order('created_at', { ascending: false })
+          .limit(100);
+        if (queryError) throw new Error(queryError.message);
+
+        const rows = data ?? [];
+        const actorIds = [...new Set(rows.map(item => item.actor_id))];
+        const projectIds = [...new Set(rows.map(item => item.project_id))];
+        const commentIds = [...new Set(rows.map(item => item.comment_id))];
+        const [actorsResult, projectsResult, commentsResult] = await Promise.all([
+          actorIds.length
+            ? supabase.from('profiles').select('id,username,avatar_url').in('id', actorIds)
+            : Promise.resolve({ data: [], error: null }),
+          projectIds.length
+            ? supabase.from('projects').select('id,title').in('id', projectIds)
+            : Promise.resolve({ data: [], error: null }),
+          commentIds.length
+            ? supabase.from('project_comments').select('id,body,category').in('id', commentIds)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+        const detailError = actorsResult.error || projectsResult.error || commentsResult.error;
+        if (detailError) throw new Error(detailError.message);
+
+        const actors = new Map((actorsResult.data ?? []).map(profile => [profile.id, profile]));
+        const projects = new Map((projectsResult.data ?? []).map(project => [project.id, project]));
+        const comments = new Map((commentsResult.data ?? []).map(comment => [comment.id, comment]));
+        const enriched = rows.map(item => ({
+          ...item,
+          actor: actors.get(item.actor_id),
+          project: projects.get(item.project_id),
+          comment: comments.get(item.comment_id),
+        }));
+
+        if (!active) return;
+        setNotifications(enriched);
+        setError('');
+        setLoadedForUser(userId);
+      } catch (queryError) {
+        if (!active) return;
+        setError(queryError instanceof Error ? queryError.message : String(queryError));
+        setNotifications([]);
+        setLoadedForUser(userId);
+      }
+    }
+
+    loadNotifications();
+    const intervalId = window.setInterval(loadNotifications, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [authLoading, userId]);
+
+  async function openNotification(notification) {
+    if (!notification.read_at) {
+      try {
+        const readAt = new Date().toISOString();
+        const { error: updateError } = await supabase.from('project_notifications')
+          .update({ read_at: readAt })
+          .eq('id', notification.id);
+        if (updateError) {
+          setError(`Couldn’t mark notification as read: ${updateError.message}`);
+        } else {
+          setNotifications(items => items.map(item => item.id === notification.id
+            ? { ...item, read_at: readAt }
+            : item));
+        }
+      } catch (updateError) {
+        setError(`Couldn’t mark notification as read: ${updateError instanceof Error ? updateError.message : String(updateError)}`);
+      }
+    }
+    navigate(`/project/${notification.project_id}`);
+  }
+
+  if (authLoading || (session && loadedForUser !== userId)) {
+    return (
+      <main className="notifications-page" ref={panelRef}>
+        <section className="notifications-card">
+          <header className="notifications-heading">
+            <button className="notifications-back" aria-label="Go back" onClick={closeNotifications}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7M8 12h12" /></svg>
+            </button>
+            <h1>Notifications</h1>
+            <span />
+          </header>
+          <p className="notifications-empty">Loading notifications…</p>
+        </section>
+      </main>
+    );
+  }
+  if (!session) {
+    return (
+      <main className="notifications-page" ref={panelRef}>
+        <section className="notifications-card notifications-empty">
+          <header className="notifications-heading">
+            <button className="notifications-back" aria-label="Go back" onClick={closeNotifications}>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7M8 12h12" /></svg>
+            </button>
+            <h1>Notifications</h1>
+            <span />
+          </header>
+          <p>Sign in to view your notifications.</p>
+          <button className="button-primary" onClick={() => signIn('github')}>Sign in</button>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="notifications-page" ref={panelRef}>
+      <section className="notifications-card">
+        <header className="notifications-heading">
+          <button className="notifications-back" aria-label="Go back" onClick={closeNotifications}>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7M8 12h12" /></svg>
+          </button>
+          <h1>Notifications</h1>
+          {notifications.some(item => !item.read_at)
+            ? (
+            <button
+              className="notifications-mark-all"
+              onClick={async () => {
+                try {
+                  const readAt = new Date().toISOString();
+                  const { error: updateError } = await supabase.from('project_notifications')
+                    .update({ read_at: readAt })
+                    .eq('recipient_id', session.user.id)
+                    .is('read_at', null);
+                  if (updateError) setError(`Couldn’t mark notifications as read: ${updateError.message}`);
+                  else setNotifications(items => items.map(item => ({ ...item, read_at: item.read_at || readAt })));
+                } catch (updateError) {
+                  setError(`Couldn’t mark notifications as read: ${updateError instanceof Error ? updateError.message : String(updateError)}`);
+                }
+              }}
+            >
+              Mark all read
+            </button>
+            )
+            : <span />}
+        </header>
+        {error && <p className="discussion-error" role="alert">{error}</p>}
+        {notifications.length === 0 && !error
+          ? <p className="notifications-empty">You’re all caught up.</p>
+          : <ul className="notification-list">
+              {notifications.map(notification => {
+                const actor = notification.actor;
+                const project = notification.project;
+                const comment = notification.comment;
+                const action = notification.notification_type === 'mention'
+                  ? 'mentioned you in a discussion on'
+                  : notification.notification_type === 'reply'
+                    ? 'replied in a discussion on'
+                    : comment?.category === 'questions'
+                      ? 'asked a question on'
+                      : comment?.category === 'help'
+                        ? 'posted a help request on'
+                        : 'commented on';
+                return (
+                  <li className={`notification-item${notification.read_at ? '' : ' is-unread'}`} key={notification.id}>
+                    <button className="notification-open" onClick={() => void openNotification(notification)}>
+                      <ProfileAvatar avatarUrl={actor?.avatar_url} size="small" />
+                      <span className="notification-copy">
+                        <span><strong>{actor?.username || 'A member'}</strong> {action} <strong>{project?.title || 'a program'}</strong></span>
+                        {comment?.body && <span className="notification-excerpt">{comment.body}</span>}
+                        <time dateTime={notification.created_at}>{timeAgo(notification.created_at)}</time>
+                      </span>
+                      {!notification.read_at && <span className="notification-unread-dot" aria-label="Unread" />}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>}
+      </section>
+    </main>
+  );
+}

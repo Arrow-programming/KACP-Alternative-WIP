@@ -1,4 +1,4 @@
-create table public.project_notifications (
+create table if not exists public.project_notifications (
   id uuid primary key default gen_random_uuid(),
   recipient_id uuid not null references public.profiles (id) on delete cascade,
   actor_id uuid not null references public.profiles (id) on delete cascade,
@@ -10,9 +10,9 @@ create table public.project_notifications (
   unique (recipient_id, comment_id)
 );
 
-create index project_notifications_recipient_created_at_idx
+create index if not exists project_notifications_recipient_created_at_idx
   on public.project_notifications (recipient_id, created_at desc);
-create index project_notifications_unread_recipient_idx
+create index if not exists project_notifications_unread_recipient_idx
   on public.project_notifications (recipient_id)
   where read_at is null;
 
@@ -20,12 +20,14 @@ alter table public.project_notifications enable row level security;
 grant select on public.project_notifications to authenticated;
 grant update (read_at) on public.project_notifications to authenticated;
 
+drop policy if exists "Users can view their own project notifications" on public.project_notifications;
 create policy "Users can view their own project notifications"
   on public.project_notifications
   for select
   to authenticated
   using (recipient_id = (select auth.uid()));
 
+drop policy if exists "Users can mark their own project notifications as read" on public.project_notifications;
 create policy "Users can mark their own project notifications as read"
   on public.project_notifications
   for update
@@ -36,7 +38,7 @@ create policy "Users can mark their own project notifications as read"
     and read_at is not null
   );
 
-drop policy "Signed-in users can comment on published projects" on public.project_comments;
+drop policy "Users can comment on published projects" on public.project_comments;
 create policy "Users can comment on published projects"
   on public.project_comments
   for insert
@@ -138,7 +140,7 @@ $$;
 
 revoke all on function public.notify_project_comment() from public, anon, authenticated;
 
-create trigger project_comments_create_notifications
+create or replace trigger project_comments_create_notifications
   after insert on public.project_comments
   for each row
   execute function public.notify_project_comment();

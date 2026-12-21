@@ -52,22 +52,105 @@ const JSHINT_OPTIONS = {
     // varstmt: true // only allows let and const to be used for variables, not var
 };
 
+function parseDirectives(baseCode) {
+    const directives = [];
+    const lines = String(baseCode ?? '').split('\n');
+
+    for (let i = 0; i < lines.length; i += 1) {
+        const line = lines[i].replace(/\r$/, '');
+        if (!line.startsWith('//')) {
+            break;
+        }
+        if (line.startsWith('///')) {
+            const [rawType, ...rest] = line.slice(3).split(':');
+            directives.push({
+                index: i,
+                type: rawType.trim().toLowerCase(),
+                arg: rest.join(':').trim(),
+            });
+        }
+    }
+
+    return { directives, lines };
+}
+
+/**
+ * Returns the active JS renderer ('p5' or 'pjs') based on leading ///renderer directives.
+ * @param {string} baseCode
+ * @returns {'p5' | 'pjs'}
+ */
+export function getJsRenderer(baseCode) {
+    const { directives } = parseDirectives(baseCode);
+    let renderer = 'p5';
+    for (const directive of directives) {
+        if (directive.type === 'renderer') {
+            const arg = directive.arg.toLowerCase();
+            if (arg === 'pjs' || arg === 'legacy') renderer = 'pjs';
+            else if (arg === 'p5') renderer = 'p5';
+        }
+    }
+    return renderer;
+}
+
+/**
+ * Updates or inserts the leading ///renderer directive to match the selected renderer.
+ * @param {string} baseCode
+ * @param {'p5' | 'pjs'} renderer
+ * @returns {string}
+ */
+export function setJsRenderer(baseCode, renderer) {
+    const target = renderer === 'pjs' ? 'pjs' : 'p5';
+    const { directives, lines } = parseDirectives(baseCode);
+    const directiveLine = `///renderer:${target}`;
+    const rendererDirectives = directives.filter(d => d.type === 'renderer');
+
+    if (rendererDirectives.length > 0) {
+        // Update the last renderer directive (the effective one) and remove any duplicates
+        const keepIndex = rendererDirectives[rendererDirectives.length - 1].index;
+        const removeSet = new Set(rendererDirectives.slice(0, -1).map(d => d.index));
+        const nextLines = [];
+        for (let i = 0; i < lines.length; i += 1) {
+            if (removeSet.has(i)) continue;
+            nextLines.push(i === keepIndex ? directiveLine : lines[i]);
+        }
+        return nextLines.join('\n');
+    }
+
+    if (directives.length > 0) {
+        const insertAt = directives[directives.length - 1].index + 1;
+        const nextLines = [...lines];
+        nextLines.splice(insertAt, 0, directiveLine);
+        return nextLines.join('\n');
+    }
+
+    if (!lines.length || (lines.length === 1 && lines[0] === '')) {
+        return directiveLine + '\n';
+    }
+
+    return `${directiveLine}\n${baseCode}`;
+}
+
+function escapeHtml(text) {
+    return String(text ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+}
+
 /**
  * Parses user code, determines what needs to be imported, and returns both code and imports wrapped
  * in an html document.
- * @param {number} width The width of the canvas.
- * @param {number} height The height of the canvas.
+ * @param {number} width The configured canvas width.
+ * @param {number} height The configured canvas height.
  * @param {string} title The program title.
  * @param {string} baseCode The base code.
  * @returns {string}
 */
 export function buildJs(width, height, title, baseCode) {
     const baseURL = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
+    const { directives } = parseDirectives(baseCode);
 
-    // console.log("[JS Editor] checking for imports...");
-    
     let useLegacyRenderer = false;
-
     /** @type {string[]} */
     let fontNames = [];
 
@@ -215,8 +298,7 @@ export function buildJs(width, height, title, baseCode) {
     // console.log(codeWithBackend);
 
     if (fontNames.length > 0) {
-        // console.log(`[JS Editor] Loading fonts: ${fontNames.join(", ")}`);
-        const linkArg = `family=${fontNames.map((n) => n.split(" ").join("+")).join("&family=")}`;
+        const linkArg = `family=${fontNames.map((n) => n.split(' ').join('+')).join('&family=')}`;
 
         imports += `
         <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -224,43 +306,47 @@ export function buildJs(width, height, title, baseCode) {
         <link href="https://fonts.googleapis.com/css2?${linkArg}&display=swap" rel="stylesheet">`;
     }
 
-    // both pjs and p5 get the canvas element and the common hacker
-    imports += `\n<canvas id="canvas" class="sketch" width="${width}" height="${height}"></canvas>
-            <script type="text/javascript" src="${baseURL}/baseJSHacker.js"></script>`;
-
     const wrapped = `
-    <!DOCTYPE html>
-    <html lang="en">
-        <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>${title}</title>
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>${escapeHtml(title)}</title>
 
-            <style>
-                body {
-                    margin: 0;
-                    padding: 0;
-                    overflow: hidden;
-                }
+        <style>
+            html {
+                width: 100%;
+                height: 100%;
+            }
 
-                .sketch {
-                    display: block;
-                    transform-origin: top left;
-                }
-            </style>
-        </head>
-        <body>
-            <!-- load graphics library -->
-            ${imports}
-            
-            <script>
-                ${codeWithBackend}
-            </script>
-        </body>
-    </html>
+            body {
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+                width: 100vw;
+                height: 100vh;
+            }
+
+            .sketch {
+                display: block;
+                transform-origin: top left;
+            }
+        </style>
+    </head>
+    <body>
+        <!-- load graphics library -->
+        ${imports}
+        
+        <script>
+            ${safeCode}
+        </script>
+    </body>
+</html>
     `;
 
-    // console.log(wrapped);
     return wrapped;
 }
 

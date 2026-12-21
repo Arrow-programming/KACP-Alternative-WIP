@@ -1,0 +1,29 @@
+import { Link } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+
+ // for some reason I couldn't get the import of this to work so I posted this in for now maybe someone can help
+ const signIn = (provider) =>
+  supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: window.location.origin + import.meta.env.BASE_URL + 'app/' },
+  });
+
+export default function Login() {
+
+  return (
+    <main className="login-page">
+        <div id = "login-container">
+            <p id = "login-title">Login</p>
+            <p class = "login-info">Username</p>
+            <input class = "login-text" spellcheck="false" autocorrect="off" type="text" autocomplete="off" placeholder="Username" />
+            <p class = "login-info">Password</p>
+            <input class = "login-text" spellcheck="false" autocorrect="off" type="password" autocomplete="off" placeholder="Password" />
+            <button id = "login-button">Login</button>
+
+            <p>Don't have an account? <Link to="/signup">Sign up</Link></p>
+            <p>Or sign in with <a class = "link"
+                 onClick={() => signIn('github')}>GitHub</a></p>
+        </div>
+    </main>
+  );
+}
