@@ -1,3 +1,35 @@
 import { loadPyodide } from 'pyodide';
 
-export default function EditorPY() { }
+import { useMemo, useState } from 'react'
+import CodeEditor from '../components/CodeEditor/main';
+import { useAuth } from '../lib/AuthContext';
+import { useProfileStatus } from '../App';
+
+export default function EditorPY() {
+    const { session } = useAuth();
+    const profileStatus = useProfileStatus(session?.user.id);
+
+    // `draft` is what the editor changes (title, saved code...). Who the author is comes
+    // from the session, so it is layered on top here rather than copied into state.
+    const [draft, setProject] = useState(() => ({
+        title: "New Python Project",
+        code: ``,
+        is_published: false,
+        newly_made: true,
+        type: "py",
+    }));
+
+    const userId = session?.user.id;
+    const username = profileStatus?.username || "Not signed in";
+    const project = useMemo(() => ({
+        ...draft,
+        author_id: userId,
+        profiles: { id: userId, username, project_moderators: [] },
+    }), [draft, userId, username]);
+
+    return (
+        <main className="project-page">
+            <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false} />
+        </main>
+    );
+};

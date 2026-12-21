@@ -67,11 +67,18 @@ function draw() {
   text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
 }`;
 
+function getProjectType(project) {
+  if (project?.type === 'shader' || project?.code?.kind === 'shader') return 'shader';
+  if (isPjsCode(project?.code)) return 'js';
+  return 'html';
+}
+
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const isShaderMode = project?.type === 'shader' || project?.code?.kind === 'shader';
-  const projectType = isShaderMode ? 'shader' : project?.type ?? (isPjsCode(project?.code) ? 'js' : 'html');
+  //const projectType = isShaderMode ? 'shader' : project?.type ?? (isPjsCode(project?.code) ? 'js' : 'html');
+  const projectType = getProjectType(project);
   const editorReady = Boolean(project);
   const canvasWidth = getCanvasDimension(project?.canvas_width ?? project?.code?.canvasWidth);
   const canvasHeight = getCanvasDimension(project?.canvas_height ?? project?.code?.canvasHeight);
@@ -124,17 +131,17 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
         isShaderMode
           ? files.map(file => file.name.toLowerCase() === 'index.html'
             ? {
-                ...file,
-                content: file.content.replace(
-                  '/*SHADER_PASS_FILES*/',
-                  JSON.stringify(shaderFiles).replace(/</g, '\\u003c'),
-                ).replace(
-                  '/*SHADER_ASSETS*/',
-                  JSON.stringify(Object.fromEntries(
-                    SHADER_ASSETS.map(asset => [asset.channel, asset.url]),
-                  )).replace(/</g, '\\u003c'),
-                ),
-              }
+              ...file,
+              content: file.content.replace(
+                '/*SHADER_PASS_FILES*/',
+                JSON.stringify(shaderFiles).replace(/</g, '\\u003c'),
+              ).replace(
+                '/*SHADER_ASSETS*/',
+                JSON.stringify(Object.fromEntries(
+                  SHADER_ASSETS.map(asset => [asset.channel, asset.url]),
+                )).replace(/</g, '\\u003c'),
+              ),
+            }
             : file)
           : files,
         safePreviewEntry,
@@ -263,7 +270,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       return { ok: false, error: `A file named "${normalized.name}" already exists.` };
     }
 
-    
+
 
     setFiles(current =>
       sortFilesForTabs(
