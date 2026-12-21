@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
+import { ErrorBoundary } from 'react-error-boundary';
 
 const MAX_THUMBNAIL_LENGTH = 300_000;
 // Time to let the program run (draw loops, timers, images) before we snapshot it
@@ -148,58 +149,89 @@ window.addEventListener('message', async event => {
 
       try {
         await new Promise((resolve, reject) => {
-          const timeout = window.setTimeout(() => {
-            captureFrame.removeEventListener('load', onLoad);
-            reject(new Error('Project preview is still loading. Please try saving again.'));
-          }, 15000);
-          const onLoad = () => {
-            window.clearTimeout(timeout);
-            resolve();
-          };
-          captureFrame.addEventListener('load', onLoad, { once: true });
+          try {
+            const timeout = window.setTimeout(() => {
+              captureFrame.removeEventListener('load', onLoad);
+              reject(new Error('Project preview is still loading. Please try saving again.'));
+            }, 15000);
+            const onLoad = () => {
+              window.clearTimeout(timeout);
+              try {
+                resolve();
+              }
+              catch (e) {
+                console.log("onLoad in first promise caught error");
+                console.log(e);
+              }
+            };
+            captureFrame.addEventListener('load', onLoad, { once: true });
+          }
+          catch (e) {
+            console.log("first promise caught error");
+            console.log(e);
+          }
         });
 
         const target = captureFrame.contentWindow;
         if (!target) throw new Error('Project preview is unavailable.');
 
         // Let draw loops, timers and images run before taking the snapshot
-        await new Promise(resolve => window.setTimeout(resolve, CAPTURE_SETTLE_MS));
+        loopTimeout = new Promise(resolve => window.setTimeout(() => {
+          try {
+            resolve();
+          }
+          catch (e) {
+            console.log("second promise caught error");
+            console.log(e);
+          }
+        }, CAPTURE_SETTLE_MS));
 
         return await new Promise((resolve, reject) => {
-          let settled = false;
-          const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-          const finish = (error, data) => {
-            if (settled) return;
-            settled = true;
-            window.clearTimeout(timeout);
-            window.removeEventListener('message', onMessage);
-            if (error) reject(error);
-            else resolve(data);
-          };
-          const onMessage = event => {
-            if (!event.data || typeof event.data !== 'object') return;
-            const message = event.data;
-            if (message.requestId !== requestId) return;
-            if (message.type === 'kacl:thumbnail-error') {
-              finish(new Error(typeof message.message === 'string' ? message.message : 'Thumbnail capture failed.'));
-            } else if (message.type === 'kacl:thumbnail') {
-              if (typeof message.data !== 'string' ||
-                message.data.length > MAX_THUMBNAIL_LENGTH ||
-                !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(message.data)) {
-                finish(new Error('The captured thumbnail is invalid or too large.'));
-              } else {
-                finish(undefined, message.data);
+          try {
+            let settled = false;
+            const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            const finish = (error, data) => {
+              if (settled) return;
+              settled = true;
+              window.clearTimeout(timeout);
+              window.removeEventListener('message', onMessage);
+              if (error) reject(error);
+              else resolve(data);
+            };
+            const onMessage = event => {
+              if (!event.data || typeof event.data !== 'object') return;
+              const message = event.data;
+              if (message.requestId !== requestId) return;
+              if (message.type === 'kacl:thumbnail-error') {
+                finish(new Error(typeof message.message === 'string' ? message.message : 'Thumbnail capture failed.'));
+              } else if (message.type === 'kacl:thumbnail') {
+                if (typeof message.data !== 'string' ||
+                  message.data.length > MAX_THUMBNAIL_LENGTH ||
+                  !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(message.data)) {
+                  finish(new Error('The captured thumbnail is invalid or too large.'));
+                } else {
+                  finish(undefined, message.data);
+                }
               }
-            }
-          };
-          const timeout = window.setTimeout(() => {
-            finish(new Error('Thumbnail capture timed out. Please try saving again.'));
-          }, 15000);
+            };
+            const timeout = window.setTimeout(() => {
+              finish(new Error('Thumbnail capture timed out. Please try saving again.'));
+            }, 15000);
 
-          window.addEventListener('message', onMessage);
-          target.postMessage({ type: 'kacl:capture-thumbnail', requestId }, '*');
+            window.addEventListener('message', onMessage);
+            target.postMessage({ type: 'kacl:capture-thumbnail', requestId }, '*');
+            }
+          catch (e) {
+            console.log("third promise caught error");
+            console.log(e);
+          }
         });
-      } finally {
+      }
+      catch (e) {
+        console.log("capture frame caught error");
+        console.log(error);
+      }
+      finally {
         captureFrame.remove();
       }
     },
@@ -215,12 +247,17 @@ window.addEventListener('message', async event => {
     const iframe = iframeRef.current;
     const innerWindow = iframe.contentDocument.defaultView;
     const onLoad = () => {
-      innerWindow.writeToPreviewConsole = onConsoleWrite;
-      innerWindow.clearPreviewConsole = clearConsole;
-      innerWindow.runUserCode();
+      try {
+        innerWindow.writeToPreviewConsole = onConsoleWrite;
+        innerWindow.clearPreviewConsole = clearConsole;
+        innerWindow.runUserCode();
+      }
+      catch(e) {
+        console.log("onLoad caught error");
+        console.log(e);
+      }
     };
-
-    iframe.addEventListener("load", onLoad)
+    iframe.addEventListener("load", onLoad);
 
     return (() => {
       iframe.removeEventListener("load", onLoad);
@@ -228,18 +265,25 @@ window.addEventListener('message', async event => {
   });
 
   return (
-    <iframe
-      title="Project preview"
-      sandbox="allow-scripts allow-same-origin"
-      srcDoc={doc}
-      style={{
-        width: scaleCanvasToFit ? '100%' : viewportWidth,
-        height: scaleCanvasToFit ? '100%' : viewportHeight,
-        border: 0,
-        background: '#fff',
+    <ErrorBoundary
+      onError={(e) => {
+        console.log("boundary caught error");
+        console.log(e);
       }}
-      ref={iframeRef}
-    />
+      >
+      <iframe
+        title="Project preview"
+        sandbox="allow-scripts allow-same-origin"
+        srcDoc={doc}
+        style={{
+          width: scaleCanvasToFit ? '100%' : viewportWidth,
+          height: scaleCanvasToFit ? '100%' : viewportHeight,
+          border: 0,
+          background: '#fff',
+        }}
+        ref={iframeRef}
+      />
+    </ErrorBoundary>
   );
 });
 

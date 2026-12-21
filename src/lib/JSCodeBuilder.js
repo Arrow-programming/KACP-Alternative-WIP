@@ -139,63 +139,61 @@ function escapeHtml(text) {
 
 /**
  * Parses user code, determines what needs to be imported, and returns both code and imports wrapped
- * in an html document.
+ * in an html document. Also returns any jshint or directive errors.
  * @param {number} width The configured canvas width.
  * @param {number} height The configured canvas height.
  * @param {string} title The program title.
  * @param {string} baseCode The base code.
- * @returns {string}
+ * @returns {[string, string[]]}
 */
 export default function buildJs(width, height, title, baseCode) {
     const baseURL = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
-    const { directives } = parseDirectives(baseCode);
+    
+    /** @type {string[]} */
+    const errors = [];
 
     let useLegacyRenderer = false;
     /** @type {string[]} */
     let fontNames = [];
+    let loopProtector = true;
+
+    const { directives } = parseDirectives(baseCode);
+    for (const d of directives) {
+        switch (d.type) {
+            case "renderer":
+                if (d.arg === "pjs") {
+                    useLegacyRenderer = true;
+                }
+                else if (d.arg === "p5") {
+                    useLegacyRenderer = false;
+                }
+                else {
+                    errors.push(`Invalid renderer mode (must be "p5" or "pjs", but recieved `
+                                `"${arg}")`);
+                }
+                break;
+            case "font":
+                fontNames.push(d.arg);
+                break;
+            case "loopProtector":
+                if (d.arg !== "true" && d.arg !== "false") {
+                    errors.push(`Invalid loop protector mode (must be "true" or "false", but `
+                                `recieved "${arg}")`);
+                }
+                else {
+                    loopProtector = (d.arg === "true");
+                }
+                break;
+            default:
+                errors.push(`Unknown directive "${d.type}"`);
+        }
+    }
+
 
     // user code gets wrapped in a try-catch block, so strip that off it if it's there
     let trimmedLines = baseCode.split("\n");
     if (trimmedLines[0] === "try {") {
         trimmedLines = trimmedLines.slice(1, -4);
-    }
-    for (const line of trimmedLines) {
-        let trimmed = line.trimStart();
-        if (!trimmed.startsWith("//") && trimmed != "") {
-            break;
-        }
-
-        // imports are declared with triple slashes at the very start of the code
-        if (trimmed.startsWith("///")) {
-            // imports are formatted as "type:argument"
-            const [type, arg] = trimmed.slice(3).split(":");
-            switch (type) {
-                case "renderer":
-                    if (arg === "pjs" || arg === "legacy") {
-                        useLegacyRenderer = true;
-                    }
-                    else if (arg === "p5") {
-                        useLegacyRenderer = false;
-                    }
-                    else {
-                        // console.error(
-                        //     `Invalid renderer type: must be "pjs", "p5", or "legacy", recieved `
-                        //     `"${arg}"`
-                        // );
-                    }
-                    break;
-                case "font":
-                    if (fontNames.includes(arg)) {
-                        // console.warn(`Duplicate font import "${arg}"`);
-                    }
-                    else {
-                        fontNames.push(arg);
-                    }
-                    break;
-                default:
-                    // console.error(`Unknown import type "${type}"`);
-            }
-        }
     }
 
     // a few options depend on whether p5 or pjs is being used
@@ -212,56 +210,59 @@ export default function buildJs(width, height, title, baseCode) {
 
     // only check user code without the try/catch
     JSHINT(trimmedLines, JSHINT_OPTIONS, globals);
+    // console.log(JSHINT.data());
     // throw a single error with every failed check
-    const errors = JSHINT.data().errors;
-    if (errors != undefined && errors.length > 0) {
-        /**
-         * @type {[number, number, string][]}
-         */
-        const errorMessages = [];
-        for (const error of errors) {
-            errorMessages.push([error.line, error.character, error.reason]);
+    const jshintErrors = JSHINT.data().errors;
+    if (jshintErrors != undefined && errors.length > 0) {
+        for (const error of jshintErrors) {
+            // errors.push([error.line, error.character, error.reason]);
+            errors.push(`${error.line}:${error.character} | ${error.reason}`);
         }
         
-        // throw new UserJSHintErrorList(errorMessages);
         console.error(`jshint checks failed:\n${errorMessages.map(e => e[2]).join("\n")}`);
     }
 
     // if the jshint checks pass, inject loop protection
     // i should really use a proper AST parser for this, but regex should work unless you do some
     // really weird stuff
-    const allLines = baseCode.split("\n");
-    const forRegex = /for \(.*\)\s*{/gm;
-    const whileRegex = /while \(.*\)/gm;
+    if (loopProtector) {
+        const allLines = baseCode.split("\n");
+        const forRegex = /for \(.*\)\s*{/gm;
+        const whileRegex = /while \(.*\)/gm;
 
-    for (let i = 0; i < allLines.length; ++i) {
-        let match = forRegex.exec(allLines[i]);
-        if (match != null) {
-            const matchIndex = match.index + match[0].length;
-            allLines[i] = allLines[i].slice(0, matchIndex) + " __loopProtect(); " +
-                          allLines[i].slice(matchIndex);
+        for (let i = 0; i < allLines.length; ++i) {
+            let match = forRegex.exec(allLines[i]);
+            if (match != null) {
+                const matchIndex = match.index + match[0].length;
+                allLines[i] = allLines[i].slice(0, matchIndex) + " __loopProtect(); " +
+                            allLines[i].slice(matchIndex);
+            }
+            match = whileRegex.exec(allLines[i]);
+            if (match != null) {
+                // don't include the last parenthesis
+                const matchIndex = match.index + match[0].length - 1;
+                allLines[i] = allLines[i].slice(0, matchIndex) + " && __loopProtect()" +
+                            allLines[i].slice(matchIndex);
+            }
         }
-        match = whileRegex.exec(allLines[i]);
-        if (match != null) {
-            // don't include the last parenthesis
-            const matchIndex = match.index + match[0].length - 1;
-            allLines[i] = allLines[i].slice(0, matchIndex) + " && __loopProtect()" +
-                          allLines[i].slice(matchIndex);
-        }
+
+        baseCode = allLines.join("\n");
+    }
+    else {
+        console.warn("Loop protector disabled. I hope you know what you're doing...");
     }
 
-    baseCode = allLines.join("\n");
-
     /** @type {string} */
-    let imports = `<script type="text/javascript" src="${baseURL}/baseJSHacker.js"></script>`;
+    let imports = `<script type="text/javascript" src="${baseURL}/baseJSInjector.js"></script>`;
     /** @type {string} */
     let codeWithBackend;
 
     if (useLegacyRenderer) {
         console.log("[JS Editor] Using legacy (PJS) rendering");
 
-        imports += `<script type="text/javascript" src="${baseURL}/processing.js"></script>
-            <script type="text/javascript" src="${baseURL}/pjsHacker.js"></script>`
+        imports += `<canvas class="sketch" width=${width} height=${height}></canvas>
+            <script type="text/javascript" src="${baseURL}/processing.js"></script>
+            <script type="text/javascript" src="${baseURL}/pjsInjector.js"></script>`
         codeWithBackend = `
         window.runUserCode = () => {
             const Program = () => {
@@ -272,30 +273,36 @@ export default function buildJs(width, height, title, baseCode) {
     }
     else {
         imports += `<script type="text/javascript" src="${baseURL}/p5.min.js"></script>
-        <script type="text/javascript" src="${baseURL}/p5Hacker.js"></script>`;
+        <script type="text/javascript" src="${baseURL}/p5Injector.js"></script>`;
         codeWithBackend = `
         window.runUserCode = () => {
-            const sketch = (p5) => {
-                hackP5(p5);
-                let ${p5MethodNames.join(", ")};
-                with (p5) {
-                    (()=>{
-                        "use strict";
-                        ${baseCode}
-                    })();
-                }
-            `;
+            try {
+                const sketch = (p5) => {
+                    hackP5(p5);
+                    let ${p5MethodNames.join(", ")};
+                    with (p5) {
+                        (()=>{
+                            "use strict";
+                            ${baseCode}
+                        })();
+                    }
+                `;
 
         for (const methodName of p5MethodNames) {
             codeWithBackend += `if (typeof ${methodName} === "function") {
-                    // console.log(\`${methodName}(): \${${methodName}}\`);
-                    p5.${methodName} = ${methodName};
-                }`
+                        // console.log(\`${methodName}(): \${${methodName}}\`);
+                        p5.${methodName} = ${methodName};
+                    }`
         }
 
         codeWithBackend += `
-            };
-            new p5(sketch);
+                };
+                new p5(sketch);
+            }
+            catch (e) {
+                console.log("live code caught error");
+                console.log(e);
+            }
         };`
     }
 
@@ -345,6 +352,8 @@ export default function buildJs(width, height, title, baseCode) {
         <!-- load graphics library -->
         ${imports}
         
+        <script>window.runUserCode = () => {};</script>
+
         <script>
             ${safeCode}
         </script>
@@ -365,6 +374,7 @@ export function addErrorHandler(str) {
         ${str}
     }
     catch (e) {
+        console.error("caught error");
         console.error(e);
     }`;
     // console.log(s);

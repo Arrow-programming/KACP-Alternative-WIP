@@ -47,12 +47,28 @@ SOFTWARE.
 		var a = source.split('/');
 		return a[a.length - 1].includes('.');
 	}
+
 	// Caches assets to load before the program starts for preloading
 	const assets = (function() {
 		let cache = {};
 		let imageURLs = [],
 			soundURLs = [];
 		let currentProgress = 0;
+
+		const kaImageFolders = [
+			"animals",
+			"avatars",
+			"creatures",
+			"cute",
+			"food",
+			"insideout",
+			"landscapes",
+			"misc",
+			"pixar",
+			"scratchpads",
+			"seasonal",
+			"space"
+		];
 
 		function loadCache() {
 			return Promise.all([
@@ -106,12 +122,18 @@ SOFTWARE.
 				soundURLs.push(url);
 			},
 			getImageURL: source => {
-				if (window.location.href.includes("kasandbox.org"))
+				if (window.location.href.includes("kasandbox.org")) {
 					source = "https://cdn.kastatic.org/third_party/javascript-khansrc/live-editor/build/images/" + source + ".png";
-				else if (!source.startsWith(assetRoot + 'images'))
-					source = assetRoot + 'images/' + source;
-				if (!hasFileExtension(source))
+				}
+				else if (!source.startsWith(assetRoot + 'images')) {
+					const path = source.split("/");
+					if (kaImageFolders.includes(path[0])) {
+						source = "editorAssets/ka-images/" + source;
+					}
+				}
+				if (!hasFileExtension(source)) {
 					source += '.png';
+				}
 				return source;
 			},
 			getSoundURL: source => {
