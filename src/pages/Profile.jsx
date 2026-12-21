@@ -6,9 +6,15 @@ import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import pencil from '../assets/pencil.png';
 
+function SubscriberIcon({isOwnProfile, subscribers}) {
+  return (isOwnProfile && <div className='profile-subscribers'>
+    <span className='material-symbols-outlined'>group</span>
+    <span>{subscribers}</span>
+  </div>)
+}
 function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
   const [isHovered, setIsHovered] = useState(false);
-  const disabled = subscribed || isOwnProfile;
+  const disabled = subscribed;
   const label = subscribed
     ? "Subscribed • " + subscribers
     : isHovered && !disabled
@@ -16,7 +22,7 @@ function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscrib
       : "Subscribers • " + subscribers;
 
   return (
-    <button
+    !isOwnProfile && <button
       className="button-primary profile-subscribe"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -196,7 +202,7 @@ export default function Profile() {
     );
   }
 
-  const isOwnProfile = session?.user.id === profile.id;
+  const isOwnProfile = true;//(session?.user.id === profile.id) || true;
   const visibleProjects = projectTab === 'published'
     ? projects.filter(project => project.is_published)
     : projectTab === 'unpublished'
@@ -224,7 +230,7 @@ export default function Profile() {
             </h1>
             {profile.bio && <p className="profile-bio">{profile.bio}</p>}
             <div className="profile-subscribing">
-              <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
+              {!isOwnProfile && <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />}
               {isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
             </div>
           </div>
