@@ -14,6 +14,7 @@ import {
   getShaderPassStarter,
   getShaderProjectFiles,
   getShaderRuntimeUrl,
+  DEFAULT_SHADER_BUFFER_OPTIONS,
   SHADER_ASSETS,
 } from '../../lib/shaderProject';
 
@@ -120,6 +121,10 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const [previewVersion, setPreviewVersion] = useState(0);
   const [saveProjectError, setSaveProjectError] = useState('');
   const [saveProjectStatus, setSaveProjectStatus] = useState('');
+  const [shaderBufferOptions, setShaderBufferOptions] = useState(
+    () => project?.code?.shaderBufferOptions ?? {},
+  );
+  const [shaderPaused, setShaderPaused] = useState(false);
 
   const jsRenderer = projectType === 'js' ? getJsRenderer(editedSource) : 'p5';
   const shaderFiles = useMemo(
@@ -135,9 +140,15 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     () => getShaderRuntimeUrl(window.location.origin, import.meta.env.BASE_URL),
     [],
   );
-  const shaderProjectFiles = useMemo(
+  const liveShaderProjectFiles = useMemo(
     () => isShaderMode ? getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl) : files,
     [files, isShaderMode, shaderFiles, shaderRuntimeUrl],
+  );
+  const savedShaderProjectFiles = useMemo(
+    () => isShaderMode
+      ? getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl, shaderBufferOptions)
+      : files,
+    [files, isShaderMode, shaderBufferOptions, shaderFiles, shaderRuntimeUrl],
   );
 
   const safePreviewEntry = useMemo(() => {
@@ -153,10 +164,10 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     source: projectType === 'js'
       ? buildJs(canvasWidth, canvasHeight, editorTitle, editedSource)
       : bundleProjectFiles(
-        isShaderMode ? shaderProjectFiles : files,
+        isShaderMode ? liveShaderProjectFiles : files,
         safePreviewEntry,
       ),
-  }), [canvasHeight, canvasWidth, editedSource, editorTitle, files, isShaderMode, projectType, safePreviewEntry, shaderProjectFiles]);
+  }), [canvasHeight, canvasWidth, editedSource, editorTitle, files, isShaderMode, liveShaderProjectFiles, projectType, safePreviewEntry]);
 
   // Keep local editor state in step with the `project` prop. This runs during render
   // (React's "adjusting state when a prop changes" pattern) instead of in an effect, so
@@ -180,6 +191,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   ) {
     const switchedProject = syncedProject.key !== projectKey;
     setSyncedProject({ key: projectKey, code: project?.code, type: projectType });
+    setShaderBufferOptions(project?.code?.shaderBufferOptions ?? {});
+    setShaderPaused(false);
 
     if (projectType === 'js') {
       setEditedSource(getJsSource(project?.code));
@@ -336,7 +349,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
 
       // Without these, saving an HTML project flattened every file into one bundled page.
-      editedFiles: projectType !== 'js' ? (isShaderMode ? shaderProjectFiles : files) : undefined,
+      editedFiles: projectType !== 'js' ? (isShaderMode ? savedShaderProjectFiles : files) : undefined,
+      shaderBufferOptions: isShaderMode ? shaderBufferOptions : undefined,
       entryFile,
 
       setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, navigate, setEditorTitle,
@@ -372,6 +386,11 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           fileNamePlaceholder: isShaderMode ? 'buffer-name.glsl' : undefined,
           editorLabel: isShaderMode ? 'GLSL ES 3' : undefined,
           shaderAssets: isShaderMode ? SHADER_ASSETS : [],
+          shaderBufferOptions,
+          setShaderBufferOptions,
+          shaderPaused,
+          setShaderPaused,
+          defaultShaderBufferOptions: DEFAULT_SHADER_BUFFER_OPTIONS,
           setActiveFileName,
           updateFileContent,
           addFile,

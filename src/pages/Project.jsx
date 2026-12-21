@@ -53,6 +53,21 @@ function buildThreads(comments) {
     else root.replies.push(comment);
   }
 
+  function containsPinned(comment) {
+    return comment.is_pinned || comment.replies.some(containsPinned);
+  }
+
+  function sortReplies(comment) {
+    comment.replies.sort((left, right) => {
+      const leftPinned = containsPinned(left);
+      const rightPinned = containsPinned(right);
+      if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
+      return new Date(right.created_at).getTime() - new Date(left.created_at).getTime();
+    });
+    comment.replies.forEach(sortReplies);
+  }
+
+  roots.forEach(sortReplies);
   return roots;
 }
 
@@ -109,6 +124,7 @@ export default function Project() {
   const [editingCommentId, setEditingCommentId] = useState('');
   const [editingCommentText, setEditingCommentText] = useState('');
   const [submittingEdit, setSubmittingEdit] = useState(false);
+  const [pendingPinId, setPendingPinId] = useState('');
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
@@ -149,6 +165,8 @@ export default function Project() {
   const discussionError = discussionActionError || discussionLoadError;
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator);
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : '';
+  const isProjectOwner = Boolean(currentUserId && project?.author_id === currentUserId);
+  const canPinComments = isProjectOwner;
 
   const profile = useProfileStatus(session?.user?.id);
 
@@ -292,7 +310,7 @@ export default function Project() {
     let active = true;
 
     let query = supabase.from('project_comments')
-      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
+      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,is_pinned,pinned_at,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
       .eq('project_id', projectId);
     query = discussionTab === 'tips_thanks'
       ? query.in('category', ['tips', 'thanks'])
@@ -575,6 +593,29 @@ export default function Project() {
     }
   }
 
+  async function toggleCommentPin(comment) {
+    if (!canPinComments) return;
+
+    setPendingPinId(comment.id);
+    setDiscussionActionError('');
+    try {
+      const { error: pinError } = await supabase.rpc('set_project_comment_pin', {
+        p_comment_id: comment.id,
+        p_is_pinned: !comment.is_pinned,
+      });
+
+      if (pinError) {
+        setDiscussionActionError(pinError.message);
+      } else {
+        setDiscussionRefresh(version => version + 1);
+      }
+    } catch (pinError) {
+      setDiscussionActionError(pinError instanceof Error ? pinError.message : String(pinError));
+    } finally {
+      setPendingPinId('');
+    }
+  }
+
   function replyToComment(comment) {
     if (!session) {
       void startDiscussionSignIn();
@@ -830,7 +871,13 @@ export default function Project() {
   }
 
   const threads = buildThreads(comments);
+  const containsPinnedComment = comment => (
+    comment.is_pinned || comment.replies.some(containsPinnedComment)
+  );
   const sortedThreads = [...threads].sort((left, right) => {
+    const leftPinned = containsPinnedComment(left);
+    const rightPinned = containsPinnedComment(right);
+    if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
     const leftTime = new Date(left.created_at).getTime();
     const rightTime = new Date(right.created_at).getTime();
     if (commentSort === 'top') {
@@ -1245,6 +1292,8 @@ export default function Project() {
                           editingCommentId={editingCommentId}
                           editingCommentText={editingCommentText}
                           submittingEdit={submittingEdit}
+                          pendingPinId={pendingPinId}
+                          canPin={canPinComments}
                           replyToId={replyTo?.id}
                           replyText={replyText}
                           replyAvatarUrl={session?.user.user_metadata?.avatar_url || session?.user.user_metadata?.picture}
@@ -1262,6 +1311,7 @@ export default function Project() {
                           onEditTextChange={setEditingCommentText}
                           onEditSubmit={submitCommentEdit}
                           onEditCancel={cancelCommentEdit}
+                          onTogglePin={toggleCommentPin}
                         />
                       ))}
                     </div>)}
