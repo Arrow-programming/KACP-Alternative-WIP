@@ -4,6 +4,7 @@ import HelpRequestButton from './Buttons/HelpRequestButton';
 import RestartButton from './Buttons/RestartButton';
 import SpinoffButton from './Buttons/SpinoffButton';
 import SaveButton from './Buttons/SaveButton';
+import CollabButton from './Buttons/CollabButton';
 
 export default function ActionBar ({ data }) {
 
@@ -22,6 +23,7 @@ export default function ActionBar ({ data }) {
 
 			<HelpRequestButton userId={userId} project={project} openHelpRequests={openHelpRequests}/>
 			<SettingsButton userId={userId} project={project} openSettings={openSettings}/>
+			<CollabButton userId={userId} project={project} openCollab={data.openCollab}/>
 
 			<div className="project-action-right">
 

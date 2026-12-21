@@ -45,6 +45,7 @@ export default function Profile() {
   const projectTab = tabState.id === id ? tabState.tab : 'all'
   const setProjectTab = tab => setTabState({ id, tab })
   const [starredProjects, setStarredProjects] = useState([])
+  const [contributingProjects, setContributingProjects] = useState([])
 
 
   async function handleSubscribe () {
@@ -172,6 +173,42 @@ export default function Profile() {
           setStarredProjects([]);
         }
 
+        const { data: contributorRows, error: contributorRowsError } = await supabase
+          .from('project_contributors')
+          .select('project_id')
+          .eq('user_id', id)
+          .order('created_at', { ascending: false });
+
+        if (!active) return;
+        if (contributorRowsError) {
+          loadError = contributorRowsError.message;
+          setError(contributorRowsError.message);
+        } else {
+          const contributedIds = [...new Set((contributorRows ?? []).map(row => row.project_id))];
+          if (contributedIds.length === 0) {
+            setContributingProjects([]);
+          } else {
+            let contributedQuery = supabase
+              .from('projects')
+              .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+              .in('id', contributedIds)
+              .order('created_at', { ascending: false });
+
+            if (session?.user.id !== id) {
+              contributedQuery = contributedQuery.eq('is_published', true);
+            }
+
+            const { data: contributedProjects, error: contributedProjectsError } = await contributedQuery;
+            if (!active) return;
+            if (contributedProjectsError) {
+              loadError = contributedProjectsError.message;
+              setError(contributedProjectsError.message);
+            } else {
+              setContributingProjects(contributedProjects ?? []);
+            }
+          }
+        }
+
         setError(loadError);
         setLoading(false);
         setLoadedId(id);
@@ -297,6 +334,47 @@ export default function Profile() {
                       <span className="unpublished-badge" title="This project is not visible to the public. Go into the project and into to the settings to publish it!">Unpublished</span>
                     )}
                     {session?.user.id === profile.id && project.is_published && (
+                      <span className="published-badge" title="This project is visible to the public.">Published</span>
+                    )}
+                    <div className="project-card-title-row">
+                      <h2><Link to={`/project/${project.id}`}>{project.title}</Link></h2>
+                      <span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
+                        {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
+                      </span>
+                    </div>
+                    <div className="project-card-meta" aria-label="Program stats">
+                      {project.created_at && (
+                        <time dateTime={project.created_at}>
+                          {new Date(project.created_at).toLocaleDateString(undefined, {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        </time>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>}
+        </section>
+        <section className="profile-contributing-projects">
+          <div className="section-heading">
+            <h2>Contributing to</h2>
+          </div>
+          {contributingProjects.length === 0
+            ? <p className="state-message">Not contributing to any programs.</p>
+            : <div className="project-grid">
+              {contributingProjects.map(project => (
+                <article className="project-card" key={project.id}>
+                  <Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
+                    {project.thumbnail && <img src={project.thumbnail} alt="" loading="lazy" />}
+                  </Link>
+                  <div className="project-card-details">
+                    {isOwnProfile && !project.is_published && (
+                      <span className="unpublished-badge" title="This project is not visible to the public.">Unpublished</span>
+                    )}
+                    {isOwnProfile && project.is_published && (
                       <span className="published-badge" title="This project is visible to the public.">Published</span>
                     )}
                     <div className="project-card-title-row">
