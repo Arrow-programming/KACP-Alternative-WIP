@@ -29,7 +29,18 @@ function fetchProjectsPage({ page, term, searchType, category, sort }) {
 
   if (term) {
     const pattern = `%${escapeLike(term)}%`;
-    query = byAuthor ? query.ilike('profiles.username', pattern) : query.ilike('title', pattern);
+
+    switch (searchType) {
+      case 'project':
+        query = query.ilike('title', pattern)
+      break
+      case 'author':
+        query = query.ilike('profiles.username', pattern)
+      break
+      case 'tag':
+        query = query.ilike('tags', pattern)
+      break
+    }
   }
 
   if (sort === 'hot') {
@@ -128,7 +139,8 @@ export default function Home() {
                 }}
               >
                 <option value="project">Project</option>
-                <option value="author">Author</option>  
+                <option value="author">Author</option>
+                <option value="tag">Tag</option>
               </select>
               <select
                 aria-label="Filter category"
