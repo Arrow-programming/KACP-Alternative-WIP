@@ -83,7 +83,8 @@
   color: #3266bd;
 }
 
-.unpublished-badge, .published-badge {
+.unpublished-badge,
+.published-badge {
   display: inline-block;
   margin-bottom: 7px;
   font-size: 12px;
@@ -822,7 +823,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  
+
 }
 
 .discrete-btn:hover {
@@ -845,7 +846,7 @@
   padding: 20px;
 }
 
-.project-settings-form > input {
+.project-settings-form>input {
   width: 100%;
   box-sizing: border-box;
   min-height: 40px;
@@ -1118,18 +1119,21 @@
   overflow-x: auto;
   border: none;
   margin-bottom: 8px;
+  align-items: stretch;
 }
 
 .project-visitor-actions button {
   margin-top: 10px;
   min-height: 40px;
   font-size: 16px;
+  height: 40px;
 }
 
 .project-star-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  padding: 2rem;
 }
 
 .project-star-icon {
@@ -1383,3 +1387,178 @@
   tab-size: 2;
 }
 
+.project-flag-button {
+  background-color: rgb(183, 0, 0);
+  color: white;
+
+  border-radius: var(--radius);
+  outline: none;
+  border: none;
+  padding: 1em 1em;
+
+  font-weight: bold;
+
+  transition: 300ms all;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.project-flag-button:hover {
+  background-color: rgb(217, 0, 0);
+}
+
+.project-flag-button:active {
+  background-color: rgb(151, 0, 0);
+}
+
+.flag-form-cover {
+  position: fixed;
+  top: 0;
+  left: 0;
+
+  width: 100vw;
+  height: 100vh;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.flag-form {
+  background-color: var(--dark-bg);
+  color: white;
+
+  box-shadow: 0 0 20px black;
+  border-radius: var(--bigger-radius);
+
+  padding: 2rem;
+
+  width: 40%;
+
+  z-index: 500;
+  position: relative;
+}
+
+.flag-form textarea {
+  display: block;
+  margin: 1rem 0;
+  background-color: var(--dark-bg);
+  border-radius: var(--radius);
+  width: 100%;
+  padding: 0.5rem;
+}
+.flag-form button[type='submit'] {
+  background-color: var(--dark-primary);
+  color: var(--dark-bg);
+
+  border: none;
+  border-radius: var(--radius);
+  padding: 1rem;
+
+  font-weight: bold;
+}
+.flag-form select {
+  appearance: base-select;
+
+  padding: 1rem;
+
+  transition: all 100ms ease;
+}
+
+@starting-style {
+  .flag-form select::picker(select) {
+    opacity: 0;
+  }
+}
+
+.flag-form select::picker(select) {
+  appearance: base-select;
+
+  width: 20%;
+
+  margin: 1rem 0;
+
+  border-radius: var(--radius);
+
+  background-color: var(--dark-bg);
+
+  transition: 300ms allow-discrete;
+  opacity: 0;
+  height: 0;
+}
+.flag-form select:open::picker(select) {
+  opacity: 1;
+  height: fit-content;
+}
+
+.flag-form select option:checked {
+  background-color: var(--dark-primary);
+  color: var(--dark-bg);
+}
+.flag-form select option::checkmark {
+  content: "≫";
+}
+.flag-form select::picker-icon {
+  transition: 300ms;
+}
+.flag-form select:open::picker-icon {
+  rotate: 180deg;
+}
+
+.flag-form option {
+  padding: 0.45rem;
+  cursor: pointer;
+}
+
+.flag-form input {
+  background-color: var(--dark-bg);
+
+  display: block;
+  
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  outline: none;
+
+  padding: 0.5rem;
+  margin: 0.5rem 0;
+
+  width: 100%;
+}
+
+.flag-form h3 {
+  margin-bottom: 0.5rem;
+}
+
+.reason-description {
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+.close-flag-form,
+.close-resolve-form {
+  border-radius: 100%;
+  border: var(--dark-subtle) 1px solid;
+
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+
+  padding: 0.5rem;
+  margin: 2rem;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  cursor: pointer;
+}
+.close-flag-form:hover,
+.close-resolve-form:hover {
+  background-color: var(--dark-mint-glow)
+}

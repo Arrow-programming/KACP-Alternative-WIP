@@ -25,10 +25,29 @@ import Workspace from './Workspace';
 // Save
 import saveProgram from './save-program';
 
+function toSingleHtml(code) {
+  if (code?.format === 'single') return code?.source;
+  return `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <style>
+      ${code?.css ?? ""}
+    </style>
+  </head>
+  <body>
+    ${code?.html ?? ""}
+    <script>
+    ${code?.js ?? ""}
+    </script>
+  </body>
+</html>`;
+}
+
 function getJsSource(code) {
-  if (typeof code === 'string') return code;
-  if (code?.format === 'pjs' && typeof code.source === 'string') return code.source;
-  if (code?.format === 'single' && typeof code.source === 'string') {
+  if (typeof code === "string") return code;
+  if (code?.format === "pjs" && typeof code.source === "string") return code.source;
+  if (code?.format === "single" && typeof code.source === "string") {
     const scriptMatch = [...code.source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].at(-1);
     if (!scriptMatch) return code.source;
 

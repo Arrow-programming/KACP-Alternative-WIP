@@ -14,6 +14,7 @@ import Project from './pages/Project';
 import Profile from './pages/Profile';
 import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
+import ModCenter from './pages/ModCenter'
 import DarkModeBtn from './components/DarkModeButton';
 
 export function useProfileStatus(userId) {
@@ -358,6 +359,7 @@ function AppContent() {
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
         <Route path="/subscriptions/:id" element={<Subscriptions />} />
+        <Route path="/mod-center" element={<ModCenter />} />
       </Routes>
       {isNotificationsOpen && (
         <Routes location={location}>
