@@ -4,6 +4,7 @@ import SandboxPreview from '../SandboxPreview';
 import { css as cssLang } from '@codemirror/lang-css';
 import { html as htmlLang } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
+import {glsl as glslLang} from 'codemirror-lang-glsl';
 import FullscreenButton from './Buttons/FullscreenButton';
 import { getFileExtension, getFileKindLabel } from '../../lib/projectFiles';
 import useEditorTheme from '../../lib/useEditorTheme';
@@ -25,6 +26,12 @@ function getExtensionsForFile(fileName, isJsMode) {
     case 'cjs':
     case 'json':
       return [javascript()];
+    case 'glsl':
+    case 'vglsl':
+    case 'fglsl':
+    case 'vert':
+    case 'frag':
+      return [glslLang()];
     default:
       return [];
   }
