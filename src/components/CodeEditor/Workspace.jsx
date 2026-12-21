@@ -126,9 +126,10 @@ export default function Workspace({ type, data }) {
     const frames = shaderPreviewFrames.trim() === '' ? null : Number(shaderPreviewFrames);
     const time = shaderPreviewTime.trim() === '' ? null : Number(shaderPreviewTime);
 
+    //Fixed the pixel count on this side to match the 4K
     if (!Number.isInteger(width) || !Number.isInteger(height)
-      || width < 1 || height < 1 || width * height > 4_194_304) {
-      setShaderPreviewError('Enter a valid image size (1–4,194,304 total pixels).');
+      || width < 1 || height < 1 || width * height > 8_294_400) {
+      setShaderPreviewError('Enter a valid image size (1–8,294,400 total pixels).');
       return;
     }
     if (frames !== null && (!Number.isInteger(frames) || frames < 1 || frames > 600)) {
