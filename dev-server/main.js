@@ -1,5 +1,7 @@
 import express from "express";
 
+import path from "path";
+
 import routerPublic from "./routes/public.js";
 import routerProfiles from "./routes/profiles.js";
 import routerHome from "./routes/home.js";
@@ -8,7 +10,7 @@ import routerSubscriptions from "./routes/subscriptions.js";
 import routerEditProfile from "./routes/edit-profile.js";
 import routerNotifications from "./routes/notifications.js";
 import addProjectStorageProxy from "./middleware/project-storage-proxy.js";
-import router from "./routes/profiles.js";
+
 //import { getPostgres, stopPostgres } from "./db-connection.js";
 
 const app = express();
@@ -29,6 +31,9 @@ const server = app.listen(PORT, () => {
 });
 
 const basepath = "/KACP-Alternative-WIP/";
+
+if (basepath !== "/") app.get("/", (_, res) => res.redirect(basepath));
+app.get(basepath, (_, res) => res.sendFile(path.resolve("index.html")));
 
 app.use(basepath, routerPublic);
 app.use(basepath, routerProfiles);
