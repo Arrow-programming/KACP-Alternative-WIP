@@ -353,3 +353,9 @@
   background: var(--dark-surface-hover);
   color: var(--dark-ink);
 }
+
+:root.dark .project-flag-button {
+  border: 1px solid var(--dark-border);
+  background: var(--dark-surface-code);
+  color: var(--dark-muted);
+}
