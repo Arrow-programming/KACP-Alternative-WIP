@@ -10,7 +10,12 @@ import {
   parseHtmlProjectFiles,
   sortFilesForTabs,
 } from '../../lib/projectFiles';
-import { getShaderIndexHtml, getShaderPassStarter, SHADER_ASSETS } from '../../lib/shaderProject';
+import {
+  getShaderPassStarter,
+  getShaderProjectFiles,
+  getShaderRuntimeUrl,
+  SHADER_ASSETS,
+} from '../../lib/shaderProject';
 
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -86,10 +91,6 @@ function draw() {
   text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
 }`;
 
-const shaderAssetUrls = Object.fromEntries(
-  SHADER_ASSETS.map(asset => [asset.channel, asset.url]),
-);
-
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab }) {
   const { session } = useAuth();
   const navigate = useNavigate();
@@ -130,21 +131,14 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const hiddenFileNames = isShaderMode
     ? files.filter(file => !file.name.toLowerCase().endsWith('.glsl')).map(file => file.name)
     : [];
-  const shaderRuntimeUrl = `${window.location.origin}${import.meta.env.BASE_URL}`
-    .replace(/\/$/, '') + '/shader-runtime.js';
-  const shaderProjectFiles = useMemo(() => {
-    if (!isShaderMode) return files;
-
-    const indexContent = getShaderIndexHtml(shaderFiles, shaderAssetUrls, shaderRuntimeUrl);
-    let hasIndex = false;
-    const projectFiles = files.map(file => {
-      if (file.name.toLowerCase() !== 'index.html') return file;
-      hasIndex = true;
-      return { ...file, content: indexContent };
-    });
-    if (!hasIndex) projectFiles.push({ name: 'index.html', content: indexContent });
-    return projectFiles;
-  }, [files, isShaderMode, shaderFiles, shaderRuntimeUrl]);
+  const shaderRuntimeUrl = useMemo(
+    () => getShaderRuntimeUrl(window.location.origin, import.meta.env.BASE_URL),
+    [],
+  );
+  const shaderProjectFiles = useMemo(
+    () => isShaderMode ? getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl) : files,
+    [files, isShaderMode, shaderFiles, shaderRuntimeUrl],
+  );
 
   const safePreviewEntry = useMemo(() => {
     if (projectType !== 'html') return entryFile;

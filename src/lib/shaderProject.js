@@ -58,6 +58,25 @@ export function getShaderIndexHtml(shaderFiles, shaderAssets, shaderRuntimeUrl) 
     .replace('/*SHADER_RUNTIME_URL*/', safeUrl);
 }
 
+export function getShaderRuntimeUrl(origin, baseUrl) {
+  return `${origin}${baseUrl}`.replace(/\/$/, '') + '/shader-runtime.js';
+}
+
+export function getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl) {
+  const shaderAssetUrls = Object.fromEntries(
+    SHADER_ASSETS.map(asset => [asset.channel, asset.url]),
+  );
+  const indexContent = getShaderIndexHtml(shaderFiles, shaderAssetUrls, shaderRuntimeUrl);
+  let hasIndex = false;
+  const projectFiles = files.map(file => {
+    if (file.name.toLowerCase() !== 'index.html') return file;
+    hasIndex = true;
+    return { ...file, content: indexContent };
+  });
+  if (!hasIndex) projectFiles.push({ name: 'index.html', content: indexContent });
+  return projectFiles;
+}
+
 export const DEFAULT_SHADER_FILES = [
   { name: 'index.html', content: indexHtml },
   {
