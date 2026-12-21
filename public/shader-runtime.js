@@ -30,7 +30,7 @@ void main() {
   gl_Position = vec4(aPosition, 0.0, 1.0);
 }`;
 
-//Popups for the workspace.
+// Status notices are displayed over the shader preview.
   let statusTimeout = null;
   function showStatus(message, isError = false) {
     if (statusTimeout !== null) {

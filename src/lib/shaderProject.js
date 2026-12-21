@@ -1,4 +1,3 @@
-import shaderRuntime from './shader-runtime.js?raw';
 import blueNoiseUrl from '../assets/shader_assets/blue_noise_RGBA.png?url';
 import cubemapUrl from '../assets/shader_assets/cubemap.png?url';
 import organicUrl from '../assets/shader_assets/organic.png?url';
@@ -46,9 +45,18 @@ const indexHtml = `<!doctype html>
   <div id="shader-status" role="status"></div>
   <script>window.shaderPassFiles = /*SHADER_PASS_FILES*/;</script>
   <script>window.shaderAssets = /*SHADER_ASSETS*/;</script>
-  <script>${shaderRuntime.replace(/<\/script/gi, '<\\/script')}</script>
+  <script src="/*SHADER_RUNTIME_URL*/"></script>
 </body>
 </html>`;
+
+export function getShaderIndexHtml(shaderFiles, shaderAssets, shaderRuntimeUrl) {
+  const safeJson = value => JSON.stringify(value).replace(/</g, '\\u003c');
+  const safeUrl = shaderRuntimeUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return indexHtml
+    .replace('/*SHADER_PASS_FILES*/', safeJson(shaderFiles))
+    .replace('/*SHADER_ASSETS*/', safeJson(shaderAssets))
+    .replace('/*SHADER_RUNTIME_URL*/', safeUrl);
+}
 
 export const DEFAULT_SHADER_FILES = [
   { name: 'index.html', content: indexHtml },
