@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
 import { avatarOptions } from '../lib/avatars'
 import { useAuth, signIn } from '../lib/AuthContext'
-import { supabase } from '../lib/supabase'
 import { useProfileStatus } from '../App'
 import { apiGet, apiPost } from '../lib/api'
 

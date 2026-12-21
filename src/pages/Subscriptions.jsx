@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
 import { useAuth } from '../lib/AuthContext'
-import { supabase } from '../lib/supabase'
 import { apiGet, apiPost } from '../lib/api';
 
 const subscriptionPageTabs = [

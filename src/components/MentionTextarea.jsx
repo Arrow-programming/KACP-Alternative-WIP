@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import ProfileAvatar from './ProfileAvatar';
-import { supabase } from '../lib/supabase';
+import { apiGet } from '../lib/api';
 
 function getActiveMention(value, cursor) {
   const beforeCursor = value.slice(0, cursor);
@@ -28,11 +28,7 @@ export default function MentionTextarea({ value, onChange, ...props }) {
 
     const timer = window.setTimeout(async () => {
       try {
-        const { data, error } = await supabase.from('profiles')
-          .select('id,username,avatar_url')
-          .ilike('username', `${mentionQuery}%`)
-          .order('username')
-          .limit(8);
+        const { data, error } = await apiGet("/api/get-profiles-uname-like", { pattern: `${mentionQuery}%`, limit: 8 });
 
         if (!active) return;
         setSuggestions({ query: mentionQuery, profiles: error ? [] : data ?? [] });

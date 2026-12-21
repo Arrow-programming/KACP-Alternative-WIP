@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ProfileAvatar from '../components/ProfileAvatar';
 import { useAuth, signIn } from '../lib/AuthContext';
-import { supabase } from '../lib/supabase';
 import { apiGet, apiPost } from '../lib/api';
 
 function timeAgo(value) {

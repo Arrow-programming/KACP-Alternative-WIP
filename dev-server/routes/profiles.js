@@ -10,6 +10,19 @@ router.get("/api/get-profile", genericGet(["id"], ({ id }) => supabase
   .eq('id', id)
   .maybeSingle()
 ));
+
+router.get("/api/get-profiles-uname-like", genericGet(["pattern", "limit"], ({ pattern, limit }) => {
+  const limitInt = parseInt(limit);
+  if (Number.isNaN(limitInt)) throw "Invalid param 'limit'; expected integer";
+  return (
+    supabase
+      .from('profiles')
+      .select('id,username,bio,avatar_url')
+      .ilike('username', pattern)
+      .limit(limitInt)
+  )
+}));
+
 router.get("/api/get-profile-subs", genericGet(["id"], ({ id }) => supabase
   .rpc('get_profile_subscription', { profile_id: id })
 ));

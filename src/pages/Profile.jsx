@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
 import RoleBadges from '../components/RoleBadges'
 import { useAuth } from '../lib/AuthContext'
-import { supabase } from '../lib/supabase'
 import pencil from '../assets/pencil.png';
 import { apiGet, apiPost } from '../lib/api';
 

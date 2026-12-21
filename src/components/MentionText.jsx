@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProfileAvatar from './ProfileAvatar';
-import { supabase } from '../lib/supabase';
+import { apiGet } from '../lib/api';
 
 function MentionLink({ username }) {
   const [profile, setProfile] = useState(null);
@@ -10,13 +10,10 @@ function MentionLink({ username }) {
 
   useEffect(() => {
     let active = true;
-    supabase.from('profiles')
-      .select('id,username,avatar_url,bio')
-      .ilike('username', username.replace(/[\\%_]/g, '\\$&'))
-      .maybeSingle()
+    apiGet("/api/get-profiles-uname-like", { pattern: username.replace(/[\\%_]/g, '\\$&'), limit: 1 })
       .then(({ data, error: queryError }) => {
         if (!active) return;
-        setProfile(data);
+        setProfile(data[0]);
         setError(queryError?.message ?? '');
       })
       .catch(queryError => {

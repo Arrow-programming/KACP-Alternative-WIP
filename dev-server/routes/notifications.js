@@ -12,6 +12,13 @@ router.get("/api/get-own-notifs-reqauth", genericGet(["id"], ({ id }, authToken)
   .limit(100)
 ));
 
+router.get("/api/get-own-notifs-count-reqauth", genericGet(["id"], ({ id }, authToken) => authSupabase(authToken)
+  .from('project_notifications')
+  .select('id', { count: 'exact', head: true })
+  .eq('recipient_id', id)
+  .is('read_at', null)
+))
+
 router.get("/api/get-profiles-for-notifs", genericGet(["ids"], ({ ids }) => supabase
   .from('profiles')
   .select('id,username,avatar_url')

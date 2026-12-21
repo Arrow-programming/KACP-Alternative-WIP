@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import { useAuth, signIn, signOut } from '../lib/AuthContext'
 import { Link, useLocation } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
 import ProfileAvatar from './ProfileAvatar'
 import { useProfileStatus } from '../App'
 import DarkModeBtn from './DarkModeButton'
@@ -27,10 +26,7 @@ export default function Nav() {
     if (!userId) return () => { active = false }
 
     function loadUnreadCount() {
-      supabase.from('project_notifications')
-        .select('id', { count: 'exact', head: true })
-        .eq('recipient_id', userId)
-        .is('read_at', null)
+      apiGet("/api/get-own-notifs-count-reqauth", { id: userId }, session)
         .then(({ count, error }) => {
           if (!active) return
           setUnreadStatus({ userId, count: count ?? 0, error: error?.message ?? '' })

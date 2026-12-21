@@ -1,7 +1,8 @@
 import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../../lib/project-storage';
 import { getCanvasDimension } from '../../lib/canvasDimensions';
-export default async function saveProgram(data) {
+import { apiPost } from '../../lib/api';
 
+export default async function saveProgram(data) {
   const session = data.session;
   const project = data.project;
   const supabase = data.supabase;
@@ -53,7 +54,7 @@ export default async function saveProgram(data) {
   try {
     const capturedThumbnail = await previewRef.current?.captureThumbnail();
     if (!capturedThumbnail) throw new Error('Could not capture the program preview.');
-    const thumbnail = await uploadThumbnail('thumbnails', capturedThumbnail);
+    const thumbnail = await uploadThumbnail('thumbnails', capturedThumbnail, session);
     let title = editorTitle.trim() || project.title;
 
     const code = projectType === 'js'
@@ -74,11 +75,9 @@ export default async function saveProgram(data) {
     async function createProject(fields) {
       const id = crypto.randomUUID();
       await putProjectCode(id, code, session);
-      const { data: created, error: insertError } = await supabase.from('projects')
-        .insert({ ...fields, id, author_id: session.user.id,
-          code: codeMetadata, is_published: false })
-        .select('id')
-        .single();
+      const { data: created, error: insertError } = await apiPost("/api/post-proj-create-reqauth", {
+        fields, projectId: id, userId: session.user.id, codeMetadata
+      }, session);
       if (insertError || !created) {
         try { await deleteProjectCode(id, session); }
         catch (cleanupError) { console.warn('Project code cleanup failed:', cleanupError); }
@@ -102,15 +101,9 @@ export default async function saveProgram(data) {
     } else {
       console.log(project.id, code)
       await putProjectCode(project.id, code, session);
-      const { data: updated, error: updateError } = await supabase.from('projects')
-        .update({
-          title,
-          code: codeMetadata,
-        })
-        .eq('id', project.id)
-        .eq('author_id', session.user.id)
-        .select('id')
-        .maybeSingle();
+      const { data: updated, error: updateError } = await apiPost("/api/post-proj-edit-reqauth", {
+        title, projectId: project.id, userId: session.user.id, codeMetadata
+      }, session);
       if (updateError) throw new Error(updateError.message);
       if (!updated) throw new Error('The program was saved, but its details could not be updated.');
     }

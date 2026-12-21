@@ -4,6 +4,10 @@ import { genericGet, genericPost } from "../lib/generic-api.js";
 
 const router = express.Router();
 
+router.post("/api/post-generate-upload-url-reqauth", genericPost(["kind", "type", "size"], ({ kind, type, size }, authToken) => authSupabase(authToken)
+  .functions.invoke('s3-upload-url', { body: { kind, contentType: type, size } })
+));
+
 router.get("/api/get-proj-info-reqauth", genericGet(["id"], ({ id }, authToken) => authSupabase(authToken)
   .from('projects')
   .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
@@ -102,6 +106,22 @@ router.post("/api/post-proj-discn-edit-reqauth", genericPost(["id", "body"], ({ 
   .from('project_comments')
   .update({ body })
   .eq('id', id)
+));
+
+router.post("/api/post-proj-create-reqauth", genericPost(["fields", "projectId", "userId", "codeMetadata"], ({ fields, projectId, userId, codeMetadata }, authToken) => authSupabase(authToken)
+  .from('projects')
+  .insert({ ...fields, id: projectId, author_id: userId, code: codeMetadata, is_published: false })
+  .select('id')
+  .single()
+));
+
+router.post("/api/post-proj-edit-reqauth", genericPost(["title", "projectId", "userId", "codeMetadata"], ({ title, projectId, userId, codeMetadata }, authToken) => authSupabase(authToken)
+  .from('projects')
+  .update({ title, code: codeMetadata })
+  .eq('id', projectId)
+  .eq('author_id', userId)
+  .select('id')
+  .maybeSingle()
 ));
 
 router.post("/api/post-proj-del-reqauth", genericPost(["projectId", "userId"], ({ projectId, userId }, authToken) => authSupabase(authToken)
