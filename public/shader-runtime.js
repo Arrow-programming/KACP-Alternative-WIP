@@ -22,6 +22,19 @@
   const bufferIndexByChannel = new Map(
     bufferPasses.map((pass, index) => [pass.channel, index]),
   );
+  const bufferOptions = new Map();
+  const defaultBufferOptions = { filter: 'linear', mipmap: false, wrap: 'clamp' };
+  function normalizeBufferOptions(options) {
+    if (!options || typeof options !== 'object') options = {};
+    return {
+      filter: options.filter === 'nearest' ? 'nearest' : 'linear',
+      mipmap: options.mipmap === true,
+      wrap: ['repeat', 'mirror'].includes(options.wrap) ? options.wrap : 'clamp',
+    };
+  }
+  for (const pass of bufferPasses) {
+    bufferOptions.set(pass.file, normalizeBufferOptions(window.shaderBufferOptions?.[pass.file]));
+  }
   const allPasses = [...bufferPasses, { name: 'Image', file: 'image.glsl' }];
   let bufferTargets = bufferPasses.map(() => ({ read: null, write: null }));
   const vertexSource = `#version 300 es
@@ -172,7 +185,30 @@ void main() {
     });
   }
 
-  function createTarget(width, height) {
+  function applyTargetOptions(texture, options) {
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MIN_FILTER,
+      options.mipmap
+        ? options.filter === 'nearest' ? gl.NEAREST_MIPMAP_NEAREST : gl.LINEAR_MIPMAP_LINEAR
+        : options.filter === 'nearest' ? gl.NEAREST : gl.LINEAR,
+    );
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MAG_FILTER,
+      options.filter === 'nearest' ? gl.NEAREST : gl.LINEAR,
+    );
+    const wrap = options.wrap === 'repeat'
+      ? gl.REPEAT
+      : options.wrap === 'mirror'
+        ? gl.MIRRORED_REPEAT
+        : gl.CLAMP_TO_EDGE;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+  }
+
+  function createTarget(width, height, options) {
     const texture = gl.createTexture();
     const framebuffer = gl.createFramebuffer();
     if (!texture || !framebuffer) {
@@ -181,13 +217,9 @@ void main() {
       throw new Error('Could not allocate a buffer pass target.');
     }
 
-    //Allow user edit of these later!  Bearkirb don't forget.
+    //Allow user edit of these later: Resolved.  ACtually remembered to edit lol
     try {
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      applyTargetOptions(texture, options);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
 
       gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
@@ -219,13 +251,20 @@ void main() {
   function createBufferTargets(width, height) {
     const targetsList = [];
     try {
-      for (let index = 0; index < bufferPasses.length; index += 1) {
+      for (const pass of bufferPasses) {
+        const options = bufferOptions.get(pass.file) ?? defaultBufferOptions;
         const targets = { read: null, write: null };
         targetsList.push(targets);
-        targets.read = createTarget(width, height);
-        targets.write = createTarget(width, height);
+        targets.read = createTarget(width, height, options);
+        targets.write = createTarget(width, height, options);
         clearTarget(targets.read, width, height);
         clearTarget(targets.write, width, height);
+        if (options.mipmap) {
+          gl.bindTexture(gl.TEXTURE_2D, targets.read.texture);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.bindTexture(gl.TEXTURE_2D, targets.write.texture);
+          gl.generateMipmap(gl.TEXTURE_2D);
+        }
       }
       return targetsList;
     } catch (error) {
@@ -263,6 +302,12 @@ void main() {
     canvas.width = width;
     canvas.height = height;
     resizeTargets();
+    hasRenderedFrame = false;
+  }
+
+  function handleCanvasResize() {
+    resizeCanvas();
+    if (ready && paused && !hasRenderedFrame) scheduleRender();
   }
 
   let pointerX = 0;
@@ -344,6 +389,11 @@ void main() {
       drawPass(programs[index], bufferTargets[index].write, previousBufferTextures, time, deltaTime);
     });
 
+    bufferPasses.forEach((pass, index) => {
+      if (!bufferOptions.get(pass.file)?.mipmap) return;
+      gl.bindTexture(gl.TEXTURE_2D, currentBufferTextures[index]);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    });
     drawPass(programs[programs.length - 1], null, currentBufferTextures, time, deltaTime);
 
     for (const targets of bufferTargets) {
@@ -359,9 +409,64 @@ void main() {
   let renderAnimationFrame = null;
   let capturing = false;
   let ready = false;
+  let paused = false;
+  let pausedElapsedTime = 0;
+  let hasRenderedFrame = false;
 
+  //Modified this section to be more functional when used with dynamic pausing and such.
+  function scheduleRender() {
+    if (renderAnimationFrame && animationFrameId === null) {
+      animationFrameId = requestAnimationFrame(renderAnimationFrame);
+    }
+  }
+
+  function resetShader() {
+    if (paused && animationFrameId !== null) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
+    frameCount = 0;
+    startTime = null;
+    previousTime = null;
+    pausedElapsedTime = 0;
+    bufferTargets.forEach((targets, index) => {
+      const pass = bufferPasses[index];
+      clearTarget(targets.read, canvas.width, canvas.height);
+      clearTarget(targets.write, canvas.width, canvas.height);
+      if (bufferOptions.get(pass.file)?.mipmap) {
+        gl.bindTexture(gl.TEXTURE_2D, targets.read.texture);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, targets.write.texture);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      }
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (paused && ready) {
+      drawFrame(0, 0);
+      hasRenderedFrame = true;
+    }
+  }
+
+  function updateBufferOptions(options) {
+    if (!options || typeof options !== 'object') return;
+    for (const [index, pass] of bufferPasses.entries()) {
+      if (!Object.prototype.hasOwnProperty.call(options, pass.file)) continue;
+      const normalized = normalizeBufferOptions(options[pass.file]);
+      bufferOptions.set(pass.file, normalized);
+      const targets = bufferTargets[index];
+      if (!targets) continue;
+      for (const target of [targets.read, targets.write]) {
+        applyTargetOptions(target.texture, normalized);
+        if (normalized.mipmap) gl.generateMipmap(gl.TEXTURE_2D);
+      }
+    }
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+
+  //cleanup thoroughness
   function releaseResources() {
     if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
     deleteBufferTargets(bufferTargets);
     bufferTargets = [];
     assetTextures.forEach(texture => gl.deleteTexture(texture));
@@ -459,17 +564,43 @@ void main() {
       canvas.height = savedCanvasSize.height;
       bufferTargets = savedTargets;
       targetsInitialized = true;
+      hasRenderedFrame = false;
       frameCount = savedClock.frameCount;
       startTime = savedClock.startTime;
       previousTime = null;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       capturing = false;
-      if (renderAnimationFrame) animationFrameId = requestAnimationFrame(renderAnimationFrame);
+      scheduleRender();
     }
   }
 
   window.addEventListener('message', event => {
-    if (event.source !== window.parent || event.data?.type !== 'kacl:capture-shader') return;
+    if (event.source !== window.parent) return;
+    if (event.data?.type === 'kacl:shader-buffer-options') {
+      updateBufferOptions(event.data.options);
+      return;
+    }
+    if (event.data?.type === 'kacl:shader-reset') {
+      resetShader();
+      return;
+    }
+    if (event.data?.type === 'kacl:shader-playback') {
+      if (event.data.paused === true && !paused) {
+        pausedElapsedTime = startTime === null
+          ? 0
+          : Math.max(0, (performance.now() - startTime) / 1000);
+        paused = true;
+        //better handling this way
+        if (ready && !hasRenderedFrame) scheduleRender();
+      } else if (event.data.paused === false && paused) {
+        paused = false;
+        if (startTime !== null) startTime = performance.now() - pausedElapsedTime * 1000;
+        previousTime = null;
+        if (ready) scheduleRender();
+      }
+      return;
+    }
+    if (event.data?.type !== 'kacl:capture-shader') return;
     if (typeof event.data.requestId !== 'string') return;
     if (!ready) {
       window.parent.postMessage({
@@ -542,26 +673,33 @@ void main() {
 
     //Using modern flexing look at me!
     if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(resizeCanvas).observe(canvas);
+      new ResizeObserver(handleCanvasResize).observe(canvas);
     } else {
-      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('resize', handleCanvasResize);
     }
 
     renderAnimationFrame = timestamp => {
+      animationFrameId = null;
       if (capturing) return;
       resizeCanvas();
       if (startTime === null) startTime = timestamp;
       //Hopefully airtight time calcs compared to shadertoy's weird startup behavior.
-      const time = (timestamp - startTime) / 1000;
-      const deltaTime = previousTime === null ? 0 : (timestamp - previousTime) / 1000;
+      const time = paused ? pausedElapsedTime : (timestamp - startTime) / 1000;
+      const deltaTime = paused || previousTime === null ? 0 : (timestamp - previousTime) / 1000;
       previousTime = timestamp;
 
       drawFrame(time, deltaTime);
       frameCount += 1;
-      animationFrameId = requestAnimationFrame(renderAnimationFrame);
+      hasRenderedFrame = true;
+      //Handle paused time correctly this time to preserve edit pause.
+      if (paused) {
+        pausedElapsedTime = time;
+        return;
+      }
+      scheduleRender();
     };
     ready = true;
-    animationFrameId = requestAnimationFrame(renderAnimationFrame);
+    scheduleRender();
   }
 
   //light this candle
