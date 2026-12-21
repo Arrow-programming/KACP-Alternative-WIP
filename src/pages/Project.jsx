@@ -724,7 +724,7 @@ export default function Project() {
     const canvasHeight = Number(settingCanvasHeight);
     setSettingSaving(true);
     setSettingError('');
-
+    console.log(settingTag);
     try {
       const savedSettings = await saveProjectSettings(supabase, project, session, {
         title,
