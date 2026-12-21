@@ -198,7 +198,7 @@ export default function Profile() {
     );
   }
 
-  const isOwnProfile = false;//(session?.user.id === profile.id) || true;
+  const isOwnProfile = session?.user.id === profile.id;
   const visibleProjects = projectTab === 'published'
     ? projects.filter(project => project.is_published)
     : projectTab === 'unpublished'
