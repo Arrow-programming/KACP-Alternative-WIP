@@ -7,11 +7,11 @@ import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
 import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
-import AuthPage from './pages/auth-pages/AuthPage';
+import AuthPage from './pages/AuthPage';
 import EditorShader from './pages/EditorShader';
 import Subscriptions from './pages/Subscriptions';
 import Project from './pages/Project';
-import Profile from './pages/Profile';
+import Profile from './pages/profile/main';
 import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
 import ModCenter from './pages/ModCenter'
