@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const MAX_THUMBNAIL_LENGTH = 300_000;
 const MAX_PROGRAM_STORAGE_LENGTH = 32_000;
@@ -35,6 +35,8 @@ const SandboxPreview = forwardRef(function SandboxPreview(
     viewportHeight = 480,
     projectId,
     viewerId,
+    shaderBufferOptions,
+    shaderPaused = false,
   },
   ref,
 ) {
@@ -193,6 +195,25 @@ window.addEventListener('message', async event => {
   const isSingleFile = format === 'single';
   const doc = isSingleFile ? addToHead(source, storageScript) : `<!doctype html><html><head>${storageScript}<style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`;
+  const [previewDoc, setPreviewDoc] = useState(doc);
+
+  useLayoutEffect(() => {
+    if (!shaderPaused) setPreviewDoc(doc);
+  }, [doc, shaderPaused]);
+
+  useEffect(() => {
+    const frame = previewFrameRef.current;
+    if (!frame) return undefined;
+    const syncShaderState = () => {
+      const target = frame.contentWindow;
+      if (!target) return;
+      target.postMessage({ type: 'kacl:shader-buffer-options', options: shaderBufferOptions }, '*');
+      target.postMessage({ type: 'kacl:shader-playback', paused: shaderPaused }, '*');
+    };
+    frame.addEventListener('load', syncShaderState);
+    syncShaderState();
+    return () => frame.removeEventListener('load', syncShaderState);
+  }, [doc, shaderBufferOptions, shaderPaused]);
 
   useImperativeHandle(ref, () => ({
     async enterFullscreen() {
@@ -244,6 +265,11 @@ window.addEventListener('message', async event => {
         window.addEventListener('message', onMessage);
         target.postMessage({ type: 'kacl:capture-shader', requestId, ...options }, '*');
       });
+    },
+    resetShader() {
+      const target = previewFrameRef.current?.contentWindow;
+      if (!target) throw new Error('Shader preview is unavailable.');
+      target.postMessage({ type: 'kacl:shader-reset' }, '*');
     },
     async captureThumbnail() {
       if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.');
@@ -334,7 +360,7 @@ window.addEventListener('message', async event => {
       ref={previewFrameRef}
       title="Project preview"
       sandbox="allow-scripts"
-      srcDoc={doc}
+      srcDoc={previewDoc}
       style={{
         width: fullscreenFallback ? '100vw' : scaleCanvasToFit ? '100%' : viewportWidth,
         height: fullscreenFallback ? '100dvh' : scaleCanvasToFit ? '100%' : viewportHeight,
