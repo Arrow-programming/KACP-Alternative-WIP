@@ -27,6 +27,49 @@ function formatTimeAgo(value) {
   return 'just now';
 }
 
+//Wrap the text between two symbols and this parses it for formatting.
+//Does not support nested formatting, but does support escaping with a backslash.
+function parseFormatting(text) {
+  //All the different text formatting symbols and their corresponding HTML tags.
+    let delineations = {
+      '*': 'strong',
+      '_': 'em',
+      '`': 'code',
+      '~': 's',
+      '|': 'span'
+    }
+
+    //Split string into fragments with tags.
+    let fragments = [];
+    let lastIndex = 0;
+
+    for(let index = 0; index < text.length; index++) {
+      let char = text[index];
+      //If we have a backslash, remove it, and then ignore following character.
+      if(char === '\\'){
+        console.log(text);
+        text = text.slice(0, index) + text.slice(index + 1);
+        continue;  
+      }
+      if(delineations[char]) {
+        fragments.push(text.substring(lastIndex, index));
+        lastIndex = index;
+
+        //Find where the next instance of the char is.
+        let endIndex = text.indexOf(char, index + 1);
+        if(endIndex !== -1) {
+          let innerText = text.substring(index + 1, endIndex);
+          let TagName = delineations[char];
+          fragments.push( <TagName key = {index}>{innerText}</TagName> );
+          index = endIndex;
+          lastIndex = index + 1;
+        }
+      }
+    }
+    fragments.push(text.substring(lastIndex, text.length));
+    return fragments;
+}
+
 export default function Comment({
   currentProfile,
   profile,
@@ -150,7 +193,7 @@ export default function Comment({
         )}
         {!isForm && editingCommentId !== comment?.id &&
           <div>
-            <p className="comment-body"><MentionText body={comment.body} /></p>
+            <p className="comment-body"><MentionText body="" />{ parseFormatting(comment.body) }  </p>
             <div className="comment-actions">
               {level < 5 && <button className="comment-action" onClick={() => onReply(rootComment)}>Comment</button>}
               {comment.replies?.length > 0 && (
