@@ -42,6 +42,23 @@ router.get("/api/get-own-projs-for-profile-reqauth", genericGet(["id"], ({ id },
   .order('created_at', { ascending: false })
 ));
 
+router.get("/api/get-contrib-projs-for-profile-reqauth", genericGet(["id"], async ({ id }, authToken) => authSupabase(authToken)
+  .from('project_contributors')
+  .select('project_id')
+  .eq('user_id', id)
+  .order('created_at', { ascending: false })
+));
+
+router.get("/api/get-contrib-projs-info-reqauth", genericGet(["ids"], async ({ ids, sameUser }, authToken) => {
+  const query = authSupabase(authToken)
+    .from('projects')
+    .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+    .in('id', JSON.parse(ids))
+    .order('created_at', { ascending: false });
+  
+  return sameUser ? query : query.eq('is_published', true);
+}));
+
 router.get("/api/get-own-favd-projs-reqauth", genericGet(["id"], ({ id }, authToken) => authSupabase(authToken)
   .from('project_favorites')
   .select('project_id')

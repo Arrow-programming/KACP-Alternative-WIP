@@ -1,7 +1,8 @@
 import { getCanvasDimension } from './canvasDimensions';
 import { putProjectCode, storedCodeMetadata } from './project-storage';
+import { apiPost } from './api';
 
-export async function saveProjectSettings(client, project, session, settings) {
+export async function saveProjectSettings(project, session, settings) {
   const isStored = project.code_storage === 'spektor';
   const dimensionsChanged = getCanvasDimension(project.canvas_width ?? project.code?.canvasWidth) !== settings.canvas_width
     || getCanvasDimension(project.canvas_height ?? project.code?.canvasHeight) !== settings.canvas_height;
@@ -16,18 +17,15 @@ export async function saveProjectSettings(client, project, session, settings) {
 
   if (shouldUploadCode) await putProjectCode(project.id, updatedCode, session);
 
-  const update = {
+  const codeMetadata = isStored ? null : storedCodeMetadata(updatedCode);
+  const { data, error } = await apiPost('/api/post-proj-settings-reqauth', {
     title: settings.title,
-    is_published: settings.is_published,
-  };
-  if (!isStored) update.code = storedCodeMetadata(updatedCode);
-
-  const { data, error } = await client.from('projects')
-    .update(update)
-    .eq('id', project.id)
-    .eq('author_id', session.user.id)
-    .select('id,title,is_published')
-    .maybeSingle();
+    isPublished: settings.is_published,
+    tag: settings.tag,
+    projectId: project.id,
+    userId: session.user.id,
+    codeMetadata,
+  }, session);
 
   if (error) throw new Error(error.message);
   if (!data) throw new Error('The project settings could not be saved.');

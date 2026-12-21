@@ -6,7 +6,7 @@ import { useAuth } from '../lib/AuthContext'
 import pencil from '../assets/pencil.png';
 import { apiGet, apiPost } from '../lib/api';
 
-function SubscriberIcon({isOwnProfile, subscribers}) {
+function SubscriberIcon({ isOwnProfile, subscribers }) {
   return (<div className='profile-subscribers'>
     <span className='material-symbols-outlined'>group</span>
     <span className='subscribers-count'>{subscribers}</span>
@@ -151,11 +151,7 @@ export default function Profile() {
           setStarredProjects([]);
         }
 
-        const { data: contributorRows, error: contributorRowsError } = await supabase
-          .from('project_contributors')
-          .select('project_id')
-          .eq('user_id', id)
-          .order('created_at', { ascending: false });
+        const { data: contributorRows, error: contributorRowsError } = await apiGet("/api/get-contrib-projs-for-profile-reqauth", { id }, session);
 
         if (!active) return;
         if (contributorRowsError) {
@@ -166,17 +162,10 @@ export default function Profile() {
           if (contributedIds.length === 0) {
             setContributingProjects([]);
           } else {
-            let contributedQuery = supabase
-              .from('projects')
-              .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
-              .in('id', contributedIds)
-              .order('created_at', { ascending: false });
-
-            if (session?.user.id !== id) {
-              contributedQuery = contributedQuery.eq('is_published', true);
-            }
-
-            const { data: contributedProjects, error: contributedProjectsError } = await contributedQuery;
+            const { data: contributedProjects, error: contributedProjectsError }
+              = await apiGet("/api/get-contrib-projs-info-reqauth", {
+                ids: JSON.stringify(contributedIds), sameUser: session?.user.id === id
+              }, session);
             if (!active) return;
             if (contributedProjectsError) {
               loadError = contributedProjectsError.message;
@@ -254,26 +243,26 @@ export default function Profile() {
             <h2>Programs</h2>
           </div>
           {isOwnProfile && (
-          <div className="profile-project-tabs" role="tablist" aria-label="Program visibility">
-            <button
-              type="button"
-              className={`profile-project-tab${projectTab === 'all' ? ' is-active' : ''}`}
-              role="tab"
-              aria-selected={projectTab === 'all'}
-              onClick={() => setProjectTab('all')}
-            >
-              All
-            </button>
-            <button
-              type="button"
-              className={`profile-project-tab${projectTab === 'published' ? ' is-active' : ''}`}
-              role="tab"
-              aria-selected={projectTab === 'published'}
-              onClick={() => setProjectTab('published')}
-            >
-              Published
-            </button>
-            
+            <div className="profile-project-tabs" role="tablist" aria-label="Program visibility">
+              <button
+                type="button"
+                className={`profile-project-tab${projectTab === 'all' ? ' is-active' : ''}`}
+                role="tab"
+                aria-selected={projectTab === 'all'}
+                onClick={() => setProjectTab('all')}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                className={`profile-project-tab${projectTab === 'published' ? ' is-active' : ''}`}
+                role="tab"
+                aria-selected={projectTab === 'published'}
+                onClick={() => setProjectTab('published')}
+              >
+                Published
+              </button>
+
               <button
                 type="button"
                 className={`profile-project-tab${projectTab === 'unpublished' ? ' is-active' : ''}`}
@@ -283,16 +272,16 @@ export default function Profile() {
               >
                 Unpublished
               </button>
-            <button
-              type="button"
-              className={`profile-project-tab${projectTab === 'starred' ? ' is-active' : ''}`}
-              role="tab"
-              aria-selected={projectTab === 'starred'}
-              onClick={() => setProjectTab('starred')}
-            >
-              Starred
-            </button>
-          </div>
+              <button
+                type="button"
+                className={`profile-project-tab${projectTab === 'starred' ? ' is-active' : ''}`}
+                role="tab"
+                aria-selected={projectTab === 'starred'}
+                onClick={() => setProjectTab('starred')}
+              >
+                Starred
+              </button>
+            </div>
           )}
           {visibleProjects.length === 0
             ? <p className="state-message" role="tabpanel">{emptyProjectMessage}</p>

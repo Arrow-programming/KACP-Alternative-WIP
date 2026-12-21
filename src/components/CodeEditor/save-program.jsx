@@ -5,7 +5,6 @@ import { apiPost } from '../../lib/api';
 export default async function saveProgram(data) {
   const session = data.session;
   const project = data.project;
-  const supabase = data.supabase;
 
   const editorReady = data.editorReady;
   const previewRef = data.previewRef;

@@ -15,6 +15,40 @@ router.get("/api/get-proj-info-reqauth", genericGet(["id"], ({ id }, authToken) 
   .maybeSingle()
 ));
 
+router.get("/api/get-proj-contribs-reqauth", genericGet(["projectId"], ({ projectId }, authToken) => authSupabase(authToken)
+  .from('project_contributors')
+  .select('user_id,profiles(id,username,avatar_url)')
+  .eq('project_id', projectId)
+  .order('created_at', { ascending: true })
+));
+
+router.get("/api/get-profile-for-contrib-invite", genericGet(["username"], ({ username }) => supabase
+  .from('profiles')
+  .select('id,username,avatar_url')
+  .ilike('username', username)
+  .maybeSingle()
+));
+
+router.post("/api/post-contrib-invite-reqauth", genericPost(["recipientId", "actorId", "projectId"], ({ recipientId, actorId, projectId }, authToken) => {
+  const result = authSupabase(authToken)
+    .from('project_notifications')
+    .insert({
+      recipient_id: recipientId,
+      actor_id: actorId,
+      project_id: projectId,
+      comment_id: null,
+      notification_type: 'contributor_invite',
+    });
+  return result;
+}));
+
+router.post("/api/post-remove-proj-contrib-reqauth", genericPost(["projectId", "userId"], ({ projectId, userId }, authToken) => authSupabase(authToken)
+  .from('project_contributors')
+  .delete()
+  .eq('project_id', projectId)
+  .eq('user_id', userId)
+));
+
 router.get("/api/get-proj-info-spinoffs", genericGet(["id"], ({ id }) => supabase
   .from('projects')
   .select('id,title,author_id,created_at,thumbnail:code->>thumbnail,profiles(username)')
@@ -114,6 +148,19 @@ router.post("/api/post-proj-create-reqauth", genericPost(["fields", "projectId",
   .select('id')
   .single()
 ));
+
+router.post("/api/post-proj-settings-reqauth", genericPost(["title", "isPublished", "tag", "projectId", "userId", "codeMetadata"], ({ title, isPublished, tag, projectId, userId, codeMetadata }, authToken) => {
+  const update = { title, is_published: isPublished, tags: tag };
+  if (codeMetadata !== null) update.code = codeMetadata;
+
+  return authSupabase(authToken)
+    .from('projects')
+    .update(update)
+    .eq('id', projectId)
+    .eq('author_id', userId)
+    .select('id,title,is_published')
+    .maybeSingle();
+}));
 
 router.post("/api/post-proj-edit-reqauth", genericPost(["title", "projectId", "userId", "codeMetadata"], ({ title, projectId, userId, codeMetadata }, authToken) => authSupabase(authToken)
   .from('projects')

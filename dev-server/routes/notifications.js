@@ -37,6 +37,21 @@ router.get("/api/get-discns-for-notifs", genericGet(["ids"], ({ ids }) => supaba
   .in('id', JSON.parse(ids))
 ));
 
+router.get("/api/get-own-contrib-projects-for-notifs-reqauth", genericGet(["userId", "projectIds"], ({ userId, projectIds }, authToken) => authSupabase(authToken)
+  .from('project_contributors')
+  .select('project_id')
+  .eq('user_id', userId)
+  .in('project_id', JSON.parse(projectIds))
+));
+
+router.post("/api/post-contrib-invite-accept-reqauth", genericPost(["projectId", "userId"], async ({ projectId, userId }, authToken) => {
+  const result = await authSupabase(authToken)
+    .from('project_contributors')
+    .insert({ project_id: projectId, user_id: userId });
+  if (result.error?.code === '23505') return { data: null, error: null };
+  return result;
+}));
+
 router.post("/api/post-own-notif-read-reqauth", genericPost(["id", "readAt"], ({ id, readAt }, authToken) => authSupabase(authToken)
   .from('project_notifications')
   .update({ read_at: readAt })

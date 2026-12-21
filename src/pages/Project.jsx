@@ -170,12 +170,7 @@ export default function Project() {
     const timer = window.setTimeout(async () => {
       try {
         const pattern = query.replace(/[\\%_]/g, '\\$&');
-        const { data, error } = await supabase
-          .from('profiles')
-          .select('id,username,avatar_url')
-          .ilike('username', `${pattern}%`)
-          .order('username')
-          .limit(8);
+        const { data, error } = await apiGet('/api/get-profiles-uname-like', { pattern: `${pattern}%`, limit: 8 });
 
         if (active) setContributorSuggestions(error ? [] : data ?? []);
       } catch {
@@ -555,11 +550,7 @@ export default function Project() {
     setCollabStatus('');
     setCollabOpen(true);
 
-    const { data, error } = await supabase
-      .from('project_contributors')
-      .select('user_id,profiles(id,username,avatar_url)')
-      .eq('project_id', project.id)
-      .order('created_at', { ascending: true });
+    const { data, error } = await apiGet('/api/get-proj-contribs-reqauth', { projectId: project.id }, session);
 
     if (error) {
       setCollabError(error.message);
@@ -591,11 +582,7 @@ export default function Project() {
 
     try {
       const pattern = username.replace(/[\\%_]/g, '\\$&');
-      const { data: profile, error: profileError } = await supabase
-        .from('profiles')
-        .select('id,username,avatar_url')
-        .ilike('username', pattern)
-        .maybeSingle();
+      const { data: profile, error: profileError } = await apiGet('/api/get-profile-for-contrib-invite', { username: pattern });
 
       if (profileError) throw new Error(profileError.message);
       if (!profile) throw new Error(`No user named @${username} was found.`);
@@ -604,15 +591,11 @@ export default function Project() {
         throw new Error(`@${profile.username} is already a contributor.`);
       }
 
-      const { error: inviteError } = await supabase
-        .from('project_notifications')
-        .insert({
-          recipient_id: profile.id,
-          actor_id: currentUserId,
-          project_id: project.id,
-          comment_id: null,
-          notification_type: 'contributor_invite',
-        });
+      const { error: inviteError } = await apiPost('/api/post-contrib-invite-reqauth', {
+        recipientId: profile.id,
+        actorId: currentUserId,
+        projectId: project.id,
+      }, session);
 
       if (inviteError) {
         if (inviteError.code === '23505') throw new Error(`@${profile.username} already has a pending invitation.`);
@@ -634,11 +617,10 @@ export default function Project() {
     setCollabSaving(true);
     setCollabError('');
 
-    const { error } = await supabase
-      .from('project_contributors')
-      .delete()
-      .eq('project_id', project.id)
-      .eq('user_id', profileId);
+    const { error } = await apiPost('/api/post-remove-proj-contrib-reqauth', {
+      projectId: project.id,
+      userId: profileId,
+    }, session);
 
     if (error) {
       setCollabError(error.message);
@@ -681,7 +663,7 @@ export default function Project() {
     setSettingError('');
 
     try {
-      const savedSettings = await saveProjectSettings(supabase, project, session, {
+      const savedSettings = await saveProjectSettings(project, session, {
         title,
         is_published: settingPublished,
         canvas_width: canvasWidth,

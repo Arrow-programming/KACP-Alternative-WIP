@@ -13,7 +13,6 @@ import {
 import { getShaderPassStarter, SHADER_ASSETS } from '../../lib/shaderProject';
 
 import { useAuth } from '../../lib/AuthContext';
-import { supabase } from '../../lib/supabase';
 import { uploadDataUrl } from '../../lib/storage';
 import { getCanvasDimension } from '../../lib/canvasDimensions';
 
@@ -314,7 +313,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   function save(spinoff = false) {
     return saveProgram({
-      session, project, supabase,
+      session, project,
 
       previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
 

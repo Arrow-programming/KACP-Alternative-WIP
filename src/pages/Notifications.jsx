@@ -78,11 +78,10 @@ export default function Notifications() {
           .map(item => item.project_id))];
         let acceptedIds = [];
         if (inviteProjectIds.length > 0) {
-          const { data: memberships, error: membershipError } = await supabase
-            .from('project_contributors')
-            .select('project_id')
-            .eq('user_id', userId)
-            .in('project_id', inviteProjectIds);
+          const { data: memberships, error: membershipError } = await apiGet('/api/get-own-contrib-projects-for-notifs-reqauth', {
+            userId,
+            projectIds: JSON.stringify(inviteProjectIds)
+          }, session);
           if (membershipError) throw new Error(membershipError.message);
           acceptedIds = (memberships ?? []).map(membership => membership.project_id);
         }
@@ -149,21 +148,15 @@ export default function Notifications() {
 
     try {
       if (accept) {
-        const { error: insertError } = await supabase
-          .from('project_contributors')
-          .insert({ project_id: notification.project_id, user_id: userId });
-        if (insertError && insertError.code !== '23505') {
-          throw new Error(insertError.message);
-        }
+        const { error: insertError } = await apiPost('/api/post-contrib-invite-accept-reqauth', {
+          projectId: notification.project_id, userId
+        }, session);
+        if (insertError) throw new Error(insertError.message);
         setAcceptedProjectIds(items => [...new Set([...items, notification.project_id])]);
       }
 
       const readAt = new Date().toISOString();
-      const { error: readError } = await supabase
-        .from('project_notifications')
-        .update({ read_at: readAt })
-        .eq('id', notification.id)
-        .eq('recipient_id', userId);
+      const { error: readError } = await apiPost('/api/post-own-notif-read-reqauth', { id: notification.id, readAt }, session);
       if (readError) throw new Error(readError.message);
 
       setNotifications(items => items.map(item => item.id === notification.id
