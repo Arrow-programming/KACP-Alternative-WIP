@@ -1169,7 +1169,8 @@
   font-style: italic;
 }
 
-.close-flag-form {
+.close-flag-form,
+.close-resolve-form {
   border-radius: 100%;
   border: var(--dark-subtle) 1px solid;
 
@@ -1188,6 +1189,7 @@
 
   cursor: pointer;
 }
-.close-flag-form:hover {
+.close-flag-form:hover,
+.close-resolve-form:hover {
   background-color: var(--dark-mint-glow)
 }
