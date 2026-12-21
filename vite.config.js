@@ -27,15 +27,23 @@ export default defineConfig({
   server: {
     proxy: {
       '/__project-storage': {
-        target: 'https://storage.64-130-34-143.sslip.io',
+        target: 'https://storage.clovercode.org',
         changeOrigin: true,
         rewrite: path => path.replace(/^\/__project-storage/, ''),
         configure(proxy) {
           proxy.on('proxyReq', proxyReq => proxyReq.removeHeader('origin'));
         },
       },
-      '/__s3-upload': {
+      '/__s3-upload-legacy': {
         target: 'https://storage.64-130-34-143.sslip.io',
+        changeOrigin: true,
+        rewrite: path => path.replace(/^\/__s3-upload-legacy/, ''),
+        configure(proxy) {
+          proxy.on('proxyReq', proxyReq => proxyReq.removeHeader('origin'));
+        },
+      },
+      '/__s3-upload': {
+        target: 'https://storage.clovercode.org',
         changeOrigin: true,
         rewrite: path => path.replace(/^\/__s3-upload/, ''),
         configure(proxy) {

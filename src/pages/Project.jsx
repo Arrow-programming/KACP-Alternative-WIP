@@ -11,6 +11,7 @@ import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
 import FlagButton from '../components/FlagButton'
 import FlagForm from '../components/FlagForm'
+import ProfileAvatar from '../components/ProfileAvatar';
 import {
   getCanvasDimension,
   isValidCanvasDimension,
@@ -52,6 +53,21 @@ function buildThreads(comments) {
     else root.replies.push(comment);
   }
 
+  function containsPinned(comment) {
+    return comment.is_pinned || comment.replies.some(containsPinned);
+  }
+
+  function sortReplies(comment) {
+    comment.replies.sort((left, right) => {
+      const leftPinned = containsPinned(left);
+      const rightPinned = containsPinned(right);
+      if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
+      return new Date(right.created_at).getTime() - new Date(left.created_at).getTime();
+    });
+    comment.replies.forEach(sortReplies);
+  }
+
+  roots.forEach(sortReplies);
   return roots;
 }
 
@@ -108,6 +124,7 @@ export default function Project() {
   const [editingCommentId, setEditingCommentId] = useState('');
   const [editingCommentText, setEditingCommentText] = useState('');
   const [submittingEdit, setSubmittingEdit] = useState(false);
+  const [pendingPinId, setPendingPinId] = useState('');
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
@@ -121,6 +138,8 @@ export default function Project() {
   const [collabOpen, setCollabOpen] = useState(false);
   const [contributorUsername, setContributorUsername] = useState('');
   const [contributorSuggestions, setContributorSuggestions] = useState([]);
+  const [contributorSuggestionIndex, setContributorSuggestionIndex] = useState(0);
+  const [contributorLookupError, setContributorLookupError] = useState('');
   const [contributors, setContributors] = useState([]);
   const [collabSaving, setCollabSaving] = useState(false);
   const [collabError, setCollabError] = useState('');
@@ -146,6 +165,8 @@ export default function Project() {
   const discussionError = discussionActionError || discussionLoadError;
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator);
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : '';
+  const isProjectOwner = Boolean(currentUserId && project?.author_id === currentUserId);
+  const canPinComments = isProjectOwner;
 
   const profile = useProfileStatus(session?.user?.id);
 
@@ -164,7 +185,6 @@ export default function Project() {
   useEffect(() => {
     const query = contributorUsername.trim().replace(/^@/, '');
     if (!collabOpen || query.length === 0) {
-      setContributorSuggestions([]);
       return;
     }
 
@@ -179,9 +199,22 @@ export default function Project() {
           .order('username')
           .limit(8);
 
-        if (active) setContributorSuggestions(error ? [] : data ?? []);
+          if (active) {
+            const unavailableIds = new Set([
+              project.author_id,
+              ...contributors.map(contributor => contributor.id),
+            ]);
+            setContributorSuggestions(error
+              ? []
+              : (data ?? []).filter(profile => !unavailableIds.has(profile.id)));
+            setContributorLookupError(error?.message ?? '');
+            setContributorSuggestionIndex(0);
+          }
       } catch {
-        if (active) setContributorSuggestions([]);
+          if (active) {
+            setContributorSuggestions([]);
+            setContributorLookupError('Could not load username suggestions.');
+          }
       }
     }, 120);
 
@@ -189,7 +222,7 @@ export default function Project() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [collabOpen, contributorUsername]);
+  }, [collabOpen, contributorUsername, contributors, project?.author_id]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -277,7 +310,7 @@ export default function Project() {
     let active = true;
 
     let query = supabase.from('project_comments')
-      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
+      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,is_pinned,pinned_at,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
       .eq('project_id', projectId);
     query = discussionTab === 'tips_thanks'
       ? query.in('category', ['tips', 'thanks'])
@@ -560,6 +593,29 @@ export default function Project() {
     }
   }
 
+  async function toggleCommentPin(comment) {
+    if (!canPinComments) return;
+
+    setPendingPinId(comment.id);
+    setDiscussionActionError('');
+    try {
+      const { error: pinError } = await supabase.rpc('set_project_comment_pin', {
+        p_comment_id: comment.id,
+        p_is_pinned: !comment.is_pinned,
+      });
+
+      if (pinError) {
+        setDiscussionActionError(pinError.message);
+      } else {
+        setDiscussionRefresh(version => version + 1);
+      }
+    } catch (pinError) {
+      setDiscussionActionError(pinError instanceof Error ? pinError.message : String(pinError));
+    } finally {
+      setPendingPinId('');
+    }
+  }
+
   function replyToComment(comment) {
     if (!session) {
       void startDiscussionSignIn();
@@ -619,7 +675,34 @@ export default function Project() {
   }
 
   function closeCollab() {
-    if (!collabSaving) setCollabOpen(false);
+    if (!collabSaving) {
+      setCollabOpen(false);
+      setContributorSuggestions([]);
+      setContributorLookupError('');
+    }
+  }
+
+  function chooseContributor(profile) {
+    setContributorUsername(`@${profile.username}`);
+    setContributorSuggestions([]);
+  }
+
+  function handleContributorKeyDown(event) {
+    if (!contributorSuggestions.length) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setContributorSuggestionIndex(index => (index + 1) % contributorSuggestions.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setContributorSuggestionIndex(index =>
+        (index + contributorSuggestions.length - 1) % contributorSuggestions.length);
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
+      event.preventDefault();
+      chooseContributor(contributorSuggestions[contributorSuggestionIndex]);
+    } else if (event.key === 'Escape') {
+      setContributorSuggestions([]);
+    }
   }
 
   async function addContributor(event) {
@@ -676,7 +759,8 @@ export default function Project() {
 
   async function removeContributor(profileId) {
     if (!session) return;
-    if (profileId !== currentUserId) return;
+    const isOwner = currentUserId === project.author_id;
+    if (!isOwner && profileId !== currentUserId) return;
     setCollabSaving(true);
     setCollabError('');
 
@@ -697,6 +781,8 @@ export default function Project() {
       } : current);
       if (profileId === currentUserId) {
         setCollabStatus('You are no longer a contributor to this project.');
+      } else {
+        setCollabStatus('Contributor removed.');
       }
     }
     setCollabSaving(false);
@@ -785,7 +871,13 @@ export default function Project() {
   }
 
   const threads = buildThreads(comments);
+  const containsPinnedComment = comment => (
+    comment.is_pinned || comment.replies.some(containsPinnedComment)
+  );
   const sortedThreads = [...threads].sort((left, right) => {
+    const leftPinned = containsPinnedComment(left);
+    const rightPinned = containsPinnedComment(right);
+    if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
     const leftTime = new Date(left.created_at).getTime();
     const rightTime = new Date(right.created_at).getTime();
     if (commentSort === 'top') {
@@ -857,7 +949,12 @@ export default function Project() {
                         id="project-collab-username"
                         type="text"
                         value={contributorUsername}
-                        onChange={event => setContributorUsername(event.target.value)}
+                        onChange={event => {
+                          setContributorUsername(event.target.value);
+                          setContributorSuggestions([]);
+                          setContributorLookupError('');
+                        }}
+                        onKeyDown={handleContributorKeyDown}
                         placeholder="@username"
                         autoComplete="off"
                         disabled={collabSaving}
@@ -866,21 +963,26 @@ export default function Project() {
                         {collabSaving ? 'Adding…' : 'Add'}
                       </button>
                     </div>
+                    {contributorLookupError && (
+                      <p className="project-settings-error" role="alert">
+                        Couldn’t load username suggestions: {contributorLookupError}
+                      </p>
+                    )}
                     {contributorSuggestions.length > 0 && (
                       <div className="project-collab-suggestions" role="listbox" aria-label="Username suggestions">
-                        {contributorSuggestions.map(profile => (
+                        {contributorSuggestions.map((profile, index) => (
                           <button
-                            className="project-collab-suggestion"
+                            aria-selected={index === contributorSuggestionIndex}
+                            className={`project-collab-suggestion${index === contributorSuggestionIndex ? ' is-active' : ''}`}
                             type="button"
                             role="option"
                             key={profile.id}
                             onMouseDown={event => event.preventDefault()}
-                            onClick={() => {
-                              setContributorUsername(profile.username);
-                              setContributorSuggestions([]);
-                            }}
+                            onMouseEnter={() => setContributorSuggestionIndex(index)}
+                            onClick={() => chooseContributor(profile)}
                           >
-                            @{profile.username}
+                            <ProfileAvatar avatarUrl={profile.avatar_url} size="small" />
+                            <span>@{profile.username}</span>
                           </button>
                         ))}
                       </div>
@@ -898,15 +1000,15 @@ export default function Project() {
                 ) : contributors.map(contributor => (
                   <div className="project-collab-person" key={contributor.id}>
                     <span>@{contributor.username || 'member'}</span>
-                    {contributor.id === currentUserId && (
+                    {(currentUserId === project.author_id || contributor.id === currentUserId) && (
                       <button
                         className="discrete-btn project-collab-remove"
                         type="button"
                         onClick={() => removeContributor(contributor.id)}
                         disabled={collabSaving}
-                        aria-label="Leave this project"
+                        aria-label={currentUserId === project.author_id ? `Remove @${contributor.username || 'member'} as a contributor` : 'Leave this project'}
                       >
-                        Leave
+                        {currentUserId === project.author_id ? 'Remove' : 'Leave'}
                       </button>
                     )}
                   </div>
@@ -1190,6 +1292,8 @@ export default function Project() {
                           editingCommentId={editingCommentId}
                           editingCommentText={editingCommentText}
                           submittingEdit={submittingEdit}
+                          pendingPinId={pendingPinId}
+                          canPin={canPinComments}
                           replyToId={replyTo?.id}
                           replyText={replyText}
                           replyAvatarUrl={session?.user.user_metadata?.avatar_url || session?.user.user_metadata?.picture}
@@ -1207,6 +1311,7 @@ export default function Project() {
                           onEditTextChange={setEditingCommentText}
                           onEditSubmit={submitCommentEdit}
                           onEditCancel={cancelCommentEdit}
+                          onTogglePin={toggleCommentPin}
                         />
                       ))}
                     </div>)}

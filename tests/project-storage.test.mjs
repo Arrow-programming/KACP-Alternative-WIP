@@ -213,11 +213,14 @@ test('stored code uploads use the authenticated storage endpoint', async () => {
 });
 
 test('image uploads use the local proxy in development and the signed URL in production', async () => {
-  const signedUrl = 'https://storage.64-130-34-143.sslip.io/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
+  const signedUrl = 'https://storage.clovercode.org/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
   const localUrl = '/__s3-upload/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
   assert.equal(signedImageUpload.imageUploadTarget(signedUrl, true), localUrl);
   assert.equal(signedImageUpload.imageUploadTarget(signedUrl, false), signedUrl);
   assert.equal(signedImageUpload.imageUploadTarget(signedUrl), localUrl);
+  const legacySignedUrl = 'https://storage.64-130-34-143.sslip.io/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
+  assert.equal(signedImageUpload.imageUploadTarget(legacySignedUrl, true), '/__s3-upload-legacy/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220');
+  assert.equal(signedImageUpload.imageUploadTarget(legacySignedUrl, false), legacySignedUrl);
   assert.equal(signedImageUpload.imageUploadTarget('https://other.example.test/image.jpg', true), 'https://other.example.test/image.jpg');
 
   const blob = new Blob(['image bytes'], { type: 'image/jpeg' });
@@ -280,11 +283,15 @@ test('settings save updates stored code dimensions and does not upload code for 
     session,
     { title: 'Updated', is_published: true, tags: 'game', canvas_width: 640, canvas_height: 480 },
   ));
-  assert.deepEqual(updatePayload, {
-    title: 'Updated',
-    is_published: true,
-    tags: 'game',
-  });
+  assert.deepEqual(
+      Object.fromEntries(Object.entries(updatePayload).filter(([key]) => key !== 'updated_at')),
+      {
+        title: 'Updated',
+        is_published: true,
+        tags: 'game',
+      }
+  );
+  assert.ok(updatePayload.updated_at);
   assert.equal(uploaded.length, 1);
   assert.equal(uploaded[0][1].method, 'PUT');
   assert.deepEqual(JSON.parse(uploaded[0][1].body), {
@@ -314,7 +321,11 @@ test('settings save updates stored code dimensions and does not upload code for 
     session,
     { title: 'Renamed', is_published: true, tags: 'animation', canvas_width: 640, canvas_height: 480 },
   ));
-  assert.deepEqual(updatePayload, { title: 'Renamed', is_published: true, tags: 'animation' });
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(updatePayload).filter(([key]) => key !== 'updated_at')),
+    { title: 'Renamed', is_published: true, tags: 'animation' }
+  );
+  assert.ok(updatePayload.updated_at);
   assert.equal(uploaded.length, 0);
 });
 
@@ -366,14 +377,18 @@ test('settings save migrates legacy Supabase code to storage and replaces it wit
     canvasWidth: 640,
     canvasHeight: 480,
   });
-  assert.deepEqual(updatePayload, {
-    title: 'Updated',
-    is_published: true,
-    code: {
-      _code_storage: 'spektor-v1',
-      thumbnail: 'https://example.test/legacy.webp',
-    },
-  });
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(updatePayload).filter(([key]) => key !== 'updated_at')),
+    {
+      title: 'Updated',
+      is_published: true,
+      code: {
+        _code_storage: 'spektor-v1',
+        thumbnail: 'https://example.test/legacy.webp',
+      },
+    }
+  );
+  assert.ok(updatePayload.updated_at);
   assert.deepEqual(saved, {
     id: '11111111-1111-4111-8111-111111111111',
     title: 'Updated',
