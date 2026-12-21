@@ -10,9 +10,9 @@ export const supabase = createClient(
 );
 
 export function authSupabase(authToken) {
-  return createClient(
+  if (authToken) return createClient(
     process.env.VITE_SUPABASE_URL,
     process.env.VITE_SUPABASE_ANON_KEY,
     { global: { headers: { Authorization: `Bearer ${authToken}` } } }
-  );
+  ); else return supabase;
 }
