@@ -25,7 +25,7 @@
 .auth-page .inner {
   overflow: clip;
   border-radius: 16px;
-  background: var(--background);
+  background: var(--surface);
 }
 .auth-page .forms {
   display: grid;
@@ -44,7 +44,7 @@
   text-align: center;
 }
 .auth-page h3 { font-family: "Zen Dots", sans-serif; }
-.auth-page h2 { font-size: clamp(1.75rem, 6vw, 2.5rem); font-weight: 800; text-transform: uppercase; }
+.auth-page h2 { font-size: 2.5rem; font-weight: 800; text-transform: uppercase; }
 .auth-page .form { display: flex; flex-direction: column; align-items: center; width: 100%; }
 .auth-page .text-box { display: flex; flex-direction: column; gap: 8px; width: 100%; margin: 10px 0; }
 .auth-page label { align-self: flex-start; }
@@ -124,7 +124,7 @@
     align-items: none;
     justify-content: none;
   }
-  .auth-page .inner { background:#fff; }
+  .auth-page .inner { background:var(--surface); }
   /* form | picture | form: each view shows one form and half the picture */
   .auth-page .forms { grid-template-columns: 1fr 2fr 1fr; min-height: min(640px, 75svh); }
   .auth-page .divider { display: block; }
