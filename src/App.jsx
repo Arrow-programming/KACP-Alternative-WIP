@@ -6,14 +6,14 @@ import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
 import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
-import Login from './pages/auth-pages/Login';
-import Register from './pages/auth-pages/Register';
+import AuthPage from './pages/auth-pages/AuthPage';
 import EditorShader from './pages/EditorShader';
 import Subscriptions from './pages/Subscriptions';
 import Project from './pages/Project';
 import Profile from './pages/Profile';
 import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
+import ModCenter from './pages/ModCenter'
 import DarkModeBtn from './components/DarkModeButton';
 import { apiGet } from './lib/api';
 
@@ -342,8 +342,10 @@ function AppContent() {
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<Home />} />
         <Route path="/new/html" element={<Editor />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route element={<AuthPage />}>
+          <Route path="/login" />
+          <Route path="/register" />
+        </Route>
         <Route path="/new/js" element={<EditorJS key="p5" />} />
         <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
         <Route path="/new/shader" element={<EditorShader />} />
@@ -351,6 +353,7 @@ function AppContent() {
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
         <Route path="/subscriptions/:id" element={<Subscriptions />} />
+        <Route path="/mod-center" element={<ModCenter />} />
       </Routes>
       {isNotificationsOpen && (
         <Routes location={location}>

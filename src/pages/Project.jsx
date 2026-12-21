@@ -9,6 +9,8 @@ import { deleteProjectCode, getProjectCode, putProjectCode, isStoredProject } fr
 import { saveProjectSettings } from '../lib/projectSettings';
 import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
+import FlagButton from '../components/FlagButton'
+import FlagForm from '../components/FlagForm'
 import {
   getCanvasDimension,
   isValidCanvasDimension,
@@ -116,6 +118,7 @@ export default function Project() {
   const [settingSaving, setSettingSaving] = useState(false);
   const [settingDeleting, setSettingDeleting] = useState(false);
   const [settingError, setSettingError] = useState('');
+  const [flagFormIsOpen, setFlagFormIsOpen] = useState(false);
   const [collabOpen, setCollabOpen] = useState(false);
   const [contributorUsername, setContributorUsername] = useState('');
   const [contributorSuggestions, setContributorSuggestions] = useState([]);
@@ -1037,6 +1040,7 @@ export default function Project() {
               voteCount={project.vote_count ?? 0}
               onVote={voteUpProject}
             />
+            <FlagButton onClick={() => setFlagFormIsOpen(true)} />
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (
@@ -1353,6 +1357,7 @@ export default function Project() {
           </div>
         </section>
       )}
+      {flagFormIsOpen && <FlagForm program={{ ...project }} setFlagFormIsOpen={setFlagFormIsOpen} />}
     </main>
   );
 }
