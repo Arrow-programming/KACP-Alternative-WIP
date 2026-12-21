@@ -17680,7 +17680,8 @@
     function simulateKeyTyped(code, e) {
       pressedKeysMap[code] = getKeyChar(e);
       lastPressedKeyCode = null;
-      p.key = c;
+      p.key = e.key;
+      
       p.keyCode = code;
       p.keyPressed(e);
       if (!p.__usingDebugger) {
@@ -17708,7 +17709,7 @@
         return;
       }
       var c = new Char(PConstants.CODED);
-      p.key = c;
+      p.key = code;
       p.keyCode = code;
       pressedKeysMap[code] = c;
       p.keyPressed(e);
