@@ -215,6 +215,117 @@
   margin-right: 8px;
 }
 
+.shader-buffer-menu,
+.shader-guide-dialog {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.shader-buffer-menu {
+  position: fixed;
+  z-index: 1200;
+  display: grid;
+  width: 260px;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(15, 23, 35, .24);
+}
+
+.shader-buffer-menu header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.shader-buffer-menu header strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.shader-buffer-menu header button,
+.shader-guide-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.shader-buffer-menu header button:hover,
+.shader-guide-close:hover {
+  background: var(--surface-hover);
+}
+
+.shader-buffer-menu header button {
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  border-radius: 5px;
+  font-size: 20px;
+}
+
+.shader-buffer-menu label,
+.shader-preview-fields label {
+  display: grid;
+  gap: 5px;
+  font-weight: 650;
+}
+
+.shader-buffer-menu label {
+  font-size: 12px;
+}
+
+.shader-buffer-menu select {
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: 5px;
+}
+
+.shader-buffer-menu .shader-buffer-mipmap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.shader-buffer-mipmap input {
+  margin: 0;
+}
+
+.shader-playback-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.shader-control-button {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.shader-control-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.shader-control-button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
 .shader-guide-backdrop {
   position: fixed;
   inset: 0;
@@ -232,10 +343,7 @@
   max-height: min(82vh, 760px);
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface);
-  color: var(--ink);
   box-shadow: 0 18px 56px rgba(15, 23, 35, .3);
 }
 
@@ -254,28 +362,23 @@
   font-size: 19px;
 }
 
-.shader-guide-heading p {
-  margin: 5px 0 0;
+.shader-guide-heading p,
+.shader-preview-help {
   color: var(--muted);
   font-size: 12px;
+}
+
+.shader-guide-heading p {
+  margin: 5px 0 0;
 }
 
 .shader-guide-close {
   width: 32px;
   height: 32px;
   flex: 0 0 auto;
-  border: 0;
   border-radius: 6px;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
   font-size: 25px;
   line-height: 1;
-}
-
-.shader-guide-close:hover {
-  background: var(--surface-hover);
 }
 
 .shader-guide-content {
@@ -320,10 +423,7 @@
 }
 
 .shader-preview-fields label {
-  display: grid;
-  gap: 5px;
   font-size: 13px;
-  font-weight: 650;
 }
 
 .shader-preview-fields label span {
@@ -332,22 +432,24 @@
   font-weight: 400;
 }
 
+.shader-buffer-menu select,
 .shader-preview-fields input {
-  width: 100%;
-  box-sizing: border-box;
-  min-height: 38px;
-  padding: 7px 9px;
   border: 1px solid var(--border);
-  border-radius: 6px;
   background: var(--surface);
   color: var(--ink);
   font: inherit;
 }
 
+.shader-preview-fields input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 7px 9px;
+  border-radius: 6px;
+}
+
 .shader-preview-help {
   margin: 12px 0;
-  color: var(--muted);
-  font-size: 12px;
   line-height: 1.5;
 }
 

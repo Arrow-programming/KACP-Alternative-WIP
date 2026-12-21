@@ -62,6 +62,9 @@ export default async function saveProgram(data) {
         ? {
             format: 'multifile',
             ...(projectType === 'shader' ? { kind: 'shader' } : {}),
+            ...(projectType === 'shader'
+              ? { shaderBufferOptions: data.shaderBufferOptions ?? {} }
+              : {}),
             entry: entryFile,
             files: editedFiles.map(file => ({ name: file.name, content: file.content })),
             thumbnail,
