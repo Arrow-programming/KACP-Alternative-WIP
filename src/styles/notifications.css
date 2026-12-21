@@ -145,6 +145,29 @@
   background: var(--primary);
 }
 
+.notification-invite-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px 16px 74px;
+}
+
+.notification-invite-actions button {
+  min-height: 36px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+
+.notification-invite-actions .button-primary {
+  margin-top: 0;
+}
+
+.notification-invite-status {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
 .notifications-empty {
   padding: 24px 18px;
   color: var(--muted);

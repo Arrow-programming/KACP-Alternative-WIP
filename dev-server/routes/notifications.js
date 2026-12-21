@@ -47,6 +47,7 @@ router.post("/api/post-own-notifs-all-read-reqauth", genericPost(["id", "readAt"
   .from('project_notifications')
   .update({ read_at: readAt })
   .eq('recipient_id', id)
+  .neq('notification_type', 'contributor_invite')
   .is('read_at', null)
 ));
 

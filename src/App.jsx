@@ -137,7 +137,7 @@ function Nav() {
       <header className="site-header">
         <Link className="brand" to="/">CloverCode</Link>
         <nav className="site-nav" aria-label="Main navigation">
-          {!session && <Link to="/login">Login</Link>}
+          
           <Link to="/">Browse</Link>
           <button
             className="nav-create"
@@ -148,56 +148,53 @@ function Nav() {
           >
             New
           </button>
-          {session
-            ? <details className="nav-account" ref={accountMenuRef}>
-              <summary
-                aria-label="Open account menu"
-                title={profileStatus?.error || undefined}
-              >
-                <ProfileAvatar
-                  avatarUrl={profileStatus?.avatarUrl}
-                  size="small"
-                />
-                <span>{communityUsername}</span>
-                {userId && unreadCount > 0 && <span className="nav-unread-dot" aria-hidden="true" />}
-                <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></svg>
-              </summary>
-              <div className="nav-account-menu">
-                <Link
-                  aria-label={notificationError
-                    ? `Notifications (unread count unavailable: ${notificationError})`
-                    : `Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
-                  className="nav-account-notifications"
-                  to="/notifications"
-                  state={{ backgroundLocation: notificationBackground }}
-                  onClick={event => { event.currentTarget.closest('details').open = false; }}
+          {session && <details className="nav-account" ref={accountMenuRef}>
+                <summary
+                  aria-label="Open account menu"
+                  title={profileStatus?.error || undefined}
                 >
-                  <span>
-                    Notifications
-                    {notificationError && <span className="notification-count" title={notificationError}>!</span>}
-                  </span>
-                  {userId && unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
-                  <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5" /></svg>
-                </Link>
-                <Link
-                  to={`/profile/${session.user.id}`}
-                  onClick={event => { event.currentTarget.closest('details').open = false; }}
-                >
-                  Profile
-                </Link>
-                <Link
-                  to="/profile/edit"
-                  onClick={event => { event.currentTarget.closest('details').open = false; }}
-                >
-                  Settings
-                </Link>
-                <button className="nav-auth" onClick={signOut}>Sign out</button>
-              </div>
-            </details>
-            : <>
-              <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
-              <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
-            </>}
+                  <ProfileAvatar
+                    avatarUrl={profileStatus?.avatarUrl}
+                    size="small"
+                  />
+                  <span>{communityUsername}</span>
+                  {userId && unreadCount > 0 && <span className="nav-unread-dot" aria-hidden="true" />}
+                  <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></svg>
+                </summary>
+                <div className="nav-account-menu">
+                  <Link
+                    aria-label={notificationError
+                      ? `Notifications (unread count unavailable: ${notificationError})`
+                      : `Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+                    className="nav-account-notifications"
+                    to="/notifications"
+                    state={{ backgroundLocation: notificationBackground }}
+                    onClick={event => { event.currentTarget.closest('details').open = false; }}
+                  >
+                    <span>
+                      Notifications
+                      {notificationError && <span className="notification-count" title={notificationError}>!</span>}
+                    </span>
+                    {userId && unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
+                    <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5" /></svg>
+                  </Link>
+                  <Link
+                    to={`/profile/${session.user.id}`}
+                    onClick={event => { event.currentTarget.closest('details').open = false; }}
+                  >
+                    Profile
+                  </Link>
+                  <Link
+                    to="/profile/edit"
+                    onClick={event => { event.currentTarget.closest('details').open = false; }}
+                  >
+                    Settings
+                  </Link>
+                  <button className="nav-auth" onClick={signOut}>Sign out</button>
+                </div>
+              </details>
+          }
+          { !session && <Link to="/login">Login</Link>}
           <DarkModeBtn />
         </nav>
       </header>

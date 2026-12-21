@@ -10,7 +10,7 @@ router.post("/api/post-generate-upload-url-reqauth", genericPost(["kind", "type"
 
 router.get("/api/get-proj-info-reqauth", genericGet(["id"], ({ id }, authToken) => authSupabase(authToken)
   .from('projects')
-  .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
+  .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
   .eq('id', id)
   .maybeSingle()
 ));

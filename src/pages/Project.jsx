@@ -116,6 +116,13 @@ export default function Project() {
   const [settingSaving, setSettingSaving] = useState(false);
   const [settingDeleting, setSettingDeleting] = useState(false);
   const [settingError, setSettingError] = useState('');
+  const [collabOpen, setCollabOpen] = useState(false);
+  const [contributorUsername, setContributorUsername] = useState('');
+  const [contributorSuggestions, setContributorSuggestions] = useState([]);
+  const [contributors, setContributors] = useState([]);
+  const [collabSaving, setCollabSaving] = useState(false);
+  const [collabError, setCollabError] = useState('');
+  const [collabStatus, setCollabStatus] = useState('');
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -151,6 +158,37 @@ export default function Project() {
     return () => window.removeEventListener('keydown', handleEscape);
   }, [settingOpen, settingSaving]);
 
+
+  useEffect(() => {
+    const query = contributorUsername.trim().replace(/^@/, '');
+    if (!collabOpen || query.length === 0) {
+      setContributorSuggestions([]);
+      return;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const pattern = query.replace(/[\\%_]/g, '\\$&');
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id,username,avatar_url')
+          .ilike('username', `${pattern}%`)
+          .order('username')
+          .limit(8);
+
+        if (active) setContributorSuggestions(error ? [] : data ?? []);
+      } catch {
+        if (active) setContributorSuggestions([]);
+      }
+    }, 120);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [collabOpen, contributorUsername]);
+
   useEffect(() => {
     if (authLoading) return;
     let active = true;
@@ -167,7 +205,9 @@ export default function Project() {
       if (!active) return;
       if (queryError) {
         setError(queryError.message);
-      } else if (!data || (!data.is_published && data.author_id !== currentUserId)) {
+      } else if (!data || (!data.is_published
+        && data.author_id !== currentUserId
+        && !(data.project_contributors ?? []).some(contributor => contributor.user_id === currentUserId))) {
         setError('This project doesn’t exist or isn’t available to you.');
       } else {
         try {
@@ -504,6 +544,118 @@ export default function Project() {
     setSettingOpen(true);
   }
 
+  async function openCollab() {
+    const isOwner = Boolean(project && currentUserId === project.author_id);
+    const isContributor = Boolean(project?.project_contributors?.some(contributor =>
+      contributor.user_id === currentUserId));
+    if (!project || (!isOwner && !isContributor)) return;
+    setContributorUsername('');
+    setContributorSuggestions([]);
+    setCollabError('');
+    setCollabStatus('');
+    setCollabOpen(true);
+
+    const { data, error } = await supabase
+      .from('project_contributors')
+      .select('user_id,profiles(id,username,avatar_url)')
+      .eq('project_id', project.id)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      setCollabError(error.message);
+      setContributors([]);
+    } else {
+      const profiles = (data ?? []).map(contributor => getProfile(contributor.profiles)).filter(Boolean);
+      setContributors(isOwner
+        ? profiles
+        : profiles.filter(contributor => contributor.id === currentUserId));
+    }
+  }
+
+  function closeCollab() {
+    if (!collabSaving) setCollabOpen(false);
+  }
+
+  async function addContributor(event) {
+    event.preventDefault();
+    const username = contributorUsername.trim().replace(/^@/, '');
+    if (!username) return;
+    if (!session || currentUserId !== project.author_id) {
+      setCollabError('Only the project owner can add contributors.');
+      return;
+    }
+
+    setCollabSaving(true);
+    setCollabError('');
+    setCollabStatus('');
+
+    try {
+      const pattern = username.replace(/[\\%_]/g, '\\$&');
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('id,username,avatar_url')
+        .ilike('username', pattern)
+        .maybeSingle();
+
+      if (profileError) throw new Error(profileError.message);
+      if (!profile) throw new Error(`No user named @${username} was found.`);
+      if (profile.id === project.author_id) throw new Error('The project owner is already a contributor.');
+      if (contributors.some(contributor => contributor.id === profile.id)) {
+        throw new Error(`@${profile.username} is already a contributor.`);
+      }
+
+      const { error: inviteError } = await supabase
+        .from('project_notifications')
+        .insert({
+          recipient_id: profile.id,
+          actor_id: currentUserId,
+          project_id: project.id,
+          comment_id: null,
+          notification_type: 'contributor_invite',
+        });
+
+      if (inviteError) {
+        if (inviteError.code === '23505') throw new Error(`@${profile.username} already has a pending invitation.`);
+        throw new Error(inviteError.message);
+      }
+      setCollabStatus(`Invitation sent to @${profile.username}.`);
+      setContributorUsername('');
+      setContributorSuggestions([]);
+    } catch (addError) {
+      setCollabError(addError instanceof Error ? addError.message : String(addError));
+    } finally {
+      setCollabSaving(false);
+    }
+  }
+
+  async function removeContributor(profileId) {
+    if (!session) return;
+    if (profileId !== currentUserId) return;
+    setCollabSaving(true);
+    setCollabError('');
+
+    const { error } = await supabase
+      .from('project_contributors')
+      .delete()
+      .eq('project_id', project.id)
+      .eq('user_id', profileId);
+
+    if (error) {
+      setCollabError(error.message);
+    } else {
+      setContributors(current => current.filter(contributor => contributor.id !== profileId));
+      setProject(current => current ? {
+        ...current,
+        project_contributors: (current.project_contributors ?? []).filter(contributor =>
+          getProfile(contributor.profiles)?.id !== profileId),
+      } : current);
+      if (profileId === currentUserId) {
+        setCollabStatus('You are no longer a contributor to this project.');
+      }
+    }
+    setCollabSaving(false);
+  }
+
   function closeSettings() {
     if (!settingSaving && !settingDeleting) setSettingOpen(false);
   }
@@ -629,6 +781,104 @@ export default function Project() {
 
   return (
     <main className="project-page">
+      {collabOpen && (
+        <div
+          className="project-settings-backdrop"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) closeCollab();
+          }}
+        >
+          <section
+            className="project-settings-modal project-collab-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-collab-title"
+          >
+            <div className="project-settings-heading">
+              <h2 id="project-collab-title">Manage contributors</h2>
+              <button
+                className="discrete-btn project-settings-close"
+                type="button"
+                aria-label="Close contributors"
+                onClick={closeCollab}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="project-settings-form">
+              {currentUserId === project.author_id && (
+                <form onSubmit={addContributor}>
+                  <label htmlFor="project-collab-username">Add contributor</label>
+                  <div className="project-collab-input">
+                    <div className="project-collab-input-row">
+                      <input
+                        id="project-collab-username"
+                        type="text"
+                        value={contributorUsername}
+                        onChange={event => setContributorUsername(event.target.value)}
+                        placeholder="@username"
+                        autoComplete="off"
+                        disabled={collabSaving}
+                      />
+                      <button className="button-primary" type="submit" disabled={collabSaving}>
+                        {collabSaving ? 'Adding…' : 'Add'}
+                      </button>
+                    </div>
+                    {contributorSuggestions.length > 0 && (
+                      <div className="project-collab-suggestions" role="listbox" aria-label="Username suggestions">
+                        {contributorSuggestions.map(profile => (
+                          <button
+                            className="project-collab-suggestion"
+                            type="button"
+                            role="option"
+                            key={profile.id}
+                            onMouseDown={event => event.preventDefault()}
+                            onClick={() => {
+                              setContributorUsername(profile.username);
+                              setContributorSuggestions([]);
+                            }}
+                          >
+                            @{profile.username}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </form>
+              )}
+
+              {collabError && <p className="project-settings-error" role="alert">{collabError}</p>}
+              {collabStatus && <p className="project-collab-status" role="status">{collabStatus}</p>}
+
+              <div className="project-collab-list" aria-label="Current contributors">
+                {contributors.length === 0 ? (
+                  <p className="project-collab-empty">No contributors yet.</p>
+                ) : contributors.map(contributor => (
+                  <div className="project-collab-person" key={contributor.id}>
+                    <span>@{contributor.username || 'member'}</span>
+                    {contributor.id === currentUserId && (
+                      <button
+                        className="discrete-btn project-collab-remove"
+                        type="button"
+                        onClick={() => removeContributor(contributor.id)}
+                        disabled={collabSaving}
+                        aria-label="Leave this project"
+                      >
+                        Leave
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
       {settingOpen && (
         <div
           className="project-settings-backdrop"
@@ -774,7 +1024,14 @@ export default function Project() {
         </div>
       )}
 
-      <CodeEditor project={project} setProject={setProject} currentUserId={currentUserId} openHelpRequests={openHelpRequests} openSettings={openSettings} />
+      <CodeEditor
+        project={project}
+        setProject={setProject}
+        currentUserId={currentUserId}
+        openHelpRequests={openHelpRequests}
+        openSettings={openSettings}
+        openCollab={openCollab}
+      />
 
       {project.is_published && (
         <section className="project-lower-section">
