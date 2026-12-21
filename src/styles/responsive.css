@@ -1,30 +1,18 @@
-@media (max-width: 960px) {
-  :root {
-    --beta-notice-height: 64px;
-  }
-}
-
 @media (max-width: 760px) {
-  :root {
-    --beta-notice-height: 76px;
-  }
-
-  .beta-notice {
-    padding: 8px 16px;
-    font-size: 12px;
-    line-height: 1.35;
-  }
-
   .site-header {
     height: 64px;
     padding: 0 18px;
   }
 
   .notifications-page {
-    top: calc(64px + var(--beta-notice-height));
+    top: 64px;
     right: 16px;
     width: min(460px, calc(100% - 24px));
-    max-height: calc(100vh - var(--beta-notice-height) - 76px);
+    max-height: calc(100vh - 76px);
+  }
+
+  .auth-page {
+    min-height: calc(100svh - 64px);
   }
 
   .site-nav {
@@ -196,6 +184,17 @@
   .editor-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .section-heading {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #footer-flexbox {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
 }
 
 @media (max-width: 520px) {
@@ -276,11 +275,6 @@
   .home-page,
   .project-page, .profile-page, .subscriptions-page {
     width: calc(100% - 24px);
-  }
-
-  .section-heading {
-    align-items: start;
-    flex-direction: column;
   }
 
   .site-header {

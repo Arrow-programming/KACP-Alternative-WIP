@@ -1,0 +1,143 @@
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../../lib/AuthContext'
+import { supabase } from '../../lib/supabase'
+import handleSubscribe from './subscribe';
+
+import ProfileHero from './ProfileHero';
+import ProfileProjects from './ProfileProjects';
+import ProfileTabs from './ProfileTabs';
+
+import loadProfile from '../../lib/load-profile.ts';
+
+
+export default function Profile() {
+  const { id } = useParams()
+  const { session } = useAuth()
+  const [profile, setProfile] = useState(null)
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [subscribers, setSubscribers] = useState(0)
+  const [subscribed, setSubscribed] = useState(false)
+  const [error, setError] = useState('')
+  const [loadedId, setLoadedId] = useState()
+  // The selected tab belongs to one profile; visiting another profile falls back to 'all'.
+  const [tabState, setTabState] = useState({ id, tab: 'all' })
+  const projectTab = tabState.id === id ? tabState.tab : 'all'
+  const setProjectTab = tab => setTabState({ id, tab })
+  const [starredProjects, setStarredProjects] = useState([])
+  const [contributingProjects, setContributingProjects] = useState([])
+
+  useEffect(() => {
+    let active = true;
+
+    loadProfile(id, session, supabase).then(profileData => {
+
+      if (!active) return;
+      
+      setLoading(false);
+      setLoadedId(id);
+      setProfile(profileData);
+      setProjects(profileData.projectData ?? []);
+      setSubscribers(profileData.subscribers ?? 0);
+      setSubscribed(profileData.subscribed ?? false);
+      setStarredProjects(profileData.favoriteProjects ?? []);
+      setContributingProjects(profileData.contributingProjects ?? []);
+
+    }).catch(e => {
+
+      if (!active) return;
+
+      setError(e.errors.join(" "));
+      setLoading(false);
+      setLoadedId(id);
+    })
+
+    return () => { active = false; };
+  }, [id, session]);
+
+
+  const subscribeToProfile = () => handleSubscribe(session, profile, supabase, setSubscribers, setSubscribed);
+
+  if (loading || loadedId !== id) {
+    return <main className="profile-page"><p className="state-message">Loading profile…</p></main>;
+  }
+  if (error || !profile) {
+    return (
+      <main className="profile-page">
+        <p className="state-message state-error" role="alert">{error || 'This profile could not be found.'}</p>
+      </main>
+    );
+  }
+
+  const isOwnProfile = session?.user.id === profile.id;
+
+  const [visibleProjects, emptyProjectMessage] = (() => {
+    if (projectTab === "published") 
+      return [projects.filter(project => project.is_published), "No published programs."];
+
+    else if (projectTab === 'unpublished') 
+      return [projects.filter(project => !project.is_published), "No unpublished programs."];
+
+    else if (projectTab === 'starred') 
+      return [starredProjects, "No starred programs."];
+
+    else if (projectTab === 'contributing') 
+      return [contributingProjects, "Not contributing to any programs."];
+
+    else return [projects, "No programs."];
+  })();
+
+  return (
+    <main className="profile-page">
+      <section className="profile-wrapper">
+        
+        <ProfileHero 
+          data={{
+            session,
+            profile,
+            isOwnProfile,
+            subscribers,
+            subscribed,
+            subscribeToProfile,
+          }}
+        />
+
+        <section className="profile-projects">
+          <div className="section-heading">
+            <h2>Programs</h2>
+          </div>
+
+          { isOwnProfile && (
+
+            <ProfileTabs 
+              buttons={[
+                { id: "all", name: "All"},
+                { id: "published", name: "Published"},
+                { id: "unpublished", name: "Unpublished"},
+                { id: "starred", name: "Starred"},
+                { id: "contributing", name: "Contributing"},
+              ]}
+              projectTab={projectTab}
+              setProjectTab={setProjectTab}
+            />
+
+          )}
+
+          <ProfileProjects
+            data={{
+              visibleProjects,
+              emptyProjectMessage,
+              session,
+              profile,
+              subscribeToProfile,
+            }}
+          />
+
+        </section>
+
+        
+      </section>
+    </main>
+  );
+}

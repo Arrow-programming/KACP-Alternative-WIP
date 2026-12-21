@@ -1,4 +1,3 @@
-import shaderRuntime from './shader-runtime.js?raw';
 import blueNoiseUrl from '../assets/shader_assets/blue_noise_RGBA.png?url';
 import cubemapUrl from '../assets/shader_assets/cubemap.png?url';
 import organicUrl from '../assets/shader_assets/organic.png?url';
@@ -12,6 +11,11 @@ export const SHADER_ASSETS = [
   { channel: 'asset_text', name: 'Text texture', filename: 'text.png', url: textUrl },
   { channel: 'asset_white_noise_rgba', name: 'White noise', filename: 'white_noise_RGBA.png', url: whiteNoiseUrl },
 ];
+export const DEFAULT_SHADER_BUFFER_OPTIONS = {
+  filter: 'linear',
+  mipmap: false,
+  wrap: 'clamp',
+};
 
 //Using u for uniforms since that is less misleading than the i from shadertoy.  Makes it seem like it's going to be an int.
 const shaderHeader = `#version 300 es
@@ -46,9 +50,39 @@ const indexHtml = `<!doctype html>
   <div id="shader-status" role="status"></div>
   <script>window.shaderPassFiles = /*SHADER_PASS_FILES*/;</script>
   <script>window.shaderAssets = /*SHADER_ASSETS*/;</script>
-  <script>${shaderRuntime.replace(/<\/script/gi, '<\\/script')}</script>
+  <script>window.shaderBufferOptions = /*SHADER_BUFFER_OPTIONS*/;</script>
+  <script src="/*SHADER_RUNTIME_URL*/"></script>
 </body>
 </html>`;
+
+export function getShaderIndexHtml(shaderFiles, shaderAssets, shaderRuntimeUrl, bufferOptions = {}) {
+  const safeJson = value => JSON.stringify(value).replace(/</g, '\\u003c');
+  const safeUrl = shaderRuntimeUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  return indexHtml
+    .replace('/*SHADER_PASS_FILES*/', safeJson(shaderFiles))
+    .replace('/*SHADER_ASSETS*/', safeJson(shaderAssets))
+    .replace('/*SHADER_BUFFER_OPTIONS*/', safeJson(bufferOptions))
+    .replace('/*SHADER_RUNTIME_URL*/', safeUrl);
+}
+
+export function getShaderRuntimeUrl(origin, baseUrl) {
+  return `${origin}${baseUrl}`.replace(/\/$/, '') + '/shader-runtime.js';
+}
+
+export function getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl, bufferOptions = {}) {
+  const shaderAssetUrls = Object.fromEntries(
+    SHADER_ASSETS.map(asset => [asset.channel, asset.url]),
+  );
+  const indexContent = getShaderIndexHtml(shaderFiles, shaderAssetUrls, shaderRuntimeUrl, bufferOptions);
+  let hasIndex = false;
+  const projectFiles = files.map(file => {
+    if (file.name.toLowerCase() !== 'index.html') return file;
+    hasIndex = true;
+    return { ...file, content: indexContent };
+  });
+  if (!hasIndex) projectFiles.push({ name: 'index.html', content: indexContent });
+  return projectFiles;
+}
 
 export const DEFAULT_SHADER_FILES = [
   { name: 'index.html', content: indexHtml },

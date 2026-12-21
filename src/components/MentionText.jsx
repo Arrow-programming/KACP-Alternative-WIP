@@ -31,7 +31,6 @@ function MentionLink({ username }) {
 
   return (
     <span
-      className="mention-link-wrap"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}

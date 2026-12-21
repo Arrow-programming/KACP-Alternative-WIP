@@ -379,11 +379,21 @@
 
 .comment-body {
   margin: 12px 0 18px;
-  color: #30343b;
+  color: var(--ink);
   font-size: 17px;
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.spoiler {
+  background: var(--ink);
+  border-radius: 4px;
+}
+
+.spoiler:hover {
+  background: #0000;
+  transition: 2s;
 }
 
 .comment-body a {

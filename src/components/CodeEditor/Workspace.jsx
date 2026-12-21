@@ -4,6 +4,7 @@ import SandboxPreview from '../SandboxPreview';
 import { css as cssLang } from '@codemirror/lang-css';
 import { html as htmlLang } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
+import {glsl as glslLang} from 'codemirror-lang-glsl';
 import FullscreenButton from './Buttons/FullscreenButton';
 import { getFileExtension, getFileKindLabel } from '../../lib/projectFiles';
 import useEditorTheme from '../../lib/useEditorTheme';
@@ -25,6 +26,12 @@ function getExtensionsForFile(fileName, isJsMode) {
     case 'cjs':
     case 'json':
       return [javascript()];
+    case 'glsl':
+    case 'vglsl':
+    case 'fglsl':
+    case 'vert':
+    case 'frag':
+      return [glslLang()];
     default:
       return [];
   }
@@ -54,6 +61,11 @@ export default function Workspace({ type, data }) {
     deleteFile,
     jsRenderer = 'p5',
     changeJsRenderer,
+    shaderBufferOptions = {},
+    setShaderBufferOptions,
+    defaultShaderBufferOptions,
+    shaderPaused = false,
+    setShaderPaused,
   } = data;
 
   const editorTheme = useEditorTheme();
@@ -70,6 +82,7 @@ export default function Workspace({ type, data }) {
   const [renamingFile, setRenamingFile] = useState(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
+  const [shaderBufferMenu, setShaderBufferMenu] = useState(null);
   const [shaderGuideOpen, setShaderGuideOpen] = useState(false);
   const [shaderPreviewOpen, setShaderPreviewOpen] = useState(false);
   const [shaderPreviewWidth, setShaderPreviewWidth] = useState(String(canvasWidth));
@@ -83,6 +96,38 @@ export default function Workspace({ type, data }) {
   const shaderGuideCloseRef = useRef(null);
   const shaderPreviewButtonRef = useRef(null);
   const shaderPreviewCloseRef = useRef(null);
+  const shaderBufferMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!shaderBufferMenu) return undefined;
+    const closeMenu = event => {
+      if (event.type === 'keydown' && event.key === 'Escape') {
+        setShaderBufferMenu(null);
+      } else if (event.type === 'pointerdown' && !shaderBufferMenuRef.current?.contains(event.target)) {
+        setShaderBufferMenu(null);
+      }
+    };
+    window.addEventListener('keydown', closeMenu);
+    window.addEventListener('pointerdown', closeMenu);
+    return () => {
+      window.removeEventListener('keydown', closeMenu);
+      window.removeEventListener('pointerdown', closeMenu);
+    };
+  }, [shaderBufferMenu]);
+
+  function updateShaderBufferOption(fileName, key, value) {
+    const defaults = defaultShaderBufferOptions ?? { filter: 'linear', mipmap: false, wrap: 'clamp' };
+    setShaderBufferOptions(current => ({
+      ...current,
+      [fileName]: {
+        ...defaults,
+        ...current[fileName],
+        [key]: value,
+      },
+    }));
+    setSaveProjectError('');
+    setSaveProjectStatus('');
+  }
 
   useEffect(() => {
     if (type !== 'shader' || !shaderGuideOpen) return undefined;
@@ -119,9 +164,10 @@ export default function Workspace({ type, data }) {
     const frames = shaderPreviewFrames.trim() === '' ? null : Number(shaderPreviewFrames);
     const time = shaderPreviewTime.trim() === '' ? null : Number(shaderPreviewTime);
 
+    //Fixed the pixel count on this side to match the 4K
     if (!Number.isInteger(width) || !Number.isInteger(height)
-      || width < 1 || height < 1 || width * height > 4_194_304) {
-      setShaderPreviewError('Enter a valid image size (1–4,194,304 total pixels).');
+      || width < 1 || height < 1 || width * height > 8_294_400) {
+      setShaderPreviewError('Enter a valid image size (1–8,294,400 total pixels).');
       return;
     }
     if (frames !== null && (!Number.isInteger(frames) || frames < 1 || frames > 600)) {
@@ -266,6 +312,9 @@ export default function Workspace({ type, data }) {
                 const isActive = file.name === activeFile?.name;
                 const isEntry = file.name.toLowerCase() === entryFile.toLowerCase();
                 const isLocked = lockedFileNames.has(file.name.toLowerCase());
+                const isShaderBuffer = type === 'shader'
+                  && file.name.toLowerCase().endsWith('.glsl')
+                  && file.name.toLowerCase() !== 'image.glsl';
                 const kind = getFileKindLabel(file.name);
                 const extClass = `file-kind-${kind.toLowerCase()}`;
 
@@ -323,11 +372,24 @@ export default function Workspace({ type, data }) {
                       className="file-tab-select"
                       role="tab"
                       aria-selected={isActive}
-                      title={isEntry ? `${file.name} (entry file)` : `${file.name} (double-click to rename)`}
+                      title={isShaderBuffer
+                        ? `${file.name} (right-click for buffer settings)`
+                        : isEntry ? `${file.name} (entry file)` : `${file.name} (double-click to rename)`}
                       onClick={() => {
+                        setShaderBufferMenu(null);
                         setActiveFileName(file.name);
                         setPendingDelete(null);
                         setFileError('');
+                      }}
+                      onContextMenu={event => {
+                        if (!isShaderBuffer) return;
+                        event.preventDefault();
+                        setActiveFileName(file.name);
+                        setShaderBufferMenu({
+                          fileName: file.name,
+                          x: Math.max(8, Math.min(event.clientX, window.innerWidth - 292)),
+                          y: Math.max(8, Math.min(event.clientY, window.innerHeight - 242)),
+                        });
                       }}
                       onDoubleClick={() => {
                         if (!isEntry && !isLocked && editorReady) startRename(file.name);
@@ -424,6 +486,56 @@ export default function Workspace({ type, data }) {
               )}
             </div>
 
+            {shaderBufferMenu && (
+              <section
+                ref={shaderBufferMenuRef}
+                className="shader-buffer-menu"
+                role="dialog"
+                aria-label={`${shaderBufferMenu.fileName} buffer settings`}
+                style={{ left: shaderBufferMenu.x, top: shaderBufferMenu.y }}
+              >
+                <header>
+                  <strong>{shaderBufferMenu.fileName}</strong>
+                  <button
+                    type="button"
+                    aria-label="Close buffer settings"
+                    onClick={() => setShaderBufferMenu(null)}
+                  >
+                    ×
+                  </button>
+                </header>
+                <label>
+                  Filter
+                  <select
+                    value={shaderBufferOptions[shaderBufferMenu.fileName]?.filter ?? 'linear'}
+                    onChange={event => updateShaderBufferOption(shaderBufferMenu.fileName, 'filter', event.target.value)}
+                  >
+                    <option value="nearest">Nearest</option>
+                    <option value="linear">Linear</option>
+                  </select>
+                </label>
+                <label className="shader-buffer-mipmap">
+                  <input
+                    type="checkbox"
+                    checked={shaderBufferOptions[shaderBufferMenu.fileName]?.mipmap ?? false}
+                    onChange={event => updateShaderBufferOption(shaderBufferMenu.fileName, 'mipmap', event.target.checked)}
+                  />
+                  Generate mipmaps
+                </label>
+                <label>
+                  Wrap
+                  <select
+                    value={shaderBufferOptions[shaderBufferMenu.fileName]?.wrap ?? 'clamp'}
+                    onChange={event => updateShaderBufferOption(shaderBufferMenu.fileName, 'wrap', event.target.value)}
+                  >
+                    <option value="clamp">Clamp to edge</option>
+                    <option value="repeat">Repeat</option>
+                    <option value="mirror">Mirrored repeat</option>
+                  </select>
+                </label>
+              </section>
+            )}
+
             {shaderGuideOpen && (
               <div
                 className="shader-guide-backdrop"
@@ -467,9 +579,11 @@ export default function Workspace({ type, data }) {
                     <p>
                       Pass channel names use the filename without <code>.glsl</code>, lowercased,
                       with path separators and punctuation converted to underscores. Buffer passes read the previous
-                      frame's buffers; Image reads the current frame’s buffer outputs. (Since it is strictly last in line.)
+                      frame's buffers; Image reads the latest framebuffers because it is strictly run last.
                     </p>
-
+                    <p>
+                      Right click a buffer tab to change its filter, mipmap generation, and wrap mode.
+                    </p>
                     <h3>Provided image textures</h3>
                     <p>Declare a texture uniform to use an image. Only referenced images are loaded.</p>
                     <pre><code>{'uniform sampler2D asset_blue_noise_rgba;\nvec4 noise = texture(asset_blue_noise_rgba, uv);'}</code></pre>
@@ -686,7 +800,37 @@ export default function Workspace({ type, data }) {
       <section className="workspace-panel preview-panel" aria-label="Preview">
         <div className="panel-heading">
           <div className="panel-title">{type === 'shader' ? 'Shader preview' : 'Preview'}</div>
-          {type === "html" && (
+          {type === 'shader' && (
+            <div className="shader-playback-controls">
+              <button
+                type="button"
+                className="shader-control-button"
+                aria-label={shaderPaused ? 'Play shader' : 'Pause shader'}
+                title={shaderPaused ? 'Play shader' : 'Pause shader'}
+                onClick={() => setShaderPaused(paused => !paused)}
+                disabled={!editorReady}
+              >
+                {shaderPaused ? 'Play' : 'Pause'}
+              </button>
+              <button
+                type="button"
+                className="shader-control-button"
+                aria-label="Reset shader without recompiling"
+                title="Reset animation and buffers without recompiling"
+                onClick={() => {
+                  try {
+                    previewRef.current?.resetShader();
+                  } catch (error) {
+                    setSaveProjectError(error instanceof Error ? error.message : String(error));
+                  }
+                }}
+                disabled={!editorReady}
+              >
+                Reset
+              </button>
+            </div>
+          )}
+          {type === 'html' && (
             <FullscreenButton
               onClick={() => {
                 void previewRef.current?.enterFullscreen().catch(error => {
@@ -707,6 +851,8 @@ export default function Workspace({ type, data }) {
             captureEnabled
             viewportWidth={canvasWidth}
             viewportHeight={canvasHeight}
+            shaderBufferOptions={type === 'shader' ? shaderBufferOptions : undefined}
+            shaderPaused={type === 'shader' ? shaderPaused : false}
           />
         </div>
       </section>
