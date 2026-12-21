@@ -3,6 +3,7 @@ import MentionText from './MentionText';
 import MentionTextarea from './MentionTextarea';
 import RoleBadges from './RoleBadges';
 import { Link } from 'react-router-dom';
+import { useState } from 'react';
 
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
@@ -77,9 +78,12 @@ export default function Comment({
   form: { formPrompt, formAriaLabel, formId, formPlaceholder, onSubmit, onCancel, onTextChange, text, submitting } = {},
   edit: { onEdit, showEdit, onEditSubmit, onEditTextChange, onEditCancel, submittingEdit, editingCommentId, editingCommentText } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
+  pin: { onTogglePin, showPin, pendingPinId } = {},
   vote: { onVote, vote, pendingVoteId, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
+  const [pinMenuOpen, setPinMenuOpen] = useState(false);
+
   return (
     <div className="comment">
       <ProfileAvatar
@@ -97,6 +101,7 @@ export default function Comment({
                 {profile?.username || 'Member'}
                 <RoleBadges roles={profile?.project_moderators} />
               </Link>
+              {comment.is_pinned && <span className="comment-pinned">📌 Pinned by creator</span>}
               <time dateTime={comment.created_at}>{formatTimeAgo(comment.created_at)}</time>
             </div>
           )}
@@ -121,6 +126,37 @@ export default function Comment({
                 >
                   {deletingCommentId === comment?.id ? 'Deleting…' : 'Delete'}
                 </button>
+              )}
+              {showPin && (
+                <div className="comment-more-menu">
+                  <button
+                    aria-expanded={pinMenuOpen}
+                    aria-haspopup="menu"
+                    aria-label="More comment actions"
+                    className="comment-more-button"
+                    type="button"
+                    onClick={() => setPinMenuOpen(open => !open)}
+                  >
+                    ⋯
+                  </button>
+                  {pinMenuOpen && (
+                    <div className="comment-more-options" role="menu">
+                      <button
+                        disabled={pendingPinId === comment?.id}
+                        role="menuitem"
+                        type="button"
+                        onClick={() => {
+                          setPinMenuOpen(false);
+                          onTogglePin(comment);
+                        }}
+                      >
+                        {pendingPinId === comment?.id
+                          ? 'Saving…'
+                          : comment.is_pinned ? 'Unpin Comment' : 'Pin Comment'}
+                      </button>
+                    </div>
+                  )}
+                </div>
               )}
 
               <button
