@@ -106,17 +106,21 @@ export default function Profile() {
             <h2>Programs</h2>
           </div>
 
-          <ProfileTabs 
-            buttons={[
-              { id: "all", name: "All"},
-              { id: "published", name: "Published"},
-              { id: "unpublished", name: "Unpublished"},
-              { id: "starred", name: "Starred"},
-              { id: "contributing", name: "Contributing"},
-            ]}
-            projectTab={projectTab}
-            setProjectTab={setProjectTab}
-          />
+          { isOwnProfile && (
+
+            <ProfileTabs 
+              buttons={[
+                { id: "all", name: "All"},
+                { id: "published", name: "Published"},
+                { id: "unpublished", name: "Unpublished"},
+                { id: "starred", name: "Starred"},
+                { id: "contributing", name: "Contributing"},
+              ]}
+              projectTab={projectTab}
+              setProjectTab={setProjectTab}
+            />
+
+          )}
 
           <ProfileProjects
             data={{
