@@ -47,7 +47,6 @@ function parseFormatting(text) {
       let char = text[index];
       //If we have a backslash, remove it, and then ignore following character.
       if(char === '\\'){
-        console.log(text);
         text = text.slice(0, index) + text.slice(index + 1);
         continue;  
       }
@@ -60,7 +59,8 @@ function parseFormatting(text) {
         if(endIndex !== -1) {
           let innerText = text.substring(index + 1, endIndex);
           let TagName = delineations[char];
-          fragments.push( <TagName key = {index}>{innerText}</TagName> );
+          console.log(`${char==='|' ? 'spoiler' : ''}`)
+          fragments.push( <TagName key = {index} className = {`${char==='|' ? 'spoiler' : ''}`}>{innerText}</TagName> );
           index = endIndex;
           lastIndex = index + 1;
         }
