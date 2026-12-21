@@ -1493,6 +1493,7 @@
   background-color: rgb(183, 0, 0);
   color: white;
 
+
   border-radius: var(--radius);
   outline: none;
   border: none;
@@ -1505,6 +1506,7 @@
   display: flex;
   justify-content: center;
   align-items: center;
+  gap: 5px;
 }
 
 .project-flag-button:hover {
@@ -1513,6 +1515,11 @@
 
 .project-flag-button:active {
   background-color: rgb(151, 0, 0);
+}
+
+.project-flag-button svg {
+  display: block;
+  flex: 0 0 18px;
 }
 
 .flag-form-cover {
