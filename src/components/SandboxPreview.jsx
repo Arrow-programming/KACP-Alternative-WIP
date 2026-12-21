@@ -1,6 +1,8 @@
-import { forwardRef, useImperativeHandle } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 
 const MAX_THUMBNAIL_LENGTH = 300_000;
+const MAX_PROGRAM_STORAGE_LENGTH = 32_000;
+const MAX_PROGRAM_STORAGE_ENTRIES = 64;
 // Time to let the program run (draw loops, timers, images) before we snapshot it
 const CAPTURE_SETTLE_MS = 1200;
 
@@ -31,11 +33,82 @@ const SandboxPreview = forwardRef(function SandboxPreview(
     scaleCanvasToFit = false,
     viewportWidth = 480,
     viewportHeight = 480,
+    projectId,
+    viewerId,
   },
   ref,
 ) {
+  const previewFrameRef = useRef(null);
+  const [fullscreenFallback, setFullscreenFallback] = useState(false);
+  const storageKey = projectId ? `clovercode:program-storage:${viewerId || 'guest'}:${projectId}` : null;
+  const storageChannel = useMemo(() => `${storageKey}:${Date.now()}-${Math.random()}`, [storageKey]);
+  const initialStorage = useMemo(() => {
+    if (!storageKey) return [];
+    try {
+      const entries = JSON.parse(window.localStorage.getItem(storageKey) || '[]');
+      return Array.isArray(entries) && entries.length <= MAX_PROGRAM_STORAGE_ENTRIES &&
+        JSON.stringify(entries).length <= MAX_PROGRAM_STORAGE_LENGTH
+        ? entries.filter(entry => Array.isArray(entry) && entry.length === 2 &&
+          typeof entry[0] === 'string' && entry[0].length <= 256 &&
+          typeof entry[1] === 'string' && entry[1].length <= 16_000)
+        : [];
+    } catch {
+      return [];
+    }
+  }, [storageKey]);
+  const storageScript = `<script>
+(() => {
+  const initial = ${JSON.stringify(initialStorage).replace(/</g, '\\u003c')};
+  const persist = ${Boolean(storageKey)};
+  const channel = ${JSON.stringify(storageChannel)};
+  function makeStorage(seed, save) {
+    const values = new Map(seed);
+    const notify = () => { if (save) parent.postMessage({ type: 'kacl:program-storage', channel, entries: Array.from(values) }, '*'); };
+    return {
+      get length() { return values.size; },
+      key(index) { return Array.from(values.keys())[index] ?? null; },
+      getItem(key) { key = String(key); return values.has(key) ? values.get(key) : null; },
+      setItem(key, value) {
+        key = String(key); value = String(value);
+        if (key.length > 256 || value.length > 16000) throw new DOMException('Program storage is full.', 'QuotaExceededError');
+        const old = values.get(key);
+        values.set(key, value);
+        if (values.size > ${MAX_PROGRAM_STORAGE_ENTRIES} || JSON.stringify(Array.from(values)).length > ${MAX_PROGRAM_STORAGE_LENGTH}) {
+          if (old === undefined) values.delete(key); else values.set(key, old);
+          throw new DOMException('Program storage is full.', 'QuotaExceededError');
+        }
+        notify();
+      },
+      removeItem(key) { values.delete(String(key)); notify(); },
+      clear() { values.clear(); notify(); },
+    };
+  }
+  Object.defineProperty(window, 'localStorage', { configurable: true, value: makeStorage(initial, persist) });
+  Object.defineProperty(window, 'sessionStorage', { configurable: true, value: makeStorage([], false) });
+})();
+</script>`;
+
+  useEffect(() => {
+    if (!storageKey) return undefined;
+    const onStorageMessage = event => {
+      if (event.source !== previewFrameRef.current?.contentWindow) return;
+      if (event.data?.type !== 'kacl:program-storage' || event.data.channel !== storageChannel) return;
+      const entries = event.data.entries;
+      if (!Array.isArray(entries) || entries.length > MAX_PROGRAM_STORAGE_ENTRIES ||
+          entries.some(entry => !Array.isArray(entry) || entry.length !== 2 ||
+            typeof entry[0] !== 'string' || entry[0].length > 256 ||
+            typeof entry[1] !== 'string' || entry[1].length > 16_000)) return;
+      const serialized = JSON.stringify(entries);
+      if (serialized.length > MAX_PROGRAM_STORAGE_LENGTH) return;
+      try { window.localStorage.setItem(storageKey, serialized); } catch { /* Storage may be full or disabled. */ }
+    };
+    window.addEventListener('message', onStorageMessage);
+    return () => window.removeEventListener('message', onStorageMessage);
+  }, [storageChannel, storageKey]);
+
   const captureScript = `<script>
 window.addEventListener('message', async event => {
+  if (event.source !== window.parent) return;
   if (event.data?.type !== 'kacl:capture-thumbnail') return;
   const requestId = event.data.requestId;
   if (typeof requestId !== 'string') return;
@@ -118,18 +191,68 @@ window.addEventListener('message', async event => {
 </script>`;
 
   const isSingleFile = format === 'single';
-  const doc = isSingleFile ? source : `<!doctype html><html><head><style>${css}</style></head>
+  const doc = isSingleFile ? addToHead(source, storageScript) : `<!doctype html><html><head>${storageScript}<style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`;
 
   useImperativeHandle(ref, () => ({
+    async enterFullscreen() {
+      const frame = previewFrameRef.current;
+      if (!frame) return;
+      if (frame.requestFullscreen) {
+        try {
+          await frame.requestFullscreen();
+          return;
+        } catch { /* Use an in-page full screen view if the browser rejects it. */ }
+      }
+      setFullscreenFallback(true);
+    },
+    isMessageFromPreview(source) {
+      return source === previewFrameRef.current?.contentWindow;
+    },
+    captureShaderPreview(options) {
+      const target = previewFrameRef.current?.contentWindow;
+      if (!target) throw new Error('Shader preview is unavailable.');
+
+      const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      return new Promise((resolve, reject) => {
+        const finish = (error, data) => {
+          window.clearTimeout(timeout);
+          window.removeEventListener('message', onMessage);
+          if (error) reject(error);
+          else resolve(data);
+        };
+        const onMessage = event => {
+          if (event.source !== target || !event.data || event.data.requestId !== requestId) return;
+          if (event.data.type === 'kacl:shader-capture-error') {
+            finish(new Error(typeof event.data.message === 'string'
+              ? event.data.message
+              : 'Shader screenshot failed.'));
+          } else if (event.data.type === 'kacl:shader-capture-result') {
+            if (typeof event.data.data !== 'string'
+              || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(event.data.data)) {
+              finish(new Error('The shader screenshot data is invalid.'));
+            } else {
+              finish(undefined, event.data.data);
+            }
+          }
+        };
+        const timeout = window.setTimeout(
+          () => finish(new Error('Shader screenshot timed out.')),
+          120000,
+        );
+
+        window.addEventListener('message', onMessage);
+        target.postMessage({ type: 'kacl:capture-shader', requestId, ...options }, '*');
+      });
+    },
     async captureThumbnail() {
       if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.');
       const { default: html2canvasSource } = await import('html2canvas/dist/html2canvas.min.js?raw');
       const safeHtml2canvasSource = html2canvasSource.replace(/<\/script/gi, '<\\/script');
       const base = `${window.location.origin}${import.meta.env.BASE_URL}`;
       const captureDocument = isSingleFile
-        ? addToHead(source, `<base href="${base}"><script>${safeHtml2canvasSource}</script>${captureScript}`)
-        : `<!doctype html><html><head><base href="${base}"><style>${css}</style>
+        ? addToHead(source, `<base href="${base}">${storageScript}<script>${safeHtml2canvasSource}</script>${captureScript}`)
+        : `<!doctype html><html><head><base href="${base}">${storageScript}<style>${css}</style>
 <script>${safeHtml2canvasSource}</script></head><body>${html}<script>${js}</script>${captureScript}</body></html>`;
       const captureUrl = `data:text/html;charset=utf-8,${encodeURIComponent(captureDocument)}`;
       if (captureUrl.length > 2_000_000) {
@@ -137,6 +260,8 @@ window.addEventListener('message', async event => {
       }
 
       const captureFrame = document.createElement('iframe');
+      // A data: document has its own opaque origin. html2canvas needs this flag
+      // to clone ordinary DOM content for thumbnails.
       captureFrame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
       captureFrame.setAttribute('aria-hidden', 'true');
       captureFrame.tabIndex = -1;
@@ -175,6 +300,7 @@ window.addEventListener('message', async event => {
             else resolve(data);
           };
           const onMessage = event => {
+            if (event.source !== target) return;
             if (!event.data || typeof event.data !== 'object') return;
             const message = event.data;
             if (message.requestId !== requestId) return;
@@ -201,21 +327,33 @@ window.addEventListener('message', async event => {
         captureFrame.remove();
       }
     },
-  }), [captureEnabled, captureScript, css, html, isSingleFile, js, source, viewportHeight, viewportWidth]);
+  }), [captureEnabled, captureScript, css, html, isSingleFile, js, source, storageScript, viewportHeight, viewportWidth]);
 
-  return (
+  return (<>
     <iframe
+      ref={previewFrameRef}
       title="Project preview"
-      sandbox="allow-scripts allow-same-origin"
+      sandbox="allow-scripts"
       srcDoc={doc}
       style={{
-        width: scaleCanvasToFit ? '100%' : viewportWidth,
-        height: scaleCanvasToFit ? '100%' : viewportHeight,
+        width: fullscreenFallback ? '100vw' : scaleCanvasToFit ? '100%' : viewportWidth,
+        height: fullscreenFallback ? '100dvh' : scaleCanvasToFit ? '100%' : viewportHeight,
         border: 0,
         background: '#fff',
+        ...(fullscreenFallback ? { position: 'fixed', inset: 0, zIndex: 2147483646 } : {}),
       }}
     />
-  );
+    {fullscreenFallback && (
+      <button
+        type="button"
+        onClick={() => setFullscreenFallback(false)}
+        aria-label="Exit full screen preview"
+        style={{ position: 'fixed', top: 12, right: 12, zIndex: 2147483647 }}
+      >
+        Exit full screen
+      </button>
+    )}
+  </>);
 });
 
 export default SandboxPreview;

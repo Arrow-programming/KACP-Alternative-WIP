@@ -25,10 +25,29 @@ import Workspace from './Workspace';
 // Save
 import saveProgram from './save-program';
 
+function toSingleHtml(code) {
+  if (code?.format === 'single') return code?.source;
+  return `<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <style>
+      ${code?.css ?? ""}
+    </style>
+  </head>
+  <body>
+    ${code?.html ?? ""}
+    <script>
+    ${code?.js ?? ""}
+    </script>
+  </body>
+</html>`;
+}
+
 function getJsSource(code) {
-  if (typeof code === 'string') return code;
-  if (code?.format === 'pjs' && typeof code.source === 'string') return code.source;
-  if (code?.format === 'single' && typeof code.source === 'string') {
+  if (typeof code === "string") return code;
+  if (code?.format === "pjs" && typeof code.source === "string") return code.source;
+  if (code?.format === "single" && typeof code.source === "string") {
     const scriptMatch = [...code.source.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].at(-1);
     if (!scriptMatch) return code.source;
 
@@ -67,7 +86,7 @@ function draw() {
   text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
 }`;
 
-export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings }) {
+export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const isShaderMode = project?.type === 'shader' || project?.code?.kind === 'shader';
@@ -188,6 +207,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     if (projectType !== 'html') return undefined;
 
     function handlePreviewMessage(event) {
+      if (!previewRef.current?.isMessageFromPreview(event.source)) return;
       if (!event.data || event.data.type !== 'kacl:navigate-file') return;
       const targetName = event.data.file;
       if (typeof targetName !== 'string') return;
@@ -340,6 +360,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           setSaveProjectStatus,
           previewVersion,
           previewRef,
+          projectId: project?.id,
+          viewerId: currentUserId,
           liveCode,
           // HTML multi-file state
           files,
@@ -366,7 +388,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       />
       <ActionBar
         data={{
-          currentUserId, project, openSettings, openHelpRequests, savingProject, save, editorReady, restartProgram,
+          currentUserId, project, openSettings, openHelpRequests, openCollab, savingProject, save, editorReady, restartProgram,
         }}
       />
       {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}

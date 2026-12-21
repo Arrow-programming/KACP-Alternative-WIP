@@ -9,6 +9,8 @@ import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/proje
 import { saveProjectSettings } from '../lib/projectSettings';
 import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
+import FlagButton from '../components/FlagButton'
+import FlagForm from '../components/FlagForm'
 import {
   getCanvasDimension,
   isValidCanvasDimension,
@@ -115,6 +117,14 @@ export default function Project() {
   const [settingSaving, setSettingSaving] = useState(false);
   const [settingDeleting, setSettingDeleting] = useState(false);
   const [settingError, setSettingError] = useState('');
+  const [flagFormIsOpen, setFlagFormIsOpen] = useState(false);
+  const [collabOpen, setCollabOpen] = useState(false);
+  const [contributorUsername, setContributorUsername] = useState('');
+  const [contributorSuggestions, setContributorSuggestions] = useState([]);
+  const [contributors, setContributors] = useState([]);
+  const [collabSaving, setCollabSaving] = useState(false);
+  const [collabError, setCollabError] = useState('');
+  const [collabStatus, setCollabStatus] = useState('');
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -150,6 +160,37 @@ export default function Project() {
     return () => window.removeEventListener('keydown', handleEscape);
   }, [settingOpen, settingSaving]);
 
+
+  useEffect(() => {
+    const query = contributorUsername.trim().replace(/^@/, '');
+    if (!collabOpen || query.length === 0) {
+      setContributorSuggestions([]);
+      return;
+    }
+
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const pattern = query.replace(/[\\%_]/g, '\\$&');
+        const { data, error } = await supabase
+          .from('profiles')
+          .select('id,username,avatar_url')
+          .ilike('username', `${pattern}%`)
+          .order('username')
+          .limit(8);
+
+        if (active) setContributorSuggestions(error ? [] : data ?? []);
+      } catch {
+        if (active) setContributorSuggestions([]);
+      }
+    }, 120);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [collabOpen, contributorUsername]);
+
   useEffect(() => {
     if (authLoading) return;
     let active = true;
@@ -162,14 +203,16 @@ export default function Project() {
       }
 
       const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,project_moderators(role))')
+        .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
         .eq('id', id)
         .maybeSingle();
 
       if (!active) return;
       if (queryError) {
         setError(queryError.message);
-      } else if (!data || (!data.is_published && data.author_id !== currentUserId)) {
+      } else if (!data || (!data.is_published
+        && data.author_id !== currentUserId
+        && !(data.project_contributors ?? []).some(contributor => contributor.user_id === currentUserId))) {
         setError('This project doesn’t exist or isn’t available to you.');
       } else {
         try {
@@ -423,7 +466,7 @@ export default function Project() {
     setPendingVote(comment.id);
     setDiscussionActionError('');
     const currentVote = comment.project_comment_votes?.[0]?.value;
-    
+
     try {
       if (comment.author_id === session?.user.id) {
         console.error("You cannot upvote or downvote your own comment");
@@ -434,7 +477,7 @@ export default function Project() {
         result = await supabase.from('project_comment_votes')
           .delete()
           .eq('comment_id', comment.id)
-          .eq('user_id', session.user.id); 
+          .eq('user_id', session.user.id);
       } else if (currentVote === 1 || currentVote === -1) {
         result = await supabase.from('project_comment_votes')
           .update({ value })
@@ -455,7 +498,7 @@ export default function Project() {
     } finally {
       setPendingVote('');
     }
-      
+
   }
 
   async function deleteComment(comment) {
@@ -547,13 +590,125 @@ export default function Project() {
     setSettingOpen(true);
   }
 
+  async function openCollab() {
+    const isOwner = Boolean(project && currentUserId === project.author_id);
+    const isContributor = Boolean(project?.project_contributors?.some(contributor =>
+      contributor.user_id === currentUserId));
+    if (!project || (!isOwner && !isContributor)) return;
+    setContributorUsername('');
+    setContributorSuggestions([]);
+    setCollabError('');
+    setCollabStatus('');
+    setCollabOpen(true);
+
+    const { data, error } = await supabase
+      .from('project_contributors')
+      .select('user_id,profiles(id,username,avatar_url)')
+      .eq('project_id', project.id)
+      .order('created_at', { ascending: true });
+
+    if (error) {
+      setCollabError(error.message);
+      setContributors([]);
+    } else {
+      const profiles = (data ?? []).map(contributor => getProfile(contributor.profiles)).filter(Boolean);
+      setContributors(isOwner
+        ? profiles
+        : profiles.filter(contributor => contributor.id === currentUserId));
+    }
+  }
+
+  function closeCollab() {
+    if (!collabSaving) setCollabOpen(false);
+  }
+
+  async function addContributor(event) {
+    event.preventDefault();
+    const username = contributorUsername.trim().replace(/^@/, '');
+    if (!username) return;
+    if (!session || currentUserId !== project.author_id) {
+      setCollabError('Only the project owner can add contributors.');
+      return;
+    }
+
+    setCollabSaving(true);
+    setCollabError('');
+    setCollabStatus('');
+
+    try {
+      const pattern = username.replace(/[\\%_]/g, '\\$&');
+      const { data: profile, error: profileError } = await supabase
+        .from('profiles')
+        .select('id,username,avatar_url')
+        .ilike('username', pattern)
+        .maybeSingle();
+
+      if (profileError) throw new Error(profileError.message);
+      if (!profile) throw new Error(`No user named @${username} was found.`);
+      if (profile.id === project.author_id) throw new Error('The project owner is already a contributor.');
+      if (contributors.some(contributor => contributor.id === profile.id)) {
+        throw new Error(`@${profile.username} is already a contributor.`);
+      }
+
+      const { error: inviteError } = await supabase
+        .from('project_notifications')
+        .insert({
+          recipient_id: profile.id,
+          actor_id: currentUserId,
+          project_id: project.id,
+          comment_id: null,
+          notification_type: 'contributor_invite',
+        });
+
+      if (inviteError) {
+        if (inviteError.code === '23505') throw new Error(`@${profile.username} already has a pending invitation.`);
+        throw new Error(inviteError.message);
+      }
+      setCollabStatus(`Invitation sent to @${profile.username}.`);
+      setContributorUsername('');
+      setContributorSuggestions([]);
+    } catch (addError) {
+      setCollabError(addError instanceof Error ? addError.message : String(addError));
+    } finally {
+      setCollabSaving(false);
+    }
+  }
+
+  async function removeContributor(profileId) {
+    if (!session) return;
+    if (profileId !== currentUserId) return;
+    setCollabSaving(true);
+    setCollabError('');
+
+    const { error } = await supabase
+      .from('project_contributors')
+      .delete()
+      .eq('project_id', project.id)
+      .eq('user_id', profileId);
+
+    if (error) {
+      setCollabError(error.message);
+    } else {
+      setContributors(current => current.filter(contributor => contributor.id !== profileId));
+      setProject(current => current ? {
+        ...current,
+        project_contributors: (current.project_contributors ?? []).filter(contributor =>
+          getProfile(contributor.profiles)?.id !== profileId),
+      } : current);
+      if (profileId === currentUserId) {
+        setCollabStatus('You are no longer a contributor to this project.');
+      }
+    }
+    setCollabSaving(false);
+  }
+
   function closeSettings() {
     if (!settingSaving && !settingDeleting) setSettingOpen(false);
   }
 
   async function saveSettings(event) {
     event.preventDefault();
-    
+
     if (!session || currentUserId !== project.author_id) {
       setSettingError('Only the project owner can change these settings.');
       return;
@@ -664,6 +819,104 @@ export default function Project() {
 
   return (
     <main className="project-page">
+      {collabOpen && (
+        <div
+          className="project-settings-backdrop"
+          role="presentation"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) closeCollab();
+          }}
+        >
+          <section
+            className="project-settings-modal project-collab-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-collab-title"
+          >
+            <div className="project-settings-heading">
+              <h2 id="project-collab-title">Manage contributors</h2>
+              <button
+                className="discrete-btn project-settings-close"
+                type="button"
+                aria-label="Close contributors"
+                onClick={closeCollab}
+              >
+                <svg aria-hidden="true" viewBox="0 0 24 24">
+                  <path d="M6 6l12 12M18 6L6 18" />
+                </svg>
+              </button>
+            </div>
+
+            <div className="project-settings-form">
+              {currentUserId === project.author_id && (
+                <form onSubmit={addContributor}>
+                  <label htmlFor="project-collab-username">Add contributor</label>
+                  <div className="project-collab-input">
+                    <div className="project-collab-input-row">
+                      <input
+                        id="project-collab-username"
+                        type="text"
+                        value={contributorUsername}
+                        onChange={event => setContributorUsername(event.target.value)}
+                        placeholder="@username"
+                        autoComplete="off"
+                        disabled={collabSaving}
+                      />
+                      <button className="button-primary" type="submit" disabled={collabSaving}>
+                        {collabSaving ? 'Adding…' : 'Add'}
+                      </button>
+                    </div>
+                    {contributorSuggestions.length > 0 && (
+                      <div className="project-collab-suggestions" role="listbox" aria-label="Username suggestions">
+                        {contributorSuggestions.map(profile => (
+                          <button
+                            className="project-collab-suggestion"
+                            type="button"
+                            role="option"
+                            key={profile.id}
+                            onMouseDown={event => event.preventDefault()}
+                            onClick={() => {
+                              setContributorUsername(profile.username);
+                              setContributorSuggestions([]);
+                            }}
+                          >
+                            @{profile.username}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </form>
+              )}
+
+              {collabError && <p className="project-settings-error" role="alert">{collabError}</p>}
+              {collabStatus && <p className="project-collab-status" role="status">{collabStatus}</p>}
+
+              <div className="project-collab-list" aria-label="Current contributors">
+                {contributors.length === 0 ? (
+                  <p className="project-collab-empty">No contributors yet.</p>
+                ) : contributors.map(contributor => (
+                  <div className="project-collab-person" key={contributor.id}>
+                    <span>@{contributor.username || 'member'}</span>
+                    {contributor.id === currentUserId && (
+                      <button
+                        className="discrete-btn project-collab-remove"
+                        type="button"
+                        onClick={() => removeContributor(contributor.id)}
+                        disabled={collabSaving}
+                        aria-label="Leave this project"
+                      >
+                        Leave
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+        </div>
+      )}
+
       {settingOpen && (
         <div
           className="project-settings-backdrop"
@@ -809,7 +1062,14 @@ export default function Project() {
         </div>
       )}
 
-      <CodeEditor project={project} setProject={setProject} currentUserId={currentUserId} openHelpRequests={openHelpRequests} openSettings={openSettings} />
+      <CodeEditor
+        project={project}
+        setProject={setProject}
+        currentUserId={currentUserId}
+        openHelpRequests={openHelpRequests}
+        openSettings={openSettings}
+        openCollab={openCollab}
+      />
 
       {project.is_published && (
         <section className="project-lower-section">
@@ -833,6 +1093,7 @@ export default function Project() {
               voteCount={project.vote_count ?? 0}
               onVote={voteUpProject}
             />
+            <FlagButton onClick={() => setFlagFormIsOpen(true)} />
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
             {projectTabs.map(tab => (
@@ -879,24 +1140,24 @@ export default function Project() {
                 {session
                   ? (discussionTab !== 'help' || canStartHelpRequest)
                     ? <Comment
-                        profile={profile}
-                        comment={{ author_id: session.user.id }}
-                        isForm
-                        form={{
-                          formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
-                            discussionTab === 'help' ? 'Request help' : 'Add a comment'),
-                          formAriaLabel: discussionTab === 'questions' ? 'Ask a question' : (
-                            discussionTab === 'help' ? 'Request help' : 'Write a comment'),
-                          formId: "project-comment-input",
-                          formPlaceholder: discussionTab === 'questions' ? 'Ask a question…' : (
-                            discussionTab === 'help' ? 'Describe what you need help with…' : 'Write a comment…'),
-                          onSubmit: submitComment,
-                          onCancel: null,
-                          onTextChange: setCommentText,
-                          text: commentText,
-                          submitting: submittingComment
-                        }}
-                      /> : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
+                      profile={profile}
+                      comment={{ author_id: session.user.id }}
+                      isForm
+                      form={{
+                        formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
+                          discussionTab === 'help' ? 'Request help' : 'Add a comment'),
+                        formAriaLabel: discussionTab === 'questions' ? 'Ask a question' : (
+                          discussionTab === 'help' ? 'Request help' : 'Write a comment'),
+                        formId: "project-comment-input",
+                        formPlaceholder: discussionTab === 'questions' ? 'Ask a question…' : (
+                          discussionTab === 'help' ? 'Describe what you need help with…' : 'Write a comment…'),
+                        onSubmit: submitComment,
+                        onCancel: null,
+                        onTextChange: setCommentText,
+                        text: commentText,
+                        submitting: submittingComment
+                      }}
+                    /> : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
                   : <button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in</button>}
                 {!discussionLoadError && !commentsLoading && threads.length > 0 && (
                   <div className="comments-toolbar">
@@ -957,6 +1218,155 @@ export default function Project() {
                 <p>No documentation has been added for this program yet.</p>
               </section>
             )}
+            {projectTab === 'guidelines' && (
+              <section className="project-tab-message">
+                <h1>Guidelines</h1>
+                <h2 id="1gc">1. General Conduct</h2>
+
+                <h3 id="1gc-respectful">Treat other users respectfully.</h3>
+                <p>
+                  CloverCode is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
+                </p>
+                <ul>
+                  <li>Do <strong>not</strong> use discriminatory or offensive language.</li>
+                  <li>Do <strong>not</strong> attack a person because of their race, ethnicity, biological sex, gender identity, sexual orientation, religion, disability, or any other personal characteristic.</li>
+                </ul>
+
+                <h3 id="1gc-constructive">Phrase your criticism constructively.</h3>
+                <p>
+                  Everyone on CloverCode is learning. On a project, feel free to say something you like about it and offer suggestions, but do <strong>not</strong> be rude or condescending.
+                </p>
+                <ul>
+                  <li>For example, instead of: "There are so many things wrong with your project: ..."</li>
+                  <li>Try this: "Great work! [something you appreciate] I have a few suggestions though: ..."</li>
+                </ul>
+
+                <h3 id="1gc-appropriate">Keep all language appropriate for all ages.</h3>
+                <p>
+                  Do <strong>not</strong> use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on CloverCode, including but not limited to:
+                </p>
+                <ul>
+                  <li>Usernames</li>
+                  <li>Project titles</li>
+                  <li>Program content</li>
+                  <li>Comments</li>
+                  <li>Forum posts</li>
+                </ul>
+
+                <h3 id="1gc-private">Keep personal information private.</h3>
+                <p>
+                  Avoid sharing or requesting:
+                </p>
+                <ul>
+                  <li>Real names</li>
+                  <li>Phone numbers</li>
+                  <li>Addresses</li>
+                  <li>Hometowns</li>
+                  <li>Any other details that may reveal details about you outside of CloverCode.</li>
+                </ul>
+
+                <h3 id="1gc-divisive">Stay away from divisive and inflammatory topics.</h3>
+                <p>
+                  Debating politics, religion, or other inflammatory topics only serves to divide the community, disrespecting its purpose which is to provide a welcoming environment for all programmers to flourish. As such:
+                </p>
+                <ul>
+                  <li>Do <strong>not</strong> post projects, discussions, or any other content that may create heated debates about inflammatory topics.</li>
+                  <li>If you encounter an inflammatory post, do <strong>not</strong> engage with it; simply flag it and move on.</li>
+                </ul>
+                <p>Religious expression is allowed on CloverCode; just remember to be respectful about it.</p>
+
+                <h2 id="2dg">2. Discussion Guidelines</h2>
+
+                <h3 id="2dg-respectful">Keep all discussions respectful.</h3>
+                <p>All discussions must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).</p>
+
+                <h3 id="2dg-low-quality">Do not post low-quality discussions.</h3>
+                <p>
+                  This includes:
+                </p>
+                <ul>
+                  <li>Repeated posts (spamming)</li>
+                  <li>Vote soliciting</li>
+                  <li>Rude, offensive, or inappropriate language (see <a href="#1gc-appropriate">1. General Conduct § Keep all language appropriate for all ages</a>)</li>
+                  <li>Irrelevant comments</li>
+                  <li>Follow-for-follow or follow-on-request</li>
+                  <li>Content that violates the AI Content guidelines (see <a href="#5ai">5. AI Content</a>)</li>
+                </ul>
+
+                <h3 id="2dg-advertising">Advertising</h3>
+                <p>
+                  Advertising is only permitted where it is explicitly allowed.
+                </p>
+                <ul>
+                  <li>Do <strong>not</strong> post unsolicited advertisements on projects, profiles, or in forums.</li>
+                  <li>You may advertise on a project or profile if its creator explicitly permits it.</li>
+                  <li>The Show and Tell forum is specifically intended for sharing and promoting your own projects and creations.</li>
+                </ul>
+                <p>
+                  When making a suggestion, you may link to an example project or tutorial if it is relevant to the discussion; this does not count as unsolicited advertising. Do not use these exceptions as an excuse to spam or repeatedly promote your content.
+                </p>
+
+                <h2 id="3pg">3. Project Guidelines</h2>
+
+                <h3 id="3pg-respectful">Keep all projects respectful.</h3>
+                <p>All projects must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).</p>
+
+                <h3 id="3pg-plagiarism">Do not post plagiarized content.</h3>
+                <p>
+                  Plagiarism is the act of misrepresenting someone else's work as your own. This includes:
+                </p>
+                <ul>
+                  <li>Copying code from another project without proper attribution</li>
+                  <li>Copying code from a community-made tutorial in this site without proper attribution</li>
+                  <li>Copying code from a third-party source without proper attribution or without accordance with its license</li>
+                  <li>Using AI-generated content without proper attribution (see <a href="#5ai">5. AI Content</a>)</li>
+                </ul>
+                <p>
+                  This site has a dedicated feature ("Spin-offs") for creating new projects based on existing ones. If you want to build on someone else's project, use the spin-off feature instead of copying their code.
+                </p>
+
+                <h3 id="3pg-copyright">Do not post content that violates copyright.</h3>
+                <p>
+                  Copyright infringement is the act of using someone else's copyrighted material without permission. Copyright violation can <strong>have legal consequences</strong>. This includes:
+                </p>
+                <ul>
+                  <li>Using images, music, or other media from another source without proper attribution or without accordance with its license</li>
+                  <li>Creating derivative works based on copyrighted material without proper attribution or without accordance with its license</li>
+                </ul>
+
+                <h2 id="4tg">4. Tutorial Guidelines</h2>
+                <p>Left blank for now. It is undecided whether this site will have tutorials as a native feature.</p>
+
+                <h2 id="5ai">5. AI Content</h2>
+                <p>
+                  AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it.
+                </p>
+                <p>
+                  <b>Things AI CAN do:</b>
+                </p>
+                <ul>
+                  <li>Explain code, functions, and programming concepts.</li>
+                  <li>Help users understand and fix errors in their code.</li>
+                  <li>Suggest improvements to existing code.</li>
+                  <li>Help brainstorm project ideas and features.</li>
+                  <li>Teach users new programming techniques.</li>
+                  <li>Help users understand unfamiliar code.</li>
+                  <li>Provide examples that users can learn from.</li>
+                  <li>Help users optimize code and improve performance.</li>
+                </ul>
+                <p>
+                  <b>Things AI SHOULDN'T do:</b>
+                </p>
+                <ul>
+                  <li>Generate entire projects for users to publish as their own work.</li>
+                  <li>Replace the user's effort in learning and understanding code.</li>
+                  <li>Complete assignments or challenges without user involvement.</li>
+                  <li>Generate mass quantities of low-effort content.</li>
+                  <li>Cheat in contests where other users are working hard for what they have</li>
+                  <li>Cheat in contests or competitions by using AI to do work that participants are expected to complete themselves.</li>
+                </ul>
+              </section>
+            )}
             {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}
             {projectTab === 'spin-offs' && (
               <section className="project-spin-offs">
@@ -1000,6 +1410,7 @@ export default function Project() {
           </div>
         </section>
       )}
+      {flagFormIsOpen && <FlagForm program={{ ...project }} setFlagFormIsOpen={setFlagFormIsOpen} />}
     </main>
   );
 }

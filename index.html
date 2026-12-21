@@ -3,37 +3,35 @@
     <head>
         <meta charset="utf-8">
         <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <title>CloverCode | A new home for the Khan Academy CS community</title>
+        <title></title>
         <meta name="description" content="clovercode (CloverCode) is a community coding platform: write HTML, CSS and JavaScript, share programs, and learn alongside other Khan Academy computer science learners.">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="description" content="">
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <meta name="theme-color" content="#2a835f">
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@12/swiper-bundle.min.css">
+        <link rel="stylesheet" href="/src/styles/cover.css">
         <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-        <script>
-            // (function () {
-            //     // The old GitHub Pages address now lives at clovercode.org
-            //     if (location.hostname.endsWith('.github.io')) {
-            //         location.replace('https://clovercode.org/' + location.search + location.hash)
-            //         return
-            //     }
-            //     // Links and sign-in returns that belong to the app (old /#/project/1 links,
-            //     // ?code= / #access_token= after logging in) are passed along to /app/
-            //     var h = location.hash, s = location.search
-            //     if (h.indexOf('#/') === 0 || /access_token|error_description/.test(h) || /[?&](code|error)=/.test(s)) {
-            //         location.replace(new URL('app/', location.href).pathname + s + h)
-            //     }
-            // })()
-        </script>
+        <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
         <script>history.scrollRestoration = "manual";</script>
         <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
-        <link rel="stylesheet" href="/src/styles/cover.css">
-        <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@12/swiper-bundle.min.css">
+        <script>
+            (function () {
+                // The old GitHub Pages address now lives at clovercode.org
+                if (location.hostname.endsWith('.github.io')) {
+                    location.replace('https://clovercode.org/' + location.search + location.hash)
+                    return
+                }
+                // Links and sign-in returns that belong to the app (old /#/project/1 links,
+                // ?code= / #access_token= after logging in) are passed along to /app/
+                var h = location.hash, s = location.search
+                if (h.indexOf('#/') === 0 || /access_token|error_description/.test(h) || /[?&](code|error)=/.test(s)) {
+                    location.replace(new URL('app/', location.href).pathname + s + h)
+                }
+            })()
+        </script>
     </head>
     <body>
         <nav>
-            <button class="material-symbols-rounded" onclick="location.href='/app/#/login'">account_circle</button>
+            <button class="material-symbols-rounded" onclick="location.href='./app/#/login'">account_circle</button>
             <h2>clovercode</h2>
             <button class="material-symbols-rounded" onclick="changeTheme()">dark_mode</button>
         </nav>
@@ -42,12 +40,12 @@
                 <h1 class="logo">CloverCode</h1>
                 <p>A fresh home for the Khan Academy computer science community, with hands-on projects, peer learning, and a community that keeps creating together.</p>
                 <div class="buttons">
-                    <button class="btn secondary" onclick="location.href='/app/#/login'">Log in</button>
+                    <button class="btn secondary" onclick="location.href='./app/#/login'">Log in</button>
                     <span>or</span>
-                    <button class="btn primary" onclick="location.href='/app/#/signup'">Sign Up</button>
+                    <button class="btn primary" onclick="location.href='./app/#/signup'">Sign Up</button>
                 </div>
                 <div class="orbs">
-                    <a class="orb discord" target="_blank" href="https://discord.gg/NuDj8RXNS">
+                    <a class="orb discord" target="_blank" href="https://discord.gg/fhcRTHWc">
                         <img src="https://cdn.simpleicons.org/discord/ffffff" alt="discord logo">
                     </a>
                     <a class="orb khan" target="_blank" href="https://www.khanacademy.org/computing">
@@ -60,6 +58,15 @@
             </div>
             <div class="particles-js" id="hero-bg"></div>
         </header>
+        <section class="contributors">
+            <div>
+                <h1>Our Contributors</h1>
+                <p>Made by the community, For the community. None of this would be possible without our awesome team of devs.</p>
+            </div>
+            <div class="auto-scroll">
+                <div id="contributors"></div>
+            </div>
+        </section>
         <section class="editor-preview">
             <div class="header">
                 <div>
@@ -94,7 +101,7 @@
                 </div>
             </div>
         </section>
-        <section class="dark">
+        <section>
             <div class="explore-header">
                 <h2 class="editor scroll-element up">Discover our community</h2>
                 <p class="editor scroll-element up">Explore what other learners are creating, find inspiration in their projects, and get to know the people sharing ideas on clovercode.</p>
@@ -107,7 +114,7 @@
                         </div>
                         <h2>Welcome back</h2>
                         <p>Pick up where you left off and keep creating with the clovercode community.</p>
-                        <button onclick="location.href='/app/#/login'">Log In</button>
+                        <button onclick="location.href='./app/#/login'">Log In</button>
                     </div>
                 <div class="swiper-slide editor scroll-element up">
                     <div class="card-image">
@@ -139,7 +146,7 @@
                     </div>
                     <h2>Make something together</h2>
                     <p>Create an account to save projects, share ideas, and learn with others.</p>
-                    <button onclick="location.href='/app/#/signup'">Sign Up</button>
+                    <button onclick="location.href='./app/#/signup'">Sign Up</button>
                 </div>
                 <div class="swiper-slide editor scroll-element up">
                     <div class="card-image">
@@ -186,8 +193,8 @@
             </div>
         </section>
         <footer>
-            <p class="copyright">Copyright © 2026 <a href="https://github.com/Awesomeorion" target="_blank">AwesomeOrion</a>. All Rights Reserved.</p>
-            <p class="copyright">Made in collaboration with CloverCode.</p>
+            <p class="copyright">Copyright © 2026 <a href="#" target="_blank">CloverCode</a>. All Rights Reserved.</p>
+            <p class="copyright">Cover page made by <a href="https://github.com/Awesomeorion" target="_blank">Awesomeorion</a>.</p>
         </footer>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.6/ace.min.js"></script>
         <script type="text/javascript">
@@ -223,8 +230,8 @@
 <body>
     <h1>Hello, world!</h1>
     <p>This is a live preview</p>
-</body>
-</html>`, -1);
+<\/body>
+<\/html>`, -1);
 
             const previewFrame = document.getElementById("code-preview-frame");
             const renderPreview = () => {
@@ -343,7 +350,31 @@ particlesJS("hero-bg", {
         }
         </script>
         <script>
-            window.addEventListener("load", () => window.scrollTo(0, 0));
+            // window.addEventListener("load", () => window.scrollTo(0, 0));
         </script>
+        <script>
+fetch('https://api.github.com/repos/Arrow-programming/KACP-Alternative-WIP/contributors')
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(list => {
+        const contributors = list.filter(c => c.type === 'User');
+        const track = document.getElementById('contributors');
+
+        const cards = contributors.map(c => `
+            <a href="${c.html_url}" target="_blank" rel="noopener">
+                <img src="${c.avatar_url}&s=64" alt="${c.login}" width="48" height="48">
+                <div>
+                    <h4>${c.login}</h4>
+                    <p>${c.contributions} Contributions</p>
+                </div>
+            </a>
+        `).join('');
+
+        track.innerHTML = cards + cards;
+    })
+    .catch(() => {
+        document.getElementById('contributors').textContent =
+            'Contributors unavailable.';
+    });
+</script>
     </body>
 </html>

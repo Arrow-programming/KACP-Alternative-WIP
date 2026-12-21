@@ -7,13 +7,14 @@ import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
 import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
+import AuthPage from './pages/auth-pages/AuthPage';
 import EditorShader from './pages/EditorShader';
-import Login from './pages/Login';
 import Subscriptions from './pages/Subscriptions';
 import Project from './pages/Project';
 import Profile from './pages/Profile';
 import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
+import ModCenter from './pages/ModCenter'
 import DarkModeBtn from './components/DarkModeButton';
 
 export function useProfileStatus(userId) {
@@ -142,7 +143,7 @@ function Nav() {
       <header className="site-header">
         <Link className="brand" to="/">CloverCode</Link>
         <nav className="site-nav" aria-label="Main navigation">
-          {!session && <Link to="/login">Login</Link>}
+          
           <Link to="/">Browse</Link>
           <button
             className="nav-create"
@@ -153,8 +154,7 @@ function Nav() {
           >
             New
           </button>
-          {session
-            ? <details className="nav-account" ref={accountMenuRef}>
+          {session && <details className="nav-account" ref={accountMenuRef}>
                 <summary
                   aria-label="Open account menu"
                   title={profileStatus?.error || undefined}
@@ -199,10 +199,8 @@ function Nav() {
                   <button className="nav-auth" onClick={signOut}>Sign out</button>
                 </div>
               </details>
-            : <>
-                <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
-                <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
-              </>}
+          }
+          { !session && <Link to="/login">Login</Link>}
           <DarkModeBtn />
         </nav>
       </header>
@@ -350,7 +348,10 @@ function AppContent() {
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<Home />} />
         <Route path="/new/html" element={<Editor />} />
-        <Route path="/login" element={<Login />} />
+        <Route element={<AuthPage />}>
+          <Route path="/login" />
+          <Route path="/register" />
+        </Route>
         <Route path="/new/js" element={<EditorJS key="p5" />} />
         <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
         <Route path="/new/shader" element={<EditorShader/>} />
@@ -358,6 +359,7 @@ function AppContent() {
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
         <Route path="/subscriptions/:id" element={<Subscriptions />} />
+        <Route path="/mod-center" element={<ModCenter />} />
       </Routes>
       {isNotificationsOpen && (
         <Routes location={location}>
