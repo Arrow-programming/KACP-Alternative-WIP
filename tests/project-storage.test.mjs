@@ -213,11 +213,14 @@ test('stored code uploads use the authenticated storage endpoint', async () => {
 });
 
 test('image uploads use the local proxy in development and the signed URL in production', async () => {
-  const signedUrl = 'https://storage.64-130-34-143.sslip.io/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
+  const signedUrl = 'https://storage.clovercode.org/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
   const localUrl = '/__s3-upload/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
   assert.equal(signedImageUpload.imageUploadTarget(signedUrl, true), localUrl);
   assert.equal(signedImageUpload.imageUploadTarget(signedUrl, false), signedUrl);
   assert.equal(signedImageUpload.imageUploadTarget(signedUrl), localUrl);
+  const legacySignedUrl = 'https://storage.64-130-34-143.sslip.io/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
+  assert.equal(signedImageUpload.imageUploadTarget(legacySignedUrl, true), '/__s3-upload-legacy/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220');
+  assert.equal(signedImageUpload.imageUploadTarget(legacySignedUrl, false), legacySignedUrl);
   assert.equal(signedImageUpload.imageUploadTarget('https://other.example.test/image.jpg', true), 'https://other.example.test/image.jpg');
 
   const blob = new Blob(['image bytes'], { type: 'image/jpeg' });
