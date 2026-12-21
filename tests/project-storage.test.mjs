@@ -280,11 +280,15 @@ test('settings save updates stored code dimensions and does not upload code for 
     session,
     { title: 'Updated', is_published: true, tags: 'game', canvas_width: 640, canvas_height: 480 },
   ));
-  assert.deepEqual(updatePayload, {
-    title: 'Updated',
-    is_published: true,
-    tags: 'game',
-  });
+  assert.deepEqual(
+      Object.fromEntries(Object.entries(updatePayload).filter(([key]) => key !== 'updated_at')),
+      {
+        title: 'Updated',
+        is_published: true,
+        tags: 'game',
+      }
+  );
+  assert.ok(updatePayload.updated_at);
   assert.equal(uploaded.length, 1);
   assert.equal(uploaded[0][1].method, 'PUT');
   assert.deepEqual(JSON.parse(uploaded[0][1].body), {
@@ -314,7 +318,11 @@ test('settings save updates stored code dimensions and does not upload code for 
     session,
     { title: 'Renamed', is_published: true, tags: 'animation', canvas_width: 640, canvas_height: 480 },
   ));
-  assert.deepEqual(updatePayload, { title: 'Renamed', is_published: true, tags: 'animation' });
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(updatePayload).filter(([key]) => key !== 'updated_at')),
+    { title: 'Renamed', is_published: true, tags: 'animation' }
+  );
+  assert.ok(updatePayload.updated_at);
   assert.equal(uploaded.length, 0);
 });
 
@@ -366,14 +374,18 @@ test('settings save migrates legacy Supabase code to storage and replaces it wit
     canvasWidth: 640,
     canvasHeight: 480,
   });
-  assert.deepEqual(updatePayload, {
-    title: 'Updated',
-    is_published: true,
-    code: {
-      _code_storage: 'spektor-v1',
-      thumbnail: 'https://example.test/legacy.webp',
-    },
-  });
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(updatePayload).filter(([key]) => key !== 'updated_at')),
+    {
+      title: 'Updated',
+      is_published: true,
+      code: {
+        _code_storage: 'spektor-v1',
+        thumbnail: 'https://example.test/legacy.webp',
+      },
+    }
+  );
+  assert.ok(updatePayload.updated_at);
   assert.deepEqual(saved, {
     id: '11111111-1111-4111-8111-111111111111',
     title: 'Updated',
