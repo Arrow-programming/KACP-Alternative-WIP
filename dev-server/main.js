@@ -5,7 +5,9 @@ import routerProfiles from "./routes/profiles.js";
 import routerHome from "./routes/home.js";
 import routerProject from "./routes/project.js";
 import routerSubscriptions from "./routes/subscriptions.js";
+import routerEditProfile from "./routes/edit-profile.js";
 import addProjectStorageProxy from "./middleware/project-storage-proxy.js";
+import router from "./routes/profiles.js";
 //import { getPostgres, stopPostgres } from "./db-connection.js";
 
 const app = express();
@@ -32,6 +34,7 @@ app.use(basepath, routerProfiles);
 app.use(basepath, routerHome);
 app.use(basepath, routerProject);
 app.use(basepath, routerSubscriptions);
+app.use(basepath, routerEditProfile);
 
 app.use((req, res) => res.status(404).json({ message: `Not found. Cannot ${req.method} ${req.originalUrl}` }));
 

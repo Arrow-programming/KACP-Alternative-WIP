@@ -5,6 +5,7 @@ import { avatarOptions } from '../lib/avatars'
 import { useAuth, signIn } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import { useProfileStatus } from '../App'
+import { apiGet, apiPost } from '../lib/api'
 
 const defaultAvatar = avatarOptions[0].value;
 
@@ -57,10 +58,7 @@ export default function EditProfile() {
       }
 
       try {
-        const { data, error: queryError } = await supabase.from('profiles')
-          .select('username,bio,avatar_url')
-          .eq('id', session.user.id)
-          .maybeSingle();
+        const { data, error: queryError } = await apiGet("/api/get-profile", { id: session.user.id });
 
         if (!active) return;
         if (queryError) {
@@ -108,27 +106,19 @@ export default function EditProfile() {
     setError('');
     setSaved(false);
     try {
-      const usernamePattern = username.replace(/[\\%_]/g, '\\$&');
-      const { data: matches, error: checkError } = await supabase.from('profiles')
-        .select('id')
-        .ilike('username', usernamePattern)
-        .neq('id', session.user.id)
-        .limit(1);
+      const { data: matches, error: checkError } = await apiGet("/api/get-uname-check-unique", { username, id: session.user.id });
 
       if (checkError) {
         setError(`Couldn’t check username availability: ${checkError.message}`);
       } else if (matches?.length) {
         setError('That username is already taken.');
       } else {
-        const { data, error: updateError } = await supabase.from('profiles')
-          .update({
-            username,
-            bio: profile.bio.trim(),
-            avatar_url: profile.avatar_url,
-          })
-          .eq('id', session.user.id)
-          .select('id')
-          .single();
+        const { data, error: updateError } = await apiPost("/api/post-profile-update-reqauth", {
+          username,
+          bio: profile.bio,
+          avatar_url: profile.avatar_url,
+          id: session.user.id
+        }, session);
 
         if (updateError) {
           setError(updateError.code === '23505'
