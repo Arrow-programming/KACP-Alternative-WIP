@@ -103,22 +103,32 @@ void main() {
     const response = await fetch(pass.file);
     if (!response.ok) throw new Error(`${pass.name}: Could not load ${pass.file}.`);
     const source = await response.text();
-    const channels = [...source.matchAll(/\buniform\s+sampler2D\s+((?:channel|asset)_[a-zA-Z0-9_]+)\s*;/g)]
+    const samplerNames = [...source.matchAll(/\buniform\s+sampler2D\s+((?:channel|buffer|asset)_[a-zA-Z0-9_]+)\s*;/g)]
       .map(match => match[1]);
-    const unknownChannel = channels.find(channel =>
-      !bufferIndexByChannel.has(channel) && !assetChannels.has(channel));
+    const samplers = samplerNames.map(name => {
+      const bufferChannel = name.startsWith('buffer_')
+        ? `channel_${name.slice('buffer_'.length).toLowerCase()}`
+        : name;
+      const bufferIndex = bufferIndexByChannel.get(bufferChannel);
+      return {
+        uniformName: name,
+        channel: bufferIndex === undefined ? name : bufferChannel,
+        bufferIndex,
+      };
+    });
+    const unknownChannel = samplers.find(sampler =>
+      sampler.bufferIndex === undefined && !assetChannels.has(sampler.channel));
     if (unknownChannel) {
-      throw new Error(`${pass.name}: ${unknownChannel} does not match a GLSL pass or provided texture.`);
+      throw new Error(`${pass.name}: ${unknownChannel.channel} does not match a GLSL pass or provided texture.`);
     }
     const program = createProgram(source, pass.name);
     return {
       ...pass,
       program,
-      channels,
-      samplers: channels.map(channel => ({
-        channel,
-        bufferIndex: bufferIndexByChannel.get(channel),
-        location: gl.getUniformLocation(program, channel),
+      channels: samplers.map(sampler => sampler.channel),
+      samplers: samplers.map(sampler => ({
+        ...sampler,
+        location: gl.getUniformLocation(program, sampler.uniformName),
       })),
       uniforms: {
         position: gl.getAttribLocation(program, 'aPosition'),
