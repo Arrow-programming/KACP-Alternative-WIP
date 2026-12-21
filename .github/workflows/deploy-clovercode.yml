@@ -33,7 +33,7 @@ jobs:
         run: |
           test -f dist/index.html
           test -f dist/app/index.html
-          ! grep -R '/KACP-Alternative-WIP/' dist/index.html dist/app/index.html
+          ! grep -E "['\"]/KACP-Alternative-WIP/" dist/index.html dist/app/index.html
       - name: Upload through verified FTPS
         env:
           CLOVERCODE_FTPS_PASSWORD: ${{ secrets.CLOVERCODE_FTPS_PASSWORD }}

@@ -41,6 +41,8 @@ export default function Workspace({ type, data }) {
     setSaveProjectStatus,
     previewVersion,
     previewRef,
+    projectId,
+    viewerId,
     liveCode,
     files = [],
     entryFile = 'index.html',
@@ -685,13 +687,22 @@ export default function Workspace({ type, data }) {
         <div className="panel-heading">
           <div className="panel-title">{type === 'shader' ? 'Shader preview' : 'Preview'}</div>
           {type === "html" && (
-            <FullscreenButton html={liveCode.source} disabled={!editorReady} />
+            <FullscreenButton
+              onClick={() => {
+                void previewRef.current?.enterFullscreen().catch(error => {
+                  setSaveProjectError(error instanceof Error ? error.message : 'Could not open full screen.');
+                });
+              }}
+              disabled={!editorReady}
+            />
           )}
         </div>
         <div className="preview-frame preview-frame-canvas">
           <SandboxPreview
             key={previewVersion}
             ref={previewRef}
+            projectId={projectId}
+            viewerId={viewerId}
             {...liveCode}
             captureEnabled
             viewportWidth={canvasWidth}
