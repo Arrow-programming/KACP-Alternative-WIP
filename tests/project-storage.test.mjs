@@ -254,6 +254,7 @@ test('settings save updates stored code dimensions and does not upload code for 
               id: '11111111-1111-4111-8111-111111111111',
               title: 'Updated',
               is_published: true,
+              tags: 'game',
             },
             error: null,
           };
@@ -277,11 +278,12 @@ test('settings save updates stored code dimensions and does not upload code for 
     client,
     { id: '11111111-1111-4111-8111-111111111111', code, code_storage: 'spektor' },
     session,
-    { title: 'Updated', is_published: true, canvas_width: 640, canvas_height: 480 },
+    { title: 'Updated', is_published: true, tags: 'game', canvas_width: 640, canvas_height: 480 },
   ));
   assert.deepEqual(updatePayload, {
     title: 'Updated',
     is_published: true,
+    tags: 'game',
   });
   assert.equal(uploaded.length, 1);
   assert.equal(uploaded[0][1].method, 'PUT');
@@ -296,6 +298,7 @@ test('settings save updates stored code dimensions and does not upload code for 
     id: '11111111-1111-4111-8111-111111111111',
     title: 'Updated',
     is_published: true,
+    tags: 'game',
     canvas_width: 640,
     canvas_height: 480,
   });
@@ -309,9 +312,9 @@ test('settings save updates stored code dimensions and does not upload code for 
     client,
     { id: '11111111-1111-4111-8111-111111111111', code, code_storage: 'spektor', canvas_width: 640, canvas_height: 480 },
     session,
-    { title: 'Renamed', is_published: true, canvas_width: 640, canvas_height: 480 },
+    { title: 'Renamed', is_published: true, tags: 'animation', canvas_width: 640, canvas_height: 480 },
   ));
-  assert.deepEqual(updatePayload, { title: 'Renamed', is_published: true });
+  assert.deepEqual(updatePayload, { title: 'Renamed', is_published: true, tags: 'animation' });
   assert.equal(uploaded.length, 0);
 });
 
