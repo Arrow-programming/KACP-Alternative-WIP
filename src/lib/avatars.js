@@ -1,3 +1,4 @@
+
 const colors = ['Blue', 'Red', 'Yellow', 'Green', 'Purple', 'Orange']
 
 export const avatarColors = colors
@@ -7,13 +8,27 @@ const allModules = import.meta.glob(
   { eager: true, import: 'default' }
 )
 
+const findImage = (id) => {
+  const entry = Object.entries(allModules).find(([path]) =>
+    path.split('/').pop().toLowerCase().startsWith(id.toLowerCase() + '.')
+  )
+  return entry ? entry[1] : null
+}
+
 const buildPresets = (prefix, labelSuffix) =>
-  colors.map((color) => {
+  colors
+    .map((color) => {
       const id = `${prefix}${color}`
-      const entry = Object.entries(allModules).find(([path]) =>
-        path.split('/').pop().toLowerCase().startsWith(id.toLowerCase() + '.')
-      )
-      return entry ? { id, color, label: `${color} ${labelSuffix}`, src: entry[1] } : null
+      const src = findImage(id)
+      return src ? { id, color, label: `${color} ${labelSuffix}`, src } : null
+    })
+    .filter(Boolean)
+
+const buildStages = (stages) =>
+  stages
+    .map(({ id, label }) => {
+      const src = findImage(id)
+      return src ? { id, label, src } : null
     })
     .filter(Boolean)
 
@@ -23,6 +38,21 @@ const dinoPresets = buildPresets('dino', 'Dino')
 const planetPresets = buildPresets('planet', 'Planet')
 const birdPresets = buildPresets('bird', 'Bird')
 
+const hivemindPresets = buildStages([
+  { id: 'buzzlet', label: 'Buzzlet' },
+  { id: 'bumblet', label: 'Bumblet' },
+  { id: 'hivemind', label: 'Hivemind' },
+])
+const tuskerPresets = buildStages([
+  { id: 'grubling', label: 'Grubling' },
+  { id: 'grub', label: 'Grub' },
+  { id: 'tusker', label: 'Tusker' },
+])
+const beautiflyPresets = buildStages([
+  { id: 'catterflee', label: 'Catterflee' },
+  { id: 'podapillar', label: 'Podapillar' },
+  { id: 'beautifly', label: 'Beautifly' },
+])
 
 export const avatarPresets = [
   ...leafPresets,
@@ -30,6 +60,9 @@ export const avatarPresets = [
   ...dinoPresets,
   ...planetPresets,
   ...birdPresets,
+  ...hivemindPresets,
+  ...tuskerPresets,
+  ...beautiflyPresets,
 ]
 
 export const avatarOptions = avatarPresets.map(({ id, label, color }) => ({
@@ -62,4 +95,26 @@ export function getAvatarPreset(avatarUrl) {
     avatarPresets.find((p) => p.id === DEFAULT_AVATAR_ID) ??
     avatarPresets[0]
   )
+}
+
+export const avatarUnlocks = {
+  bumblet: { votes: 25, rank: 4 },
+  hivemind: { votes: 50, rank: 1 },
+  grub: { commentVotes: 10, repliers: 5 },
+  tusker: { commentVotes: 20, repliers: 10 },
+  podapillar: { months: 6 },
+  beautifly: { months: 12 },
+}
+
+export function isAvatarUnlocked(id, unlockedIds) {
+  return !avatarUnlocks[id] || Boolean(unlockedIds?.includes(id));
+}
+
+export function unlockHint(id) {
+  const rule = avatarUnlocks[id]
+  if (!rule) return ''
+  if (rule.months) return rule.months === 12 ? '1-year-old account' : `${rule.months}-month-old account`
+  if (rule.repliers) return `A comment with ${rule.commentVotes} votes + ${rule.repliers} repliers`
+  const place = rule.rank === 1 ? '#1' : `top ${rule.rank}`
+  return `${rule.votes} votes + ${place} on hotlist`
 }
