@@ -28,6 +28,14 @@ function formatTimeAgo(value) {
   return 'just now';
 }
 
+function PinIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16">
+      <path d="M5 2h6v1l-1 1v3l2 2v1H9v4l-1 1-1-1v-4H4V9l2-2V4L5 3V2Z" />
+    </svg>
+  );
+}
+
 export default function Comment({
   currentProfile,
   profile,
@@ -59,7 +67,12 @@ export default function Comment({
                 {profile?.username || 'Member'}
                 <RoleBadges roles={profile?.project_moderators} />
               </Link>
-              {comment.is_pinned && <span className="comment-pinned">📌 Pinned by creator</span>}
+              {comment.is_pinned && (
+                <span className="comment-pinned">
+                  <PinIcon />
+                  Pinned by creator
+                </span>
+              )}
               <time dateTime={comment.created_at}>{formatTimeAgo(comment.created_at)}</time>
             </div>
           )}
@@ -108,6 +121,7 @@ export default function Comment({
                           onTogglePin(comment);
                         }}
                       >
+                        <PinIcon />
                         {pendingPinId === comment?.id
                           ? 'Saving…'
                           : comment.is_pinned ? 'Unpin Comment' : 'Pin Comment'}
