@@ -35,7 +35,7 @@ draw = () => {
 };`;
 
 export default function EditorJS() {
-    const codeRef = useRef(samplePJS)
+    const codeRef = useRef(sampleP5);
 
     const [JSCode, setJSCode] = useState(codeRef.current);
     const [title, setTitle] = useState("Untitled");

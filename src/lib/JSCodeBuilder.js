@@ -185,7 +185,7 @@ export function buildJs(width, height, title, baseCode) {
         runPJS(Program);`;
     }
     else {
-        imports = `<script src="https://cdn.jsdelivr.net/npm/p5@2.3.0/lib/p5.min.js"></script>
+        imports = `<script type="text/javascript" src="${baseURL}/p5.min.js"></script>
         <script type="text/javascript" src="${baseURL}/p5Hacker.js"></script>`;
         codeWithBackend = `
         const sketch = (p5) => {
