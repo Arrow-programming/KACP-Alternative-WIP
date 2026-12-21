@@ -146,7 +146,7 @@ function escapeHtml(text) {
  * @param {string} baseCode The base code.
  * @returns {string}
 */
-export function buildJs(width, height, title, baseCode) {
+export default function buildJs(width, height, title, baseCode) {
     const baseURL = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
     const { directives } = parseDirectives(baseCode);
 
@@ -253,46 +253,50 @@ export function buildJs(width, height, title, baseCode) {
     baseCode = allLines.join("\n");
 
     /** @type {string} */
-    let imports;
+    let imports = `<script type="text/javascript" src="${baseURL}/baseJSHacker.js"></script>`;
     /** @type {string} */
     let codeWithBackend;
 
     if (useLegacyRenderer) {
         console.log("[JS Editor] Using legacy (PJS) rendering");
 
-        imports = `<script type="text/javascript" src="${baseURL}/processing.js"></script>
+        imports += `<script type="text/javascript" src="${baseURL}/processing.js"></script>
             <script type="text/javascript" src="${baseURL}/pjsHacker.js"></script>`
-        codeWithBackend = `const Program = () => {
-            ${baseCode}
-        };
-        runPJS(Program);`;
+        codeWithBackend = `
+        window.runUserCode = () => {
+            const Program = () => {
+             ${baseCode}
+            };
+            runPJS(Program);
+        };`;
     }
     else {
-        imports = `<script type="text/javascript" src="${baseURL}/p5.min.js"></script>
+        imports += `<script type="text/javascript" src="${baseURL}/p5.min.js"></script>
         <script type="text/javascript" src="${baseURL}/p5Hacker.js"></script>`;
         codeWithBackend = `
-        const sketch = (p5) => {
-            hackP5(p5);
-            let ${p5MethodNames.join(", ")};
-            with (p5) {
-                (()=>{
-                    "use strict";
-                    ${baseCode}
-                })();
-            }
+        window.runUserCode = () => {
+            const sketch = (p5) => {
+                hackP5(p5);
+                let ${p5MethodNames.join(", ")};
+                with (p5) {
+                    (()=>{
+                        "use strict";
+                        ${baseCode}
+                    })();
+                }
             `;
 
         for (const methodName of p5MethodNames) {
             codeWithBackend += `if (typeof ${methodName} === "function") {
-                // console.log(\`${methodName}(): \${${methodName}}\`);
-                p5.${methodName} = ${methodName};
-            }
-            `
+                    // console.log(\`${methodName}(): \${${methodName}}\`);
+                    p5.${methodName} = ${methodName};
+                }`
         }
 
         codeWithBackend += `
-        };
-        new p5(sketch);`
+            };
+            new p5(sketch);
+        };`
     }
 
     // console.log(codeWithBackend);
@@ -306,6 +310,7 @@ export function buildJs(width, height, title, baseCode) {
         <link href="https://fonts.googleapis.com/css2?${linkArg}&display=swap" rel="stylesheet">`;
     }
 
+    const safeCode = codeWithBackend.replace(/<\/script/gi, '<\\/script');
     const wrapped = `
 <!DOCTYPE html>
 <html lang="en">
@@ -360,7 +365,7 @@ export function addErrorHandler(str) {
         ${str}
     }
     catch (e) {
-        console.error(\`uncaught error in user code: \\n\${e}\`);
+        console.error(e);
     }`;
     // console.log(s);
     return s;

@@ -69,4 +69,34 @@
         }
         return true; // keep while loops moving
     };
+
+    const consoleClear = console.clear;
+    console.clear = () => {
+        consoleClear();
+        window.clearPreviewConsole();
+    };
+
+    const consoleInfo = console.info;
+    console.info = (message) => {
+        consoleInfo(message);
+        window.writeToPreviewConsole({ level: "info", message: message });
+    }
+    
+    const consoleLog = console.log;
+    console.log = (message) => {
+        consoleLog(message);
+        window.writeToPreviewConsole({ level: "log", message: message });
+    }
+
+    const consoleWarn = console.warn;
+    console.warn = (message) => {
+        consoleWarn(message);
+        window.writeToPreviewConsole({ level: "warn", message: message });
+    }
+
+    const consoleError = console.error;
+    console.error = (message) => {
+        consoleError(message);
+        window.writeToSandboxPreviewConsole({ level: "error", message: message });
+    }
 })();

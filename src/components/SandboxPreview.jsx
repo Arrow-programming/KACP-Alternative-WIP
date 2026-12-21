@@ -1,4 +1,4 @@
-import { forwardRef, useImperativeHandle } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 
 const MAX_THUMBNAIL_LENGTH = 300_000;
 // Time to let the program run (draw loops, timers, images) before we snapshot it
@@ -27,10 +27,12 @@ const SandboxPreview = forwardRef(function SandboxPreview(
     js,
     format,
     source,
+    onConsoleWrite = () => {},
+    clearConsole = () => {},
     captureEnabled = false,
     scaleCanvasToFit = false,
     viewportWidth = 480,
-    viewportHeight = 480,
+    viewportHeight = 480
   },
   ref,
 ) {
@@ -203,6 +205,28 @@ window.addEventListener('message', async event => {
     },
   }), [captureEnabled, captureScript, css, html, isSingleFile, js, source, viewportHeight, viewportWidth]);
 
+  const iframeRef = useRef(null);
+  useEffect(() => {
+    if (!iframeRef.current) {
+      console.error("[SandboxPreview] IFrame ref does not exist!");
+      return;
+    }
+
+    const iframe = iframeRef.current;
+    const innerWindow = iframe.contentDocument.defaultView;
+    const onLoad = () => {
+      innerWindow.writeToPreviewConsole = onConsoleWrite;
+      innerWindow.clearPreviewConsole = clearConsole;
+      innerWindow.runUserCode();
+    };
+
+    iframe.addEventListener("load", onLoad)
+
+    return (() => {
+      iframe.removeEventListener("load", onLoad);
+    });
+  });
+
   return (
     <iframe
       title="Project preview"
@@ -214,6 +238,7 @@ window.addEventListener('message', async event => {
         border: 0,
         background: '#fff',
       }}
+      ref={iframeRef}
     />
   );
 });

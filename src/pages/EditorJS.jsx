@@ -2,11 +2,6 @@ import { useMemo, useState } from 'react'
 import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
 import { useProfileStatus } from '../App';
-import { useState, useRef, useCallback } from 'react'
-import SandboxPreview from '../components/SandboxPreview'
-import CodeMirror from '@uiw/react-codemirror'
-import { javascript } from "@codemirror/lang-javascript";
-import { addErrorHandler, buildJs } from '../lib/JSCodeBuilder';
 
 const samplePJS = `// renderer:pjs  makes the environment use PJS for rendering,
 // which is outdated but will always be compatible with programs from KA.

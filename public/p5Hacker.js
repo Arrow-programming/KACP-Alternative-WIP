@@ -69,8 +69,6 @@
      * Disables some p5 methods and changes how canvases are created.
      */
     window.hackP5 = (p5) => {
-        const canvas = document.getElementById("canvas");
-
         // override createCanvas to be only callable once and to always lock onto the canvas element
         const _createCanvas = p5.createCanvas;
         let numCalls = 0;
@@ -89,8 +87,7 @@
                 );
             }
 
-            _createCanvas.apply(p5, [width, height, renderer, canvas]);
-            // console.log(`${width}, ${height}, ${canvas.offsetWidth}, ${canvas.offsetHeight}`);
+            _createCanvas.apply(p5, [width, height, renderer]);
         };
 
         for (const methodName of disabledMethods) {

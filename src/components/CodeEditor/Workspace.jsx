@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import SandboxPreview from '../SandboxPreview';
 import { css as cssLang } from '@codemirror/lang-css';
@@ -66,6 +66,7 @@ export default function Workspace({ type, data }) {
   const [consoleOpen, setConsoleOpen] = useState(true);
   const [consoleHeight, setConsoleHeight] = useState(140);
   const [consoleFilter, setConsoleFilter] = useState('all');
+  const [consoleEntries, setConsoleEntries] = useState([]);
 
   function startConsoleResize(event) {
     event.preventDefault();
@@ -160,7 +161,7 @@ export default function Workspace({ type, data }) {
     }
     closeFileForms();
   }
-
+  
   return (
     <section
       className={workspaceClassName}
@@ -427,6 +428,12 @@ export default function Workspace({ type, data }) {
             captureEnabled
             viewportWidth={canvasWidth}
             viewportHeight={canvasHeight}
+            onConsoleWrite={(event) => {
+              const newEntries = consoleEntries.slice();
+              newEntries.push(event);
+              setConsoleEntries(newEntries);
+            }}
+            clearConsole={() => setConsoleEntries([])}
           />
         </div>
         {consoleOpen && (
@@ -468,12 +475,7 @@ export default function Workspace({ type, data }) {
               </button>
             </div>
             <div className="preview-console-output">
-              {[
-                { level: 'log', message: 'Program started' },
-                { level: 'info', message: 'Info' },
-                { level: 'warn', message: 'Warning: This is a warning' },
-                { level: 'error', message: 'ERROR: Something went wrong' },
-              ].filter(entry => consoleFilter === 'all' || entry.level === consoleFilter).map((entry, index) => (
+              {consoleEntries.filter(entry => consoleFilter === 'all' || entry.level === consoleFilter).map((entry, index) => (
                 <div className={`preview-console-entry preview-console-${entry.level}`} key={index}>
                   <span className="preview-console-message">{entry.message}</span>
                 </div>
