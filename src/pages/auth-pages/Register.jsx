@@ -14,7 +14,7 @@ import LoginUi from './LoginUi';
 function CheckEmail () {
   return (
       <div id = "login-container">
-      <p id = "login-title"> Check Email </p>
+      <p id = "login-title"> Check your email </p>
     </div>
   );
 }
