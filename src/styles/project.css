@@ -1483,6 +1483,7 @@
   margin: 1rem 0;
 
   border-radius: var(--radius);
+  border: 1px solid white;
 
   background-color: var(--dark-bg);
 
@@ -1494,7 +1495,9 @@
   opacity: 1;
   height: fit-content;
 }
-
+.flag-form select option {
+  color: white;
+}
 .flag-form select option:checked {
   background-color: var(--dark-primary);
   color: var(--dark-bg);
