@@ -44,7 +44,58 @@
   background: var(--dark-surface);
   border-color: var(--dark-border);
 }
+:root.dark .project-flag-button {
+  border: 1px solid var(--dark-border);
+  background: var(--dark-surface-code);
+  color: var(--dark-muted);
+}
 
+:root.dark .flag-form {
+  background-color: var(--dark-surface);
+  color: var(--dark-ink);
+  border-color: var(--dark-border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+
+:root.dark .flag-form textarea,
+:root.dark .flag-form input,
+:root.dark .flag-form select,
+:root.dark .flag-form select::picker(select),
+:root.dark .flag-form option {
+  background-color: var(--dark-bg);
+  color: var(--dark-ink);
+  border-color: var(--dark-border);
+}
+
+:root.dark .flag-form option:hover {
+  background-color: var(--dark-surface-hover);
+}
+
+:root.dark .flag-form button[type='submit'],
+:root.dark .flag-form select option:checked {
+  background-color: var(--dark-primary);
+  color: var(--dark-primary-text);
+}
+
+:root.dark .flag-form button[type='submit']:hover {
+  background-color: var(--dark-primary-hover);
+}
+
+:root.dark .reason-description {
+  color: var(--dark-muted);
+}
+
+:root.dark .close-flag-form,
+:root.dark .close-resolve-form {
+  border-color: var(--dark-subtle);
+  color: var(--dark-subtle);
+}
+
+:root.dark .close-flag-form:hover,
+:root.dark .close-resolve-form:hover {
+  background-color: var(--dark-mint-glow);
+  color: var(--dark-ink);
+}
 :root.dark .project-card-preview {
   background: linear-gradient(135deg, #1d2c27, #263a31);
 }

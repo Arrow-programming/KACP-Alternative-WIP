@@ -1391,7 +1391,6 @@
   background-color: rgb(183, 0, 0);
   color: white;
 
-
   border-radius: var(--radius);
   outline: none;
   border: none;
@@ -1433,13 +1432,15 @@
   align-items: center;
 
   background: rgba(0, 0, 0, 0.6);
+  z-index: 499;
 }
 
 .flag-form {
-  background-color: var(--dark-bg);
-  color: white;
+  background-color: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
 
-  box-shadow: 0 0 20px black;
+  box-shadow: 0 12px 32px var(--shadow);
   border-radius: var(--bigger-radius);
 
   padding: 2rem;
@@ -1453,23 +1454,36 @@
 .flag-form textarea {
   display: block;
   margin: 1rem 0;
-  background-color: var(--dark-bg);
+  background-color: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   width: 100%;
   padding: 0.5rem;
 }
+
 .flag-form button[type='submit'] {
-  background-color: var(--dark-primary);
-  color: var(--dark-bg);
+  background-color: var(--primary);
+  color: var(--reverse-ink);
 
   border: none;
   border-radius: var(--radius);
   padding: 1rem;
 
   font-weight: bold;
+  cursor: pointer;
 }
+
+.flag-form button[type='submit']:hover {
+  background-color: var(--primary-hover);
+}
+
 .flag-form select {
   appearance: base-select;
+  background-color: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
 
   padding: 1rem;
 
@@ -1489,29 +1503,35 @@
 
   margin: 1rem 0;
 
+  border: 1px solid var(--border);
   border-radius: var(--radius);
 
-  background-color: var(--dark-bg);
+  background-color: var(--surface);
+  color: var(--ink);
 
   transition: 300ms allow-discrete;
   opacity: 0;
   height: 0;
 }
+
 .flag-form select:open::picker(select) {
   opacity: 1;
   height: fit-content;
 }
 
 .flag-form select option:checked {
-  background-color: var(--dark-primary);
-  color: var(--dark-bg);
+  background-color: var(--primary);
+  color: var(--reverse-ink);
 }
+
 .flag-form select option::checkmark {
   content: "≫";
 }
+
 .flag-form select::picker-icon {
   transition: 300ms;
 }
+
 .flag-form select:open::picker-icon {
   rotate: 180deg;
 }
@@ -1519,13 +1539,20 @@
 .flag-form option {
   padding: 0.45rem;
   cursor: pointer;
+  color: var(--ink);
+  background-color: var(--surface);
+}
+
+.flag-form option:hover {
+  background-color: var(--surface-hover);
 }
 
 .flag-form input {
-  background-color: var(--dark-bg);
+  background-color: var(--surface);
+  color: var(--ink);
 
   display: block;
-  
+
   border-radius: var(--radius);
   border: 1px solid var(--border);
   outline: none;
@@ -1543,12 +1570,14 @@
 .reason-description {
   font-size: 0.8rem;
   font-style: italic;
+  color: var(--muted);
 }
 
 .close-flag-form,
 .close-resolve-form {
   border-radius: 100%;
-  border: var(--dark-subtle) 1px solid;
+  border: 1px solid var(--muted);
+  color: var(--muted);
 
   position: absolute;
   right: 0;
@@ -1565,7 +1594,9 @@
 
   cursor: pointer;
 }
+
 .close-flag-form:hover,
 .close-resolve-form:hover {
-  background-color: var(--dark-mint-glow)
+  background-color: var(--surface-hover);
+  color: var(--ink);
 }
