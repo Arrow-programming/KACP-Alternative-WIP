@@ -1,19 +1,12 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import ProfileAvatar from '../../components/ProfileAvatar'
-import RoleBadges from '../../components/RoleBadges'
+import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/AuthContext'
 import { supabase } from '../../lib/supabase'
-import pencil from '../../assets/pencil.png';
+import handleSubscribe from './subscribe';
 
-import SubscribeButton from './buttons/SubscribeButton'
+import ProfileHero from './ProfileHero';
 
-function SubscriberIcon({isOwnProfile, subscribers}) {
-  return (<div className='profile-subscribers'>
-    <span className='material-symbols-outlined'>group</span>
-    <span className='subscribers-count'>{subscribers}</span>
-  </div>)
-}
+import loadProfile from '../../lib/load-profile.ts';
 
 
 export default function Profile() {
@@ -33,182 +26,34 @@ export default function Profile() {
   const [starredProjects, setStarredProjects] = useState([])
   const [contributingProjects, setContributingProjects] = useState([])
 
-
-  async function handleSubscribe () {
-    if (!session) {
-      alert('You must be logged in to subscribe.')
-      return
-    }
-
-    if (session?.user.id === profile?.id) {
-      alert('You cannot subscribe to your own profile.')
-      return
-    }
-
-    try {
-      const { data, error: subscribeError } = await supabase.rpc('subscribe_to_profile', {
-        subscriber_id: session.user.id,
-        profile_id: profile.id
-      })
-      if (subscribeError) {
-        // Not setError(): that would replace the whole profile page with the error
-        alert(subscribeError.message)
-        return
-      }
-      setSubscribers(data.subscriber_count)
-      setSubscribed(data.is_subscribed)
-    } catch {
-      alert('Failed to subscribe.')
-    }
-  }
-
   useEffect(() => {
     let active = true;
 
-    async function loadProfile() {
-      try {
-        if (!id) {
-          setError('This profile link is missing an ID.');
-          setLoading(false);
-          setLoadedId(id);
-          return;
-        }
+    loadProfile(id, session, supabase).then(profileData => {
 
-        const { data, error: profileError } = await supabase.from('profiles')
-          .select('id,username,bio,avatar_url,project_moderators(role)')
-          .eq('id', id)
-          .maybeSingle();
+      if (!active) return;
+      
+      setLoading(false);
+      setLoadedId(id);
+      setProfile(profileData);
+      setProjects(profileData.projectData ?? []);
+      setStarredProjects(profileData.favoriteProjects ?? []);
+      setContributingProjects(profileData.contributingProjects ?? []);
 
-        if (!active) return;
-        if (profileError) {
-          setError(profileError.message);
-          setLoading(false);
-          setLoadedId(id);
-          return;
-        }
-        if (!data) {
-          setError('This profile could not be found.');
-          setLoading(false);
-          setLoadedId(id);
-          return;
-        }
+    }).catch(e => {
 
-        setProfile(data)
+      if (!active) return;
 
-        // Subscriber count, and whether the signed-in user is already subscribed
-        const { data: subscription } = await supabase.rpc('get_profile_subscription', { profile_id: id })
-        if (!active) return;
-        setSubscribers(subscription?.subscriber_count ?? 0)
-        setSubscribed(Boolean(subscription?.is_subscribed))
+      setError(e.errors.join(" "));
+      setLoading(false);
+      setLoadedId(id);
+    })
 
-        let projectData, projectError;
-
-        if (session?.user.id === id) {
-          ({ data: projectData, error: projectError } = await supabase.from('projects')
-            .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
-            .eq('author_id', id)
-            .order('created_at', { ascending: false })
-          );
-        } else {
-          ({ data: projectData, error: projectError } = await supabase.from('projects')
-            .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
-            .eq('author_id', id)
-            .eq('is_published', true)
-            .order('created_at', { ascending: false })
-          );
-        }
-
-        if (!active) return;
-        let loadError = projectError?.message ?? '';
-        if (projectError) {
-          setError(projectError.message);
-        } else {
-          setProjects(projectData ?? []);
-        }
-
-        if (session?.user.id === id) {
-          const { data: favoriteRows, error: favoriteError } = await supabase.from('project_favorites')
-            .select('project_id')
-            .eq('user_id', id)
-            .order('created_at', { ascending: false });
-
-          if (!active) return;
-          if (favoriteError) {
-            loadError = favoriteError.message;
-            setError(favoriteError.message);
-          } else {
-            const favoriteIds = (favoriteRows ?? []).map(row => row.project_id);
-            if (favoriteIds.length === 0) {
-              setStarredProjects([]);
-            } else {
-              const { data: favoriteProjects, error: favoriteProjectsError } = await supabase.from('projects')
-                .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
-                .in('id', favoriteIds)
-                .eq('is_published', true);
-
-              if (!active) return;
-              if (favoriteProjectsError) {
-                loadError = favoriteProjectsError.message;
-                setError(favoriteProjectsError.message);
-              } else {
-                setStarredProjects(favoriteProjects ?? []);
-              }
-            }
-          }
-        } else {
-          setStarredProjects([]);
-        }
-
-        const { data: contributorRows, error: contributorRowsError } = await supabase
-          .from('project_contributors')
-          .select('project_id')
-          .eq('user_id', id)
-          .order('created_at', { ascending: false });
-
-        if (!active) return;
-        if (contributorRowsError) {
-          loadError = contributorRowsError.message;
-          setError(contributorRowsError.message);
-        } else {
-          const contributedIds = [...new Set((contributorRows ?? []).map(row => row.project_id))];
-          if (contributedIds.length === 0) {
-            setContributingProjects([]);
-          } else {
-            let contributedQuery = supabase
-              .from('projects')
-              .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
-              .in('id', contributedIds)
-              .order('created_at', { ascending: false });
-
-            if (session?.user.id !== id) {
-              contributedQuery = contributedQuery.eq('is_published', true);
-            }
-
-            const { data: contributedProjects, error: contributedProjectsError } = await contributedQuery;
-            if (!active) return;
-            if (contributedProjectsError) {
-              loadError = contributedProjectsError.message;
-              setError(contributedProjectsError.message);
-            } else {
-              setContributingProjects(contributedProjects ?? []);
-            }
-          }
-        }
-
-        setError(loadError);
-        setLoading(false);
-        setLoadedId(id);
-      } catch (loadError) {
-        if (!active) return;
-        setError(`Couldn’t load profile: ${loadError instanceof Error ? loadError.message : String(loadError)}`);
-        setLoading(false);
-        setLoadedId(id);
-      }
-    }
-
-    void loadProfile();
     return () => { active = false; };
   }, [id, session]);
+
+
+  const subscribeToProfile = () => handleSubscribe(session, profile);
 
   if (loading || loadedId !== id) {
     return <main className="profile-page"><p className="state-message">Loading profile…</p></main>;
@@ -242,23 +87,18 @@ export default function Profile() {
   return (
     <main className="profile-page">
       <section className="profile-wrapper">
-        <section className="profile-hero">
-          <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
-          <div className="profile-details">
-            <h1>
-              {profile.username || 'New creator'}
-              <RoleBadges roles={profile.project_moderators} />
-            </h1>
-            {profile.bio && <p className="profile-bio">{profile.bio}</p>}
-            <div className="profile-subscribing">
-              <SubscriberIcon isOwnProfile={isOwnProfile} subscribers={subscribers} />
-              <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
-              {isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
-            </div>
-          </div>
-          {session?.user.id === profile.id &&
-            <Link className="button-secondary profile-edit-link" to="/profile/edit"><img src={pencil} alt="Edit profile" style={{ width: '20px' }} /></Link>}
-        </section>
+        
+        <ProfileHero 
+          data={{
+            session,
+            profile,
+            isOwnProfile,
+            subscribers,
+            subscribed,
+            subscribeToProfile,
+          }}
+        />
+
         <section className="profile-projects">
           <div className="section-heading">
             <h2>Programs</h2>

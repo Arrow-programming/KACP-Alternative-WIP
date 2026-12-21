@@ -65,7 +65,7 @@ function AuthPanel({ signup, active }) {
       <h3>clovercode</h3>
       <h2>{signup ? 'Get Started' : 'Welcome Back'}</h2>
       <form className="form" onSubmit={submit}>
-        {signup ? <>{passwordField}{emailField}</> : <>{emailField}{passwordField}</>}
+        <>{emailField}{passwordField}</>
         <button className="submit" type="submit" disabled={busy}>
           {signup ? 'Create Account' : 'Log In'}
         </button>
