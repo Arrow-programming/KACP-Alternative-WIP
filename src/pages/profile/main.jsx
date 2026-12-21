@@ -57,7 +57,7 @@ export default function Profile() {
   }, [id, session]);
 
 
-  const subscribeToProfile = () => handleSubscribe(session, profile);
+  const subscribeToProfile = () => handleSubscribe(session, profile, supabase, setSubscribers, setSubscribed);
 
   if (loading || loadedId !== id) {
     return <main className="profile-page"><p className="state-message">Loading profile…</p></main>;

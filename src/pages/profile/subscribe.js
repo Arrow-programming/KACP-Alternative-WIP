@@ -1,5 +1,5 @@
 
-export default async function handleSubscribe (session, profile) {
+export default async function handleSubscribe (session, profile, supabase, setSubscribers, setSubscribed) {
 	if (!session) {
 		alert('You must be logged in to subscribe.')
 		return
@@ -23,7 +23,8 @@ export default async function handleSubscribe (session, profile) {
 
 		setSubscribers(data.subscriber_count)
 		setSubscribed(data.is_subscribed)
-	} catch {
+	} catch (e) {
+		console.log(e);
 		alert('Failed to subscribe.')
 	}
 }
