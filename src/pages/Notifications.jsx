@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import ProfileAvatar from '../components/ProfileAvatar';
 import { useAuth, signIn } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import { apiGet, apiPost } from '../lib/api';
 
 function timeAgo(value) {
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
@@ -50,11 +51,7 @@ export default function Notifications() {
 
     async function loadNotifications() {
       try {
-        const { data, error: queryError } = await supabase.from('project_notifications')
-          .select('id,actor_id,project_id,comment_id,notification_type,created_at,read_at')
-          .eq('recipient_id', userId)
-          .order('created_at', { ascending: false })
-          .limit(100);
+        const { data, error: queryError } = await apiGet("/api/get-own-notifs-reqauth", { id: userId }, session);
         if (queryError) throw new Error(queryError.message);
 
         const rows = data ?? [];
@@ -63,13 +60,13 @@ export default function Notifications() {
         const commentIds = [...new Set(rows.map(item => item.comment_id))];
         const [actorsResult, projectsResult, commentsResult] = await Promise.all([
           actorIds.length
-            ? supabase.from('profiles').select('id,username,avatar_url').in('id', actorIds)
+            ? apiGet("/api/get-profiles-for-notifs", { ids: JSON.stringify(actorIds) })
             : Promise.resolve({ data: [], error: null }),
           projectIds.length
-            ? supabase.from('projects').select('id,title').in('id', projectIds)
+            ? apiGet("/api/get-projs-for-notifs", { ids: JSON.stringify(projectIds) })
             : Promise.resolve({ data: [], error: null }),
           commentIds.length
-            ? supabase.from('project_comments').select('id,body,category').in('id', commentIds)
+            ? apiGet("/api/get-discns-for-notifs", { ids: JSON.stringify(commentIds) })
             : Promise.resolve({ data: [], error: null }),
         ]);
         const detailError = actorsResult.error || projectsResult.error || commentsResult.error;
@@ -109,9 +106,7 @@ export default function Notifications() {
     if (!notification.read_at) {
       try {
         const readAt = new Date().toISOString();
-        const { error: updateError } = await supabase.from('project_notifications')
-          .update({ read_at: readAt })
-          .eq('id', notification.id);
+        const { error: updateError } = await apiPost("/api/post-own-notif-read-reqauth", { id: notification.id, readAt }, session);
         if (updateError) {
           setError(`Couldn’t mark notification as read: ${updateError.message}`);
         } else {
@@ -175,10 +170,7 @@ export default function Notifications() {
               onClick={async () => {
                 try {
                   const readAt = new Date().toISOString();
-                  const { error: updateError } = await supabase.from('project_notifications')
-                    .update({ read_at: readAt })
-                    .eq('recipient_id', session.user.id)
-                    .is('read_at', null);
+                  const { error: updateError } = await apiPost("/api/post-own-notifs-all-read-reqauth", { readAt, id: session.user.id }, session);
                   if (updateError) setError(`Couldn’t mark notifications as read: ${updateError.message}`);
                   else setNotifications(items => items.map(item => ({ ...item, read_at: item.read_at || readAt })));
                 } catch (updateError) {
