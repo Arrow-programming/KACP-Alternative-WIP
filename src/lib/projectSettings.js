@@ -19,6 +19,7 @@ export async function saveProjectSettings(client, project, session, settings) {
   const update = {
     title: settings.title,
     is_published: settings.is_published,
+    ...(settings.tags !== undefined ? { tags: settings.tags } : {}),
   };
   if (!isStored) update.code = storedCodeMetadata(updatedCode);
 
@@ -26,7 +27,7 @@ export async function saveProjectSettings(client, project, session, settings) {
     .update(update)
     .eq('id', project.id)
     .eq('author_id', session.user.id)
-    .select('id,title,is_published')
+    .select('id,title,is_published,tags')
     .maybeSingle();
 
   if (error) throw new Error(error.message);

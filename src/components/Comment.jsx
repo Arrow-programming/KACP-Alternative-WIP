@@ -59,7 +59,6 @@ function parseFormatting(text) {
         if(endIndex !== -1) {
           let innerText = text.substring(index + 1, endIndex);
           let TagName = delineations[char];
-          console.log(`${char==='|' ? 'spoiler' : ''}`)
           fragments.push( <TagName key = {index} className = {`${char==='|' ? 'spoiler' : ''}`}>{innerText}</TagName> );
           index = endIndex;
           lastIndex = index + 1;
