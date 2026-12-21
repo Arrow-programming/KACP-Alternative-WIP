@@ -9,17 +9,8 @@ create unique index if not exists project_comments_one_pin_per_project_idx
   on public.project_comments (project_id)
   where is_pinned;
 
-revoke insert, update
-  on public.project_comments from PUBLIC, anon, authenticated;
-revoke insert (is_pinned, pinned_at)
-  on public.project_comments from PUBLIC, anon, authenticated;
-revoke update (is_pinned, pinned_at)
-  on public.project_comments from PUBLIC, anon, authenticated;
-
-grant insert (project_id, author_id, parent_id, category, body)
-  on public.project_comments to authenticated;
-grant update (body)
-  on public.project_comments to authenticated;
+revoke update (is_pinned)
+  on public.project_comments from authenticated;
 
 drop policy if exists "Owners and moderators can pin project comments" on public.project_comments;
 
@@ -33,7 +24,7 @@ begin
   if new.is_pinned then
     if not old.is_pinned then
       new.pinned_at := now();
-    end;
+    end if;
   else
     new.pinned_at := null;
   end if;
@@ -62,11 +53,6 @@ declare
   target_project_id uuid;
   project_owner_id uuid;
 begin
-  if p_is_pinned is null then
-    raise exception 'p_is_pinned must not be null'
-      using errcode = '22023';
-  end if;
-
   select project_id
   into target_project_id
   from public.project_comments
