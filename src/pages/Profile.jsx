@@ -7,19 +7,15 @@ import { supabase } from '../lib/supabase'
 import pencil from '../assets/pencil.png';
 
 function SubscriberIcon({isOwnProfile, subscribers}) {
-  return (isOwnProfile && <div className='profile-subscribers'>
+  return (<div className='profile-subscribers'>
     <span className='material-symbols-outlined'>group</span>
-    <span>{subscribers}</span>
+    <span className='subscribers-count'>{subscribers}</span>
   </div>)
 }
 function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
   const [isHovered, setIsHovered] = useState(false);
   const disabled = subscribed;
-  const label = subscribed
-    ? "Subscribed • " + subscribers
-    : isHovered && !disabled
-      ? "Subscribe"
-      : "Subscribers • " + subscribers;
+  const label = subscribed ? "Subscribed!" : "Subscribe"
 
   return (
     !isOwnProfile && <button
@@ -202,7 +198,7 @@ export default function Profile() {
     );
   }
 
-  const isOwnProfile = true;//(session?.user.id === profile.id) || true;
+  const isOwnProfile = false;//(session?.user.id === profile.id) || true;
   const visibleProjects = projectTab === 'published'
     ? projects.filter(project => project.is_published)
     : projectTab === 'unpublished'
@@ -230,7 +226,8 @@ export default function Profile() {
             </h1>
             {profile.bio && <p className="profile-bio">{profile.bio}</p>}
             <div className="profile-subscribing">
-              {!isOwnProfile && <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />}
+              <SubscriberIcon isOwnProfile={isOwnProfile} subscribers={subscribers} />
+              <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
               {isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
             </div>
           </div>
