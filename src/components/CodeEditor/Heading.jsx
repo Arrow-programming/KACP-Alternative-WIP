@@ -22,7 +22,37 @@ function Title ({ project }) {
 	return (<h1> {project?.title ?? "New Project"} </h1>);
 }
 
+function formatProgramDate(value) {
+	if (!value) return '';
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) return '';
+	return date.toLocaleDateString(undefined, {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric',
+	});
+}
+
+function formatExactProgramDate(value) {
+	if (!value) return '';
+	const date = new Date(value);
+	if (Number.isNaN(date.getTime())) return '';
+	return date.toLocaleString(undefined, {
+		year: 'numeric',
+		month: 'long',
+		day: 'numeric',
+		hour: 'numeric',
+		minute: '2-digit',
+		second: '2-digit',
+		timeZoneName: 'short',
+	});
+}
+
 function AuthorBar ({ project }) {
+	const createdAt = formatProgramDate(project?.created_at);
+	const updatedAt = formatProgramDate(project?.updated_at);
+	const exactCreatedAt = formatExactProgramDate(project?.created_at);
+	const exactUpdatedAt = formatExactProgramDate(project?.updated_at);
 
 	return (
 		<div className="project-above-bar">
@@ -30,6 +60,21 @@ function AuthorBar ({ project }) {
 				{getProfile(project?.profiles)?.username || 'Member'}
 			<RoleBadges roles={getProfile(project?.profiles)?.project_moderators} />
 			</Link>
+			{(createdAt || updatedAt) && (
+				<span className="project-timestamps">
+					{createdAt && (
+						<time dateTime={project.created_at} title={`Created: ${exactCreatedAt}`}>
+							Created {createdAt}
+						</time>
+					)}
+					{createdAt && updatedAt && <span className="project-timestamp-separator" aria-hidden="true">·</span>}
+					{updatedAt && (
+						<time dateTime={project.updated_at} title={`Updated: ${exactUpdatedAt}`}>
+							Updated {updatedAt}
+						</time>
+					)}
+				</span>
+			)}
 		</div>
 	)
 }

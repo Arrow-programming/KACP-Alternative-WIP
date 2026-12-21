@@ -47,9 +47,21 @@
   margin-top: 0;
 }
 
-.project-created-at {
+.project-timestamps {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.project-timestamps time {
+  white-space: nowrap;
+}
+
+.project-timestamp-separator {
+  color: var(--muted);
 }
 
 .role-badges {
@@ -982,6 +994,9 @@
 }
 
 .project-collab-suggestion {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   min-height: 38px;
   padding: 8px 10px;
   border: 0;
@@ -994,10 +1009,17 @@
   font-weight: 700;
 }
 
+.project-collab-suggestion .profile-avatar-small {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+}
+
 .project-collab-suggestion:last-child {
   border-bottom: 0;
 }
 
+.project-collab-suggestion.is-active,
 .project-collab-suggestion:hover {
   background: #f5f7ff;
 }

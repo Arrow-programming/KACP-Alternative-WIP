@@ -11,6 +11,7 @@ import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
 import FlagButton from '../components/FlagButton'
 import FlagForm from '../components/FlagForm'
+import ProfileAvatar from '../components/ProfileAvatar';
 import {
   getCanvasDimension,
   isValidCanvasDimension,
@@ -121,6 +122,8 @@ export default function Project() {
   const [collabOpen, setCollabOpen] = useState(false);
   const [contributorUsername, setContributorUsername] = useState('');
   const [contributorSuggestions, setContributorSuggestions] = useState([]);
+  const [contributorSuggestionIndex, setContributorSuggestionIndex] = useState(0);
+  const [contributorLookupError, setContributorLookupError] = useState('');
   const [contributors, setContributors] = useState([]);
   const [collabSaving, setCollabSaving] = useState(false);
   const [collabError, setCollabError] = useState('');
@@ -164,7 +167,6 @@ export default function Project() {
   useEffect(() => {
     const query = contributorUsername.trim().replace(/^@/, '');
     if (!collabOpen || query.length === 0) {
-      setContributorSuggestions([]);
       return;
     }
 
@@ -179,9 +181,22 @@ export default function Project() {
           .order('username')
           .limit(8);
 
-        if (active) setContributorSuggestions(error ? [] : data ?? []);
+          if (active) {
+            const unavailableIds = new Set([
+              project.author_id,
+              ...contributors.map(contributor => contributor.id),
+            ]);
+            setContributorSuggestions(error
+              ? []
+              : (data ?? []).filter(profile => !unavailableIds.has(profile.id)));
+            setContributorLookupError(error?.message ?? '');
+            setContributorSuggestionIndex(0);
+          }
       } catch {
-        if (active) setContributorSuggestions([]);
+          if (active) {
+            setContributorSuggestions([]);
+            setContributorLookupError('Could not load username suggestions.');
+          }
       }
     }, 120);
 
@@ -189,7 +204,7 @@ export default function Project() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [collabOpen, contributorUsername]);
+  }, [collabOpen, contributorUsername, contributors, project?.author_id]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -619,7 +634,34 @@ export default function Project() {
   }
 
   function closeCollab() {
-    if (!collabSaving) setCollabOpen(false);
+    if (!collabSaving) {
+      setCollabOpen(false);
+      setContributorSuggestions([]);
+      setContributorLookupError('');
+    }
+  }
+
+  function chooseContributor(profile) {
+    setContributorUsername(`@${profile.username}`);
+    setContributorSuggestions([]);
+  }
+
+  function handleContributorKeyDown(event) {
+    if (!contributorSuggestions.length) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setContributorSuggestionIndex(index => (index + 1) % contributorSuggestions.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setContributorSuggestionIndex(index =>
+        (index + contributorSuggestions.length - 1) % contributorSuggestions.length);
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
+      event.preventDefault();
+      chooseContributor(contributorSuggestions[contributorSuggestionIndex]);
+    } else if (event.key === 'Escape') {
+      setContributorSuggestions([]);
+    }
   }
 
   async function addContributor(event) {
@@ -676,7 +718,8 @@ export default function Project() {
 
   async function removeContributor(profileId) {
     if (!session) return;
-    if (profileId !== currentUserId) return;
+    const isOwner = currentUserId === project.author_id;
+    if (!isOwner && profileId !== currentUserId) return;
     setCollabSaving(true);
     setCollabError('');
 
@@ -697,6 +740,8 @@ export default function Project() {
       } : current);
       if (profileId === currentUserId) {
         setCollabStatus('You are no longer a contributor to this project.');
+      } else {
+        setCollabStatus('Contributor removed.');
       }
     }
     setCollabSaving(false);
@@ -857,7 +902,12 @@ export default function Project() {
                         id="project-collab-username"
                         type="text"
                         value={contributorUsername}
-                        onChange={event => setContributorUsername(event.target.value)}
+                        onChange={event => {
+                          setContributorUsername(event.target.value);
+                          setContributorSuggestions([]);
+                          setContributorLookupError('');
+                        }}
+                        onKeyDown={handleContributorKeyDown}
                         placeholder="@username"
                         autoComplete="off"
                         disabled={collabSaving}
@@ -866,21 +916,26 @@ export default function Project() {
                         {collabSaving ? 'Adding…' : 'Add'}
                       </button>
                     </div>
+                    {contributorLookupError && (
+                      <p className="project-settings-error" role="alert">
+                        Couldn’t load username suggestions: {contributorLookupError}
+                      </p>
+                    )}
                     {contributorSuggestions.length > 0 && (
                       <div className="project-collab-suggestions" role="listbox" aria-label="Username suggestions">
-                        {contributorSuggestions.map(profile => (
+                        {contributorSuggestions.map((profile, index) => (
                           <button
-                            className="project-collab-suggestion"
+                            aria-selected={index === contributorSuggestionIndex}
+                            className={`project-collab-suggestion${index === contributorSuggestionIndex ? ' is-active' : ''}`}
                             type="button"
                             role="option"
                             key={profile.id}
                             onMouseDown={event => event.preventDefault()}
-                            onClick={() => {
-                              setContributorUsername(profile.username);
-                              setContributorSuggestions([]);
-                            }}
+                            onMouseEnter={() => setContributorSuggestionIndex(index)}
+                            onClick={() => chooseContributor(profile)}
                           >
-                            @{profile.username}
+                            <ProfileAvatar avatarUrl={profile.avatar_url} size="small" />
+                            <span>@{profile.username}</span>
                           </button>
                         ))}
                       </div>
@@ -898,15 +953,15 @@ export default function Project() {
                 ) : contributors.map(contributor => (
                   <div className="project-collab-person" key={contributor.id}>
                     <span>@{contributor.username || 'member'}</span>
-                    {contributor.id === currentUserId && (
+                    {(currentUserId === project.author_id || contributor.id === currentUserId) && (
                       <button
                         className="discrete-btn project-collab-remove"
                         type="button"
                         onClick={() => removeContributor(contributor.id)}
                         disabled={collabSaving}
-                        aria-label="Leave this project"
+                        aria-label={currentUserId === project.author_id ? `Remove @${contributor.username || 'member'} as a contributor` : 'Leave this project'}
                       >
-                        Leave
+                        {currentUserId === project.author_id ? 'Remove' : 'Leave'}
                       </button>
                     )}
                   </div>

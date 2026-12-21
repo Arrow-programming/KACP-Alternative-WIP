@@ -37,7 +37,7 @@ const ResolveForm = ({ report, target, index, setResolveFormOpen }) => {
     };
     const hideProgram = async (id) => {
         const { error: hideError } = await supabase.from('projects')
-            .update({ 'is_published': false })
+            .update({ is_published: false, updated_at: new Date().toISOString() })
             .eq('id', id);
         
         if (hideError) {

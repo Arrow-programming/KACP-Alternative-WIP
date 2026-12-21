@@ -157,6 +157,18 @@
   color: var(--dark-ink);
 }
 
+:root.dark .project-collab-suggestions {
+  border-color: var(--dark-border);
+  background: var(--dark-surface);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .35);
+}
+
+:root.dark .project-collab-suggestion.is-active,
+:root.dark .project-collab-suggestion:hover {
+  background: var(--dark-surface-hover);
+  color: var(--dark-ink);
+}
+
 :root.dark .mention-text {
   color: var(--dark-link);
 }

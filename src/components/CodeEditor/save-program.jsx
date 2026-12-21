@@ -96,6 +96,9 @@ export default async function saveProgram(data) {
       return;
     }
 
+    const updatedAt = new Date().toISOString();
+    let savedUpdatedAt = updatedAt;
+
     if (project.newly_made) {
       await createProject({ title });
       return;
@@ -105,13 +108,15 @@ export default async function saveProgram(data) {
         .update({
           title,
           code: codeMetadata,
+          updated_at: updatedAt,
         })
         .eq('id', project.id)
         .eq('author_id', session.user.id)
-        .select('id')
+        .select('id,updated_at')
         .maybeSingle();
       if (updateError) throw new Error(updateError.message);
       if (!updated) throw new Error('The program was saved, but its details could not be updated.');
+      savedUpdatedAt = updated.updated_at ?? updatedAt;
     }
 
     setProject(current => ({
@@ -122,6 +127,7 @@ export default async function saveProgram(data) {
       code_storage: 'spektor',
       canvas_width: canvasWidth,
       canvas_height: canvasHeight,
+      updated_at: savedUpdatedAt,
     }));
     setSaveProjectStatus('Saved!');
   } catch (saveError) {
