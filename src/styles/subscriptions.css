@@ -1,5 +1,7 @@
 .subscriptions-page {
   padding: 28px 0 80px;
+
+  overflow-x: hidden;
 }
 
 .sub-page-main-tabs {
