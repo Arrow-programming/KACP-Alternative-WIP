@@ -39,6 +39,8 @@ export default function Profile() {
       setLoadedId(id);
       setProfile(profileData);
       setProjects(profileData.projectData ?? []);
+      setSubscribers(profileData.subscribers ?? 0);
+      setSubscribed(profileData.subscribed ?? false);
       setStarredProjects(profileData.favoriteProjects ?? []);
       setContributingProjects(profileData.contributingProjects ?? []);
 
