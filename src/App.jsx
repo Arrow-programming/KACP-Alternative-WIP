@@ -335,23 +335,12 @@ function AppContent() {
 
   return (
     <>
-      <aside className="beta-notice" aria-label="Website beta notice">
-        <span>
-          You are in a beta version (which has more features). This website is currently in the process of being migrated to{' '}
-          <a href="https://clovercode.org" target="_blank" rel="noopener noreferrer">
-            clovercode.org
-          </a>
-          .
-        </span>
-      </aside>
       <Nav />
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<Home />} />
         <Route path="/new/html" element={<Editor />} />
-        <Route element={<AuthPage />}>
-          <Route path="/login" />
-          <Route path="/register" />
-        </Route>
+        <Route path="/login" element={<AuthPage />} />
+        <Route path="/register" element={<AuthPage />} />
         <Route path="/new/js" element={<EditorJS key="p5" />} />
         <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
         <Route path="/new/shader" element={<EditorShader/>} />
