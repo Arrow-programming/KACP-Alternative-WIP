@@ -209,6 +209,42 @@ window.addEventListener('message', async event => {
     isMessageFromPreview(source) {
       return source === previewFrameRef.current?.contentWindow;
     },
+    captureShaderPreview(options) {
+      const target = previewFrameRef.current?.contentWindow;
+      if (!target) throw new Error('Shader preview is unavailable.');
+
+      const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      return new Promise((resolve, reject) => {
+        const finish = (error, data) => {
+          window.clearTimeout(timeout);
+          window.removeEventListener('message', onMessage);
+          if (error) reject(error);
+          else resolve(data);
+        };
+        const onMessage = event => {
+          if (event.source !== target || !event.data || event.data.requestId !== requestId) return;
+          if (event.data.type === 'kacl:shader-capture-error') {
+            finish(new Error(typeof event.data.message === 'string'
+              ? event.data.message
+              : 'Shader screenshot failed.'));
+          } else if (event.data.type === 'kacl:shader-capture-result') {
+            if (typeof event.data.data !== 'string'
+              || !/^data:image\/png;base64,[A-Za-z0-9+/]+=*$/.test(event.data.data)) {
+              finish(new Error('The shader screenshot data is invalid.'));
+            } else {
+              finish(undefined, event.data.data);
+            }
+          }
+        };
+        const timeout = window.setTimeout(
+          () => finish(new Error('Shader screenshot timed out.')),
+          120000,
+        );
+
+        window.addEventListener('message', onMessage);
+        target.postMessage({ type: 'kacl:capture-shader', requestId, ...options }, '*');
+      });
+    },
     async captureThumbnail() {
       if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.');
       const { default: html2canvasSource } = await import('html2canvas/dist/html2canvas.min.js?raw');

@@ -1,5 +1,29 @@
 import Comment from './Comment';
 import { useState } from 'react';
+import { useProfileStatus } from '../App.jsx';
+
+function formatTimeAgo(value) {
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return '';
+
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return 'just now';
+
+  const units = [
+    ['year', 31536000],
+    ['month', 2592000],
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+  ];
+
+  for (const [unit, duration] of units) {
+    const count = Math.floor(seconds / duration);
+    if (count >= 1) return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+  }
+
+  return 'just now';
+}
 
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;

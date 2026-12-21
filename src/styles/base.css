@@ -27,7 +27,6 @@
 
   --warning: #865900;
   --success: #267a45;
-  --beta-notice-height: 42px;
 
   /* For dark mode */
   --dark-bg: #0e1714;
@@ -114,26 +113,6 @@ button {
   padding: 0 max(6vw, 24px);
   border-bottom: 1px solid rgba(220, 232, 224, .85);
   background: rgba(255, 255, 255, .8);
-}
-
-.beta-notice {
-  display: flex;
-  min-height: var(--beta-notice-height);
-  align-items: center;
-  justify-content: center;
-  padding: 8px 24px;
-  background: #e8f4eb;
-  color: #234a35;
-  font-size: 14px;
-  line-height: 1.5;
-  text-align: center;
-}
-
-.beta-notice a {
-  color: #17613d;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 2px;
 }
 
 .site-header a {

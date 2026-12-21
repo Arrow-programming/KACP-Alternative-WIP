@@ -8,14 +8,14 @@ import Home from './pages/Home';
 import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
 import EditorPY from './pages/EditorPY';
-import Login from './pages/auth-pages/Login';
-import Register from './pages/auth-pages/Register';
+import AuthPage from './pages/auth-pages/AuthPage';
 import EditorShader from './pages/EditorShader';
 import Subscriptions from './pages/Subscriptions';
 import Project from './pages/Project';
 import Profile from './pages/Profile';
 import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
+import ModCenter from './pages/ModCenter'
 import DarkModeBtn from './components/DarkModeButton';
 
 export function useProfileStatus(userId) {
@@ -144,7 +144,7 @@ function Nav() {
       <header className="site-header">
         <Link className="brand" to="/">CloverCode</Link>
         <nav className="site-nav" aria-label="Main navigation">
-          {!session && <Link to="/login">Login</Link>}
+
           <Link to="/">Browse</Link>
           <button
             className="nav-create"
@@ -155,56 +155,53 @@ function Nav() {
           >
             New
           </button>
-          {session
-            ? <details className="nav-account" ref={accountMenuRef}>
-              <summary
-                aria-label="Open account menu"
-                title={profileStatus?.error || undefined}
+          {session && <details className="nav-account" ref={accountMenuRef}>
+            <summary
+              aria-label="Open account menu"
+              title={profileStatus?.error || undefined}
+            >
+              <ProfileAvatar
+                avatarUrl={profileStatus?.avatarUrl}
+                size="small"
+              />
+              <span>{communityUsername}</span>
+              {userId && unreadCount > 0 && <span className="nav-unread-dot" aria-hidden="true" />}
+              <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></svg>
+            </summary>
+            <div className="nav-account-menu">
+              <Link
+                aria-label={notificationError
+                  ? `Notifications (unread count unavailable: ${notificationError})`
+                  : `Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+                className="nav-account-notifications"
+                to="/notifications"
+                state={{ backgroundLocation: notificationBackground }}
+                onClick={event => { event.currentTarget.closest('details').open = false; }}
               >
-                <ProfileAvatar
-                  avatarUrl={profileStatus?.avatarUrl}
-                  size="small"
-                />
-                <span>{communityUsername}</span>
-                {userId && unreadCount > 0 && <span className="nav-unread-dot" aria-hidden="true" />}
-                <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></svg>
-              </summary>
-              <div className="nav-account-menu">
-                <Link
-                  aria-label={notificationError
-                    ? `Notifications (unread count unavailable: ${notificationError})`
-                    : `Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
-                  className="nav-account-notifications"
-                  to="/notifications"
-                  state={{ backgroundLocation: notificationBackground }}
-                  onClick={event => { event.currentTarget.closest('details').open = false; }}
-                >
-                  <span>
-                    Notifications
-                    {notificationError && <span className="notification-count" title={notificationError}>!</span>}
-                  </span>
-                  {userId && unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
-                  <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5" /></svg>
-                </Link>
-                <Link
-                  to={`/profile/${session.user.id}`}
-                  onClick={event => { event.currentTarget.closest('details').open = false; }}
-                >
-                  Profile
-                </Link>
-                <Link
-                  to="/profile/edit"
-                  onClick={event => { event.currentTarget.closest('details').open = false; }}
-                >
-                  Settings
-                </Link>
-                <button className="nav-auth" onClick={signOut}>Sign out</button>
-              </div>
-            </details>
-            : <>
-              <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
-              <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
-            </>}
+                <span>
+                  Notifications
+                  {notificationError && <span className="notification-count" title={notificationError}>!</span>}
+                </span>
+                {userId && unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
+                <svg aria-hidden="true" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5" /></svg>
+              </Link>
+              <Link
+                to={`/profile/${session.user.id}`}
+                onClick={event => { event.currentTarget.closest('details').open = false; }}
+              >
+                Profile
+              </Link>
+              <Link
+                to="/profile/edit"
+                onClick={event => { event.currentTarget.closest('details').open = false; }}
+              >
+                Settings
+              </Link>
+              <button className="nav-auth" onClick={signOut}>Sign out</button>
+            </div>
+          </details>
+          }
+          {!session && <Link to="/login">Login</Link>}
           <DarkModeBtn />
         </nav>
       </header>
@@ -349,21 +346,12 @@ function AppContent() {
 
   return (
     <>
-      <aside className="beta-notice" aria-label="Website beta notice">
-        <span>
-          You are in a beta version (which has more features). This website is currently in the process of being migrated to{' '}
-          <a href="https://clovercode.org" target="_blank" rel="noopener noreferrer">
-            clovercode.org
-          </a>
-          .
-        </span>
-      </aside>
       <Nav />
       <Routes location={backgroundLocation || location}>
         <Route path="/" element={<Home />} />
         <Route path="/new/html" element={<Editor />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/login" element={<AuthPage />} />
+        <Route path="/register" element={<AuthPage />} />
         <Route path="/new/js" element={<EditorJS key="p5" />} />
         <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
         <Route path="/new/shader" element={<EditorShader />} />
@@ -372,6 +360,7 @@ function AppContent() {
         <Route path="/profile/:id" element={<Profile />} />
         <Route path="/subscriptions/:id" element={<Subscriptions />} />
         <Route path="/new/py" element={<EditorPY />} />
+        <Route path="/mod-center" element={<ModCenter />} />
       </Routes>
       {isNotificationsOpen && (
         <Routes location={location}>

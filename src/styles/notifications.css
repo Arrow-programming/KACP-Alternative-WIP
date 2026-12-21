@@ -1,10 +1,10 @@
 .notifications-page {
   position: fixed;
   z-index: 50;
-  top: calc(72px + var(--beta-notice-height));
+  top: 72px;
   right: max(6vw, 24px);
   width: min(460px, calc(100% - 32px));
-  max-height: calc(100vh - var(--beta-notice-height) - 88px);
+  max-height: calc(100vh - 88px);
   margin: 0;
   overflow: hidden;
   pointer-events: none;
@@ -143,6 +143,29 @@
   margin: 6px 0 0 auto;
   border-radius: 50%;
   background: var(--primary);
+}
+
+.notification-invite-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px 16px 74px;
+}
+
+.notification-invite-actions button {
+  min-height: 36px;
+  padding: 7px 14px;
+  font-size: 13px;
+}
+
+.notification-invite-actions .button-primary {
+  margin-top: 0;
+}
+
+.notification-invite-status {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 .notifications-empty {

@@ -22,6 +22,8 @@ export default function Notifications() {
   const location = useLocation();
   const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
+  const [acceptedProjectIds, setAcceptedProjectIds] = useState([]);
+  const [respondingNotificationId, setRespondingNotificationId] = useState('');
   const [error, setError] = useState('');
   const [loadedForUser, setLoadedForUser] = useState(null);
   const userId = session?.user.id;
@@ -60,7 +62,7 @@ export default function Notifications() {
         const rows = data ?? [];
         const actorIds = [...new Set(rows.map(item => item.actor_id))];
         const projectIds = [...new Set(rows.map(item => item.project_id))];
-        const commentIds = [...new Set(rows.map(item => item.comment_id))];
+        const commentIds = [...new Set(rows.map(item => item.comment_id).filter(Boolean))];
         const [actorsResult, projectsResult, commentsResult] = await Promise.all([
           actorIds.length
             ? supabase.from('profiles').select('id,username,avatar_url').in('id', actorIds)
@@ -75,6 +77,20 @@ export default function Notifications() {
         const detailError = actorsResult.error || projectsResult.error || commentsResult.error;
         if (detailError) throw new Error(detailError.message);
 
+        const inviteProjectIds = [...new Set(rows
+          .filter(item => item.notification_type === 'contributor_invite')
+          .map(item => item.project_id))];
+        let acceptedIds = [];
+        if (inviteProjectIds.length > 0) {
+          const { data: memberships, error: membershipError } = await supabase
+            .from('project_contributors')
+            .select('project_id')
+            .eq('user_id', userId)
+            .in('project_id', inviteProjectIds);
+          if (membershipError) throw new Error(membershipError.message);
+          acceptedIds = (memberships ?? []).map(membership => membership.project_id);
+        }
+
         const actors = new Map((actorsResult.data ?? []).map(profile => [profile.id, profile]));
         const projects = new Map((projectsResult.data ?? []).map(project => [project.id, project]));
         const comments = new Map((commentsResult.data ?? []).map(comment => [comment.id, comment]));
@@ -87,6 +103,7 @@ export default function Notifications() {
 
         if (!active) return;
         setNotifications(enriched);
+        setAcceptedProjectIds(acceptedIds);
         setError('');
         setLoadedForUser(userId);
       } catch (queryError) {
@@ -106,6 +123,11 @@ export default function Notifications() {
   }, [authLoading, userId]);
 
   async function openNotification(notification) {
+    if (notification.notification_type === 'contributor_invite') {
+      navigate(`/project/${notification.project_id}`);
+      return;
+    }
+
     if (!notification.read_at) {
       try {
         const readAt = new Date().toISOString();
@@ -124,6 +146,40 @@ export default function Notifications() {
       }
     }
     navigate(`/project/${notification.project_id}`);
+  }
+
+  async function respondToInvite(notification, accept) {
+    if (respondingNotificationId) return;
+    setRespondingNotificationId(notification.id);
+    setError('');
+
+    try {
+      if (accept) {
+        const { error: insertError } = await supabase
+          .from('project_contributors')
+          .insert({ project_id: notification.project_id, user_id: userId });
+        if (insertError && insertError.code !== '23505') {
+          throw new Error(insertError.message);
+        }
+        setAcceptedProjectIds(items => [...new Set([...items, notification.project_id])]);
+      }
+
+      const readAt = new Date().toISOString();
+      const { error: readError } = await supabase
+        .from('project_notifications')
+        .update({ read_at: readAt })
+        .eq('id', notification.id)
+        .eq('recipient_id', userId);
+      if (readError) throw new Error(readError.message);
+
+      setNotifications(items => items.map(item => item.id === notification.id
+        ? { ...item, read_at: readAt }
+        : item));
+    } catch (responseError) {
+      setError(responseError instanceof Error ? responseError.message : String(responseError));
+    } finally {
+      setRespondingNotificationId('');
+    }
   }
 
   if (authLoading || (session && loadedForUser !== userId)) {
@@ -178,6 +234,7 @@ export default function Notifications() {
                   const { error: updateError } = await supabase.from('project_notifications')
                     .update({ read_at: readAt })
                     .eq('recipient_id', session.user.id)
+                    .neq('notification_type', 'contributor_invite')
                     .is('read_at', null);
                   if (updateError) setError(`Couldn’t mark notifications as read: ${updateError.message}`);
                   else setNotifications(items => items.map(item => ({ ...item, read_at: item.read_at || readAt })));
@@ -199,7 +256,9 @@ export default function Notifications() {
                 const actor = notification.actor;
                 const project = notification.project;
                 const comment = notification.comment;
-                const action = notification.notification_type === 'mention'
+                const action = notification.notification_type === 'contributor_invite'
+                  ? 'invited you to collaborate on'
+                  : notification.notification_type === 'mention'
                   ? 'mentioned you in a discussion on'
                   : notification.notification_type === 'reply'
                     ? 'replied in a discussion on'
@@ -219,6 +278,34 @@ export default function Notifications() {
                       </span>
                       {!notification.read_at && <span className="notification-unread-dot" aria-label="Unread" />}
                     </button>
+                    {notification.notification_type === 'contributor_invite' && (
+                      <div className="notification-invite-actions">
+                        {!notification.read_at ? (
+                          <>
+                            <button
+                              type="button"
+                              className="button-primary"
+                              disabled={respondingNotificationId === notification.id}
+                              onClick={() => void respondToInvite(notification, true)}
+                            >
+                              Accept
+                            </button>
+                            <button
+                              type="button"
+                              className="button-secondary"
+                              disabled={respondingNotificationId === notification.id}
+                              onClick={() => void respondToInvite(notification, false)}
+                            >
+                              Deny
+                            </button>
+                          </>
+                        ) : (
+                          <span className="notification-invite-status">
+                            {acceptedProjectIds.includes(notification.project_id) ? 'Accepted' : 'Denied'}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </li>
                 );
               })}

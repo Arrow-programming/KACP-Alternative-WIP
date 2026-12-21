@@ -6,17 +6,19 @@ import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import pencil from '../assets/pencil.png';
 
+function SubscriberIcon({isOwnProfile, subscribers}) {
+  return (<div className='profile-subscribers'>
+    <span className='material-symbols-outlined'>group</span>
+    <span className='subscribers-count'>{subscribers}</span>
+  </div>)
+}
 function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
   const [isHovered, setIsHovered] = useState(false);
-  const disabled = subscribed || isOwnProfile;
-  const label = subscribed
-    ? "Subscribed • " + subscribers
-    : isHovered && !disabled
-      ? "Subscribe"
-      : "Subscribers • " + subscribers;
+  const disabled = subscribed;
+  const label = subscribed ? "Subscribed!" : "Subscribe"
 
   return (
-    <button
+    !isOwnProfile && <button
       className="button-primary profile-subscribe"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
@@ -43,6 +45,7 @@ export default function Profile() {
   const projectTab = tabState.id === id ? tabState.tab : 'all'
   const setProjectTab = tab => setTabState({ id, tab })
   const [starredProjects, setStarredProjects] = useState([])
+  const [contributingProjects, setContributingProjects] = useState([])
 
 
   async function handleSubscribe () {
@@ -170,6 +173,42 @@ export default function Profile() {
           setStarredProjects([]);
         }
 
+        const { data: contributorRows, error: contributorRowsError } = await supabase
+          .from('project_contributors')
+          .select('project_id')
+          .eq('user_id', id)
+          .order('created_at', { ascending: false });
+
+        if (!active) return;
+        if (contributorRowsError) {
+          loadError = contributorRowsError.message;
+          setError(contributorRowsError.message);
+        } else {
+          const contributedIds = [...new Set((contributorRows ?? []).map(row => row.project_id))];
+          if (contributedIds.length === 0) {
+            setContributingProjects([]);
+          } else {
+            let contributedQuery = supabase
+              .from('projects')
+              .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+              .in('id', contributedIds)
+              .order('created_at', { ascending: false });
+
+            if (session?.user.id !== id) {
+              contributedQuery = contributedQuery.eq('is_published', true);
+            }
+
+            const { data: contributedProjects, error: contributedProjectsError } = await contributedQuery;
+            if (!active) return;
+            if (contributedProjectsError) {
+              loadError = contributedProjectsError.message;
+              setError(contributedProjectsError.message);
+            } else {
+              setContributingProjects(contributedProjects ?? []);
+            }
+          }
+        }
+
         setError(loadError);
         setLoading(false);
         setLoadedId(id);
@@ -197,20 +236,22 @@ export default function Profile() {
   }
 
   const isOwnProfile = session?.user.id === profile.id;
-  const visibleProjects = projectTab === 'published'
-    ? projects.filter(project => project.is_published)
-    : projectTab === 'unpublished'
-      ? projects.filter(project => !project.is_published)
-      : projectTab === 'starred'
-        ? starredProjects
-        : projects;
-  const emptyProjectMessage = projectTab === 'published'
-    ? 'No published programs.'
-    : projectTab === 'unpublished'
-      ? 'No unpublished programs.'
-      : projectTab === 'starred'
-        ? 'No starred programs.'
-        : 'No programs.';
+
+  const [visibleProjects, emptyProjectMessage] = (() => {
+    if (projectTab === "published") 
+      return [projects.filter(project => project.is_published), "No published programs."];
+
+    else if (projectTab === 'unpublished') 
+      return [projects.filter(project => !project.is_published), "No unpublished programs."];
+
+    else if (projectTab === 'starred') 
+      return [starredProjects, "No starred programs."];
+
+    else if (projectTab === 'contributing') 
+      return [contributingProjects, "Not contributing to any programs."];
+
+    else return [projects, "No programs."];
+  })();
 
   return (
     <main className="profile-page">
@@ -224,6 +265,7 @@ export default function Profile() {
             </h1>
             {profile.bio && <p className="profile-bio">{profile.bio}</p>}
             <div className="profile-subscribing">
+              <SubscriberIcon isOwnProfile={isOwnProfile} subscribers={subscribers} />
               <SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
               {isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
             </div>
@@ -273,6 +315,17 @@ export default function Profile() {
               onClick={() => setProjectTab('starred')}
             >
               Starred
+
+            </button>
+            <button
+              type="button"
+              className={`profile-project-tab${projectTab === 'contributing' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'contributing'}
+              onClick={() => setProjectTab('contributing')}
+            >
+              Contributing
+            
             </button>
           </div>
           )}
