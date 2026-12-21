@@ -20,7 +20,7 @@
       return { name: baseName, file, channel: `channel_${identifier}` };
     });
   const allPasses = [...bufferPasses, { name: 'Image', file: 'image.glsl' }];
-  const bufferTargets = bufferPasses.map(() => ({ read: null, write: null }));
+  let bufferTargets = bufferPasses.map(() => ({ read: null, write: null }));
   const vertexSource = `#version 300 es
 in vec2 aPosition;
 out vec2 uv;
@@ -168,23 +168,31 @@ void main() {
 
   let targetsInitialized = false;
   //Reset everything upon resize since shader's aren't nice and flexy.
-  function resizeTargets() {
-    const width = canvas.width;
-    const height = canvas.height;
-    for (const targets of bufferTargets) {
-      if (targets.read) {
-        gl.deleteFramebuffer(targets.read.framebuffer);
-        gl.deleteTexture(targets.read.texture);
-      }
-      if (targets.write) {
-        gl.deleteFramebuffer(targets.write.framebuffer);
-        gl.deleteTexture(targets.write.texture);
-      }
-      targets.read = createTarget(width, height);
-      targets.write = createTarget(width, height);
+  function createBufferTargets(width, height) {
+    return bufferPasses.map(() => {
+      const targets = {
+        read: createTarget(width, height),
+        write: createTarget(width, height),
+      };
       clearTarget(targets.read, width, height);
       clearTarget(targets.write, width, height);
+      return targets;
+    });
+  }
+
+  function deleteBufferTargets(targetsList) {
+    for (const targets of targetsList) {
+      for (const target of [targets.read, targets.write]) {
+        if (!target) continue;
+        gl.deleteFramebuffer(target.framebuffer);
+        gl.deleteTexture(target.texture);
+      }
     }
+  }
+
+  function resizeTargets() {
+    deleteBufferTargets(bufferTargets);
+    bufferTargets = createBufferTargets(canvas.width, canvas.height);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     targetsInitialized = true;
   }
@@ -275,30 +283,196 @@ void main() {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  function drawFrame(programs, time, deltaTime) {
+    bufferPasses.forEach((pass, index) => {
+      drawPass(
+        programs[index],
+        bufferTargets[index].write,
+        bufferTargets.map(targets => targets.read.texture),
+        assetTextures,
+        channelUnits,
+        time,
+        deltaTime,
+      );
+    });
+
+    drawPass(
+      programs[programs.length - 1],
+      null,
+      bufferTargets.map(targets => targets.write.texture),
+      assetTextures,
+      channelUnits,
+      time,
+      deltaTime,
+    );
+
+    for (const targets of bufferTargets) {
+      [targets.read, targets.write] = [targets.write, targets.read];
+    }
+  }
+
   let quadBuffer = null;
+  let assetTextures = new Map();
+  let channelUnits = new Map();
+  let programs = [];
+  let animationFrameId = null;
+  let renderAnimationFrame = null;
+  let capturing = false;
+  let ready = false;
+
+  async function captureScreenshot(request) {
+    const requestId = request.requestId;
+    const width = Number(request.width);
+    const height = Number(request.height);
+    //Ensure numbers that are reasonable.
+    const requestedFrames = request.frames === '' || request.frames === null || request.frames === undefined
+      ? null
+      : Number(request.frames);
+    const requestedTime = request.time === '' || request.time === null || request.time === undefined
+      ? null
+      : Number(request.time);
+    const maxTextureSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+
+    //4K seems like a reasonable limit, just to make sure people don't crash their browser.
+    //Still will happen if it's a heavy shader, but that's a problem on shadertoy too and not super simple to solve.
+    if (!Number.isInteger(width) || !Number.isInteger(height)
+      || width < 1 || height < 1 || width > maxTextureSize || height > maxTextureSize
+      || width * height > 8294400) {
+      throw new Error(`Image size must fit the device limit (${maxTextureSize}px per side, 8.3 megapixels total).`);
+    }
+    if (requestedFrames !== null
+      && (!Number.isInteger(requestedFrames) || requestedFrames < 1 || requestedFrames > 600)) {
+      throw new Error('Frame count must be between 1 and 600.');
+    }
+    if (requestedTime !== null
+      && (!Number.isFinite(requestedTime) || requestedTime < 0 || requestedTime > 3600)) {
+      throw new Error('Time must be between 0 and 3600 seconds.');
+    }
+
+    const frameTotal = requestedFrames ?? 1;
+    const savedCanvasSize = { width: canvas.width, height: canvas.height };
+    const savedTargets = bufferTargets;
+    const savedClock = { frameCount, startTime, previousTime };
+    let captureTargets = [];
+    cancelAnimationFrame(animationFrameId);
+    capturing = true;
+
+    try {
+      //Make a mini screenshot canvas and draw loop.
+      canvas.width = width;
+      canvas.height = height;
+      captureTargets = createBufferTargets(width, height);
+      bufferTargets = captureTargets;
+      targetsInitialized = true;
+
+      //Drawing out requested number of frames, with a breakout as anti-freeze.
+      //Maybe not the best, look later Bearkirb, but it has worked for me in the past.
+      for (let frame = 0; frame < frameTotal; frame += 1) {
+        frameCount = frame;
+        const time = requestedTime === null
+          ? frame / 60
+          : frameTotal === 1
+            ? requestedTime
+            : requestedTime * frame / (frameTotal - 1);
+        const deltaTime = requestedTime !== null && frameTotal > 1
+          ? requestedTime / (frameTotal - 1)
+          : 1 / 60;
+        drawFrame(programs, time, deltaTime);
+        if (frame % 12 === 11) await new Promise(resolve => setTimeout(resolve, 0));
+      }
+
+      const pixels = new Uint8Array(width * height * 4);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      const screenshotCanvas = document.createElement('canvas');
+      screenshotCanvas.width = width;
+      screenshotCanvas.height = height;
+      const context = screenshotCanvas.getContext('2d');
+      if (!context) throw new Error('Could not create an image for the shader screenshot.');
+      const imageData = context.createImageData(width, height);
+      const rowSize = width * 4;
+      for (let row = 0; row < height; row += 1) {
+        const sourceStart = (height - row - 1) * rowSize;
+        imageData.data.set(pixels.subarray(sourceStart, sourceStart + rowSize), row * rowSize);
+      }
+      context.putImageData(imageData, 0, 0);
+      window.parent.postMessage({
+        type: 'kacl:shader-capture-result',
+        requestId,
+        data: screenshotCanvas.toDataURL('image/png'),
+      }, '*');
+    } finally { //yay cleanup time.
+      deleteBufferTargets(captureTargets);
+      canvas.width = savedCanvasSize.width;
+      canvas.height = savedCanvasSize.height;
+      bufferTargets = savedTargets;
+      targetsInitialized = true;
+      frameCount = savedClock.frameCount;
+      startTime = savedClock.startTime;
+      previousTime = null;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      capturing = false;
+      if (renderAnimationFrame) animationFrameId = requestAnimationFrame(renderAnimationFrame);
+    }
+  }
+
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || event.data?.type !== 'kacl:capture-shader') return;
+    if (typeof event.data.requestId !== 'string') return;
+    if (!ready) {
+      window.parent.postMessage({
+        type: 'kacl:shader-capture-error',
+        requestId: event.data.requestId,
+        message: 'Wait for the shader preview to finish compiling.',
+      }, '*');
+      return;
+    }
+    if (capturing) {
+      window.parent.postMessage({
+        type: 'kacl:shader-capture-error',
+        requestId: event.data.requestId,
+        message: 'A shader screenshot is already being rendered.',
+      }, '*');
+      return;
+    }
+    captureScreenshot(event.data).catch(error => {
+      window.parent.postMessage({
+        type: 'kacl:shader-capture-error',
+        requestId: event.data.requestId,
+        message: error instanceof Error ? error.message : String(error),
+      }, '*');
+    });
+  });
   
   async function start() {
     showStatus('Compiling shader passes…');
+
     const channelNames = bufferPasses.map(pass => pass.channel);
+
     if (new Set(channelNames).size !== channelNames.length) {
       throw new Error('Two GLSL pass names resolve to the same channel name.');
     }
-    const programs = await Promise.all(allPasses.map(loadShader));
+    
+    programs = await Promise.all(allPasses.map(loadShader));
+
     const referencedAssets = [...new Set(
       programs.flatMap(pass => pass.channels.filter(channel => assetChannels.has(channel))),
     )];
+
     const referencedBuffers = bufferPasses
       .filter(buffer => programs.some(pass => pass.channels.includes(buffer.channel)))
       .map(buffer => buffer.channel);
+
     const textureChannels = [...referencedBuffers, ...referencedAssets];
     const maxTextureUnits = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS);
     if (textureChannels.length > maxTextureUnits) {
       throw new Error(`This shader uses ${textureChannels.length} textures, but this device supports ${maxTextureUnits} per pass.`);
     }
-    const channelUnits = new Map(textureChannels.map((channel, index) => [channel, index]));
-    const assetTextures = new Map(await Promise.all(
+    channelUnits = new Map(textureChannels.map((channel, index) => [channel, index]));
+    assetTextures = new Map(await Promise.all(
       referencedAssets.map(async channel => [channel, await loadAssetTexture(channel, assetUrls[channel])]),
     ));
+
     quadBuffer = gl.createBuffer();
     if (!quadBuffer) throw new Error('Could not create fullscreen quad vertex buffer.');
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
@@ -311,15 +485,16 @@ void main() {
       resizeTargets();
     }
 
+    //Using modern flexing look at me!
     if (typeof ResizeObserver === 'function') {
       new ResizeObserver(resizeCanvas).observe(canvas);
     } else {
       window.addEventListener('resize', resizeCanvas);
     }
 
-    requestAnimationFrame(render);
-
-    function render(timestamp) {
+    animationFrameId = ready = true;
+    renderAnimationFrame = timestamp => {
+      if (capturing) return;
       resizeCanvas();
       if (startTime === null) startTime = timestamp;
       //Hopefully airtight time calcs compared to shadertoy's weird startup behavior.
@@ -327,34 +502,11 @@ void main() {
       const deltaTime = previousTime === null ? 0 : (timestamp - previousTime) / 1000;
       previousTime = timestamp;
 
-      bufferPasses.forEach((pass, index) => {
-        drawPass(
-          programs[index],
-          bufferTargets[index].write,
-          bufferTargets.map(targets => targets.read.texture),
-          assetTextures,
-          channelUnits,
-          time,
-          deltaTime,
-        );
-      });
-
-      drawPass(
-        programs[programs.length - 1],
-        null,
-        bufferTargets.map(targets => targets.write.texture),
-        assetTextures,
-        channelUnits,
-        time,
-        deltaTime,
-      );
-
-      for (const targets of bufferTargets) {
-        [targets.read, targets.write] = [targets.write, targets.read];
-      }
+      drawFrame(programs, time, deltaTime);
       frameCount += 1;
-      requestAnimationFrame(render);
-    }
+      animationFrameId = requestAnimationFrame(renderAnimationFrame);
+    };
+    animationFrameId = requestAnimationFrame(renderAnimationFrame);
   }
 
   //light this candle
