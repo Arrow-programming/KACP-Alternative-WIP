@@ -91,7 +91,7 @@ index 0000000..42638ff
 +    <div className="text-box">
 +      <label htmlFor={`${id}-email`}>{signup ? 'Email address' : 'Email'}</label>
 +      <input id={`${id}-email`} type="email" autoComplete="email" spellCheck="false" required
-+        placeholder={signup ? 'Enter your email address' : 'Email'}
++        placeholder='Email Adress'
 +        value={email} onChange={event => setEmail(event.target.value)} />
 +    </div>
 +  );
@@ -110,7 +110,7 @@ index 0000000..42638ff
 +      <h3>clovercode</h3>
 +      <h2>{signup ? 'Get Started' : 'Welcome Back'}</h2>
 +      <form className="form" onSubmit={submit}>
-+        {signup ? <>{passwordField}{emailField}</> : <>{emailField}{passwordField}</>}
++        {signup ? <>{emailField}{passwordField}</> : <>{emailField}{passwordField}</>}
 +        <button className="submit" type="submit" disabled={busy}>
 +          {signup ? 'Create Account' : 'Log In'}
 +        </button>
