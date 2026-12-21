@@ -17,15 +17,20 @@
         "loadStrings",
         "loadTable",
         "loadXML",
-        "save", // maybe allow this?
+        "save",
+        "saveCanvas",
+        "saveFrames",
         "saveJSON",
         "saveStrings",
         "saveTable",
         "setContent",
+        "saveObj",
+        "saveStl",
+        "saveSVG",
+        "saveGif",
         "write",
 
-        // methods to create html elements
-        // i can see some of these being useful
+        // methods to create html elements -- i can see some of these being useful to enable
         "addElement",
         "createA",
         "createAudio",
@@ -53,9 +58,16 @@
         // "removeItem",
         // "storeItem",
 
-        "registerAddon"
+        "registerAddon",
+        "remove",
+        "getURL", // url getters might be safe to enable?
+        "getURLParams",
+        "getURLPath"
     ];
 
+    /**
+     * Disables some p5 methods and changes how canvases are created.
+     */
     window.hackP5 = (p5) => {
         const canvas = document.getElementById("canvas");
 
@@ -78,7 +90,7 @@
             }
 
             _createCanvas.apply(p5, [width, height, renderer, canvas]);
-            console.log(`${width}, ${height}, ${canvas.offsetWidth}, ${canvas.offsetHeight}`);
+            // console.log(`${width}, ${height}, ${canvas.offsetWidth}, ${canvas.offsetHeight}`);
         };
 
         for (const methodName of disabledMethods) {

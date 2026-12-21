@@ -18,7 +18,7 @@
                 context.drawImage(window.__globalCanvas, 0, 0, window.__globalCanvas.width, window.__globalCanvas.height, 0, 0, 600, 600);
                 console.log("Saving canvas data from ", window.__globalCanvas);
         } else {
-            console.warn("Missing canvas for the KA Project Exporter to save the thumbnail to. Saving blank screen instead.")
+            console.warn("Missing canvas for the KA Project Exporter to save the thumbnail to. Saving blank screen instead.");
         }
         window.top.postMessage(thumbnailCanvas.toDataURL(), "*");
     };
@@ -32,17 +32,41 @@
             this.name = "UserJSError";
         }
     }
+    window.UserJSError = UserJSError;
 
-    // i'm not even storing what eval normally does
     window.eval = () => {
-        throw new UserJSError(`do you realize how bad eval() is?? no. just no.`);
+        throw new UserJSError(`do you realize how bad eval is?? no. just no.`);
     };
 
     for (const functionName of disabledFunctions) {
         window[functionName] = () => {
-            throw new UserJSError(`${functionName}() has been disabled.`);
+            throw new UserJSError(`${functionName} has been disabled.`);
         };
     }
 
-    window.UserJSError = UserJSError;
+    // i have no idea if the counter animation frame will persist across editor re renders, but
+    // cancel everything just to be safe
+    let id = requestAnimationFrame(() => {});
+    while (id > 0) {
+        window.cancelAnimationFrame(id);
+        --id;
+    }
+
+    // loop protection stuff
+    /**
+     * @type {number}
+     */
+    let lastFrameTime = performance.now();
+    const tick = () => {
+        lastFrameTime = performance.now();
+        requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+
+    window.__loopProtect = () => {
+        if (performance.now() > lastFrameTime + 250) {
+            throw new UserJSError("Loop timed out");
+        }
+        return true; // keep while loops moving
+    };
 })();

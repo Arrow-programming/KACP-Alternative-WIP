@@ -23,7 +23,7 @@ setup = () => {
     createCanvas(400, 400);
     textAlign(LEFT, TOP);
     textFont("Jura", 20);
-}
+};
 
 // draw runs once per frame
 draw = () => {
@@ -32,19 +32,23 @@ draw = () => {
     ellipse(200, 200, 100, 100);
     fill(255);
     text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
-}`;
+};`;
 
 export default function EditorJS() {
-    const [JSCode, setJSCode] = useState(sampleP5);
+    const codeRef = useRef(samplePJS)
+
+    const [JSCode, setJSCode] = useState(codeRef.current);
     const [title, setTitle] = useState("Untitled");
     const [wrappedUserCode, setWrappedUserCode] =
-        useState(buildJs(400, 400, title, addErrorHandler(sampleP5)));
+        useState(buildJs(400, 400, title, addErrorHandler(codeRef.current)));
+
     const previewCode = { format: 'single', source: wrappedUserCode };
     const previewRef = useRef(null);
 
     const updateHtml = useCallback((val) => {
-        setJSCode(val);
-        setWrappedUserCode(buildJs(400, 400, title, addErrorHandler(val)));
+        codeRef.current = val;
+        setJSCode(codeRef.current);
+        setWrappedUserCode(buildJs(400, 400, title, addErrorHandler(codeRef.current)));
     }, []);
 
     try {

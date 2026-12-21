@@ -171,7 +171,7 @@ SOFTWARE.
 	})();
 	// Loaded assets that are ready for PJS to use
 	const pjsImages = {},
-		pjsSounds = {};
+		  pjsSounds = {};
 	// Initializes the program to make it load
 	window.importerKA = function(processing, canvas) {
 		const layout = (function(canvas) {
