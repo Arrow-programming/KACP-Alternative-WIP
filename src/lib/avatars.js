@@ -63,7 +63,3 @@ export function getAvatarPreset(avatarUrl) {
     avatarPresets[0]
   )
 }
-
-
-console.log('files found:', Object.keys(allModules))
-console.log('presets:', avatarPresets.map((p) => p.id))

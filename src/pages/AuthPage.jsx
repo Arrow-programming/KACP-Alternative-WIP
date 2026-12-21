@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
-import { supabase } from '../../lib/supabase';
-import { signIn, useAuth } from '../../lib/AuthContext';
+import { supabase } from '../lib/supabase';
+import { signIn, useAuth } from '../lib/AuthContext';
 
 const GITHUB_ICON = 'https://cdn.simpleicons.org/github/000000';
 const GOOGLE_ICON = 'https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fupload.wikimedia.org%2Fwikipedia%2Fcommons%2Fthumb%2Fc%2Fc1%2FGoogle_%2522G%2522_logo.svg%2F3840px-Google_%2522G%2522_logo.svg.png&f=1&nofb=1&ipt=188cde6c3b2fdc642030d86f4f0b521faa4c9c4668fc939d18a7cc878efee324&ipo=images';

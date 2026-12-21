@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import ProfileAvatar from '../components/ProfileAvatar'
-import RoleBadges from '../components/RoleBadges'
-import { useAuth } from '../lib/AuthContext'
-import { supabase } from '../lib/supabase'
-import pencil from '../assets/pencil.png';
+import ProfileAvatar from '../../components/ProfileAvatar'
+import RoleBadges from '../../components/RoleBadges'
+import { useAuth } from '../../lib/AuthContext'
+import { supabase } from '../../lib/supabase'
+import pencil from '../../assets/pencil.png';
+
+import SubscribeButton from './buttons/SubscribeButton'
 
 function SubscriberIcon({isOwnProfile, subscribers}) {
   return (<div className='profile-subscribers'>
@@ -12,23 +14,7 @@ function SubscriberIcon({isOwnProfile, subscribers}) {
     <span className='subscribers-count'>{subscribers}</span>
   </div>)
 }
-function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
-  const [isHovered, setIsHovered] = useState(false);
-  const disabled = subscribed;
-  const label = subscribed ? "Subscribed!" : "Subscribe"
 
-  return (
-    !isOwnProfile && <button
-      className="button-primary profile-subscribe"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      disabled={disabled}
-      onClick={handleSubscribe}
-    >
-      {label}
-    </button>
-  );
-}
 
 export default function Profile() {
   const { id } = useParams()
