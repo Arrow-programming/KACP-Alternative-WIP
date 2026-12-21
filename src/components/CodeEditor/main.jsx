@@ -10,7 +10,12 @@ import {
   parseHtmlProjectFiles,
   sortFilesForTabs,
 } from '../../lib/projectFiles';
-import { getShaderPassStarter, SHADER_ASSETS } from '../../lib/shaderProject';
+import {
+  getShaderPassStarter,
+  getShaderProjectFiles,
+  getShaderRuntimeUrl,
+  SHADER_ASSETS,
+} from '../../lib/shaderProject';
 
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -126,6 +131,14 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const hiddenFileNames = isShaderMode
     ? files.filter(file => !file.name.toLowerCase().endsWith('.glsl')).map(file => file.name)
     : [];
+  const shaderRuntimeUrl = useMemo(
+    () => getShaderRuntimeUrl(window.location.origin, import.meta.env.BASE_URL),
+    [],
+  );
+  const shaderProjectFiles = useMemo(
+    () => isShaderMode ? getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl) : files,
+    [files, isShaderMode, shaderFiles, shaderRuntimeUrl],
+  );
 
   const safePreviewEntry = useMemo(() => {
     if (projectType !== 'html') return entryFile;
@@ -140,25 +153,10 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     source: projectType === 'js'
       ? buildJs(canvasWidth, canvasHeight, editorTitle, editedSource)
       : bundleProjectFiles(
-        isShaderMode
-          ? files.map(file => file.name.toLowerCase() === 'index.html'
-            ? {
-                ...file,
-                content: file.content.replace(
-                  '/*SHADER_PASS_FILES*/',
-                  JSON.stringify(shaderFiles).replace(/</g, '\\u003c'),
-                ).replace(
-                  '/*SHADER_ASSETS*/',
-                  JSON.stringify(Object.fromEntries(
-                    SHADER_ASSETS.map(asset => [asset.channel, asset.url]),
-                  )).replace(/</g, '\\u003c'),
-                ),
-              }
-            : file)
-          : files,
+        isShaderMode ? shaderProjectFiles : files,
         safePreviewEntry,
       ),
-  }), [canvasHeight, canvasWidth, editedSource, editorTitle, files, isShaderMode, projectType, safePreviewEntry, shaderFiles]);
+  }), [canvasHeight, canvasWidth, editedSource, editorTitle, files, isShaderMode, projectType, safePreviewEntry, shaderProjectFiles]);
 
   // Keep local editor state in step with the `project` prop. This runs during render
   // (React's "adjusting state when a prop changes" pattern) instead of in an effect, so
@@ -338,7 +336,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
 
       // Without these, saving an HTML project flattened every file into one bundled page.
-      editedFiles: projectType !== 'js' ? files : undefined,
+      editedFiles: projectType !== 'js' ? (isShaderMode ? shaderProjectFiles : files) : undefined,
       entryFile,
 
       setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, navigate, setEditorTitle,
