@@ -69,6 +69,7 @@ function Nav() {
   const userId = session?.user.id;
   const location = useLocation();
   const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const [isModerator, setIsModerator] = useState(false);
   const accountMenuRef = useRef(null);
   const notificationBackground = location.pathname === '/notifications'
     ? location.state?.backgroundLocation ??
@@ -86,6 +87,18 @@ function Nav() {
   useEffect(() => {
     let active = true;
     if (!userId) return () => { active = false; };
+
+    supabase.rpc('is_project_moderator')
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        setIsModerator(data === true);
+      })
+      .catch(checkError => {
+        if (active) {
+          setIsModerator(false);
+        }
+      });
+
 
     function loadUnreadCount() {
       supabase.from('project_notifications')
@@ -147,6 +160,7 @@ function Nav() {
           className={`site-nav${mobileMenuOpen ? ' is-open' : ''}`}
           aria-label="Main navigation">
           
+          {isModerator && <Link to='/mod-center'>Mod Center</Link>}
           <Link to="/">Browse</Link>
           {session && (
             <button
