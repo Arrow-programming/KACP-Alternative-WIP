@@ -145,15 +145,18 @@ function Nav() {
         <nav className="site-nav" aria-label="Main navigation">
           
           <Link to="/">Browse</Link>
-          <button
-            className="nav-create"
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={newMenuOpen}
-            onClick={() => setNewMenuOpen(true)}
-          >
-            New
-          </button>
+          {session && (
+            <button
+              className="nav-create"
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={newMenuOpen}
+              onClick={() => setNewMenuOpen(true)}
+            >
+              New
+            </button>
+          )}
+
           {session && <details className="nav-account" ref={accountMenuRef}>
                 <summary
                   aria-label="Open account menu"
