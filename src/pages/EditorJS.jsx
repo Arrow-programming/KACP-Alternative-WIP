@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
 import { useProfileStatus } from '../App';
+import ProjectLowerSection from './project-editor/ProjectLowerSection';
 
 const samplePJS = `// renderer:pjs  makes the environment use PJS for rendering,
 // which is outdated but will always be compatible with programs from KA.
@@ -36,6 +37,7 @@ function draw() {
 export default function EditorJS({ renderer = 'p5' }) {
   const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
+  const [projectTab, setProjectTab] = useState('documentation');
 
   // `draft` is what the editor changes (title, saved code...). Who the author is comes
   // from the session, so it is layered on top here rather than copied into state.
@@ -58,6 +60,20 @@ export default function EditorJS({ renderer = 'p5' }) {
   return (
     <main className="project-page">
       <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false} />
+      <ProjectLowerSection
+        isNew={true}
+        isPublished={false}
+        identity={{
+          project,
+          currentUserId: userId,
+          session,
+          profile: profileStatus,
+        }}
+        tabs={{
+          projectTab,
+          setProjectTab,
+        }}
+      />
     </main>
   );
 };

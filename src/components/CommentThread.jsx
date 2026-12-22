@@ -58,6 +58,7 @@ export default function CommentThread({
   onEditSubmit,
   onEditCancel,
   onTogglePin,
+  userInfoCache,
 }) {
   const profile = getProfile(comment.profiles);
   const vote = comment.project_comment_votes?.[0]?.value ?? 0;
@@ -74,6 +75,7 @@ export default function CommentThread({
         currentProfile={currentProfile}
         profile={profile}
         comment={comment}
+        userInfoCache={userInfoCache}
         edit={{
           onEdit,
           showEdit: comment.author_id === currentUserId,
@@ -141,12 +143,14 @@ export default function CommentThread({
               onEditSubmit={onEditSubmit}
               onEditCancel={onEditCancel}
               onTogglePin={onTogglePin}
+              userInfoCache={userInfoCache}
             />
           ))}
           {replyToId === comment.id && (
             <Comment
               currentProfile={currentProfile}
               profile={currentProfile}
+              userInfoCache={userInfoCache}
               comment={{ author_id: currentProfile.userId }}
               isForm
               form={{

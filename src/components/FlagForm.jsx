@@ -32,7 +32,7 @@ const FlagForm = ({ target, targetType, setFlagFormIsOpen }) => {
         e.preventDefault();
 
         try {
-            const { data, error: submitError } = await supabase.from("reports")
+            const { error: submitError } = await supabase.from("reports")
                 .insert([{
                     reporter_id: session.user.id,
                     reason: reason !== 'Other' ? reason : customReason,
@@ -51,6 +51,8 @@ const FlagForm = ({ target, targetType, setFlagFormIsOpen }) => {
         } catch (err) {
             console.error(err);
             setError(err);
+        } finally {
+            setFlagFormIsOpen(false);
         }
     };
 

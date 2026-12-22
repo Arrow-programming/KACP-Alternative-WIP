@@ -75,7 +75,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
         if (error) console.error(error);
     };
     const dismissReport = async (id) => {
-        const { error: dismissError } = await suapbase.from('reports')
+        const { error: dismissError } = await supabase.from('reports')
             .update({ status: 'resolved:dismissed' })
             .eq('id', id);
         if (dismissError) {

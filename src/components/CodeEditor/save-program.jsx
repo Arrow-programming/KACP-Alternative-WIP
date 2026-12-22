@@ -2,7 +2,7 @@ import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../../lib
 import { getCanvasDimension } from '../../lib/canvasDimensions';
 export default async function saveProgram(data) {
 
-  const session = data.session;
+  let session = data.session;
   const project = data.project;
   const supabase = data.supabase;
 
@@ -51,6 +51,13 @@ export default async function saveProgram(data) {
   setSaveProjectStatus('');
 
   try {
+    // Get the latest session right before saving (this refreshes an expired token).
+    const { data: auth, error: authError } = await supabase.auth.getSession();
+    if (authError || !auth.session) {
+      throw new Error('Your login session could not be refreshed. Keep this tab open, log in again in another tab, then save.');
+    }
+    session = auth.session;
+
     const capturedThumbnail = await previewRef.current?.captureThumbnail();
     if (!capturedThumbnail) throw new Error('Could not capture the program preview.');
     const thumbnail = await uploadThumbnail('thumbnails', capturedThumbnail);

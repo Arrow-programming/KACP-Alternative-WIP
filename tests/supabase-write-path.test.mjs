@@ -48,6 +48,7 @@ async function inspectSave(project, shouldSaveAsSpinOff = false) {
       shouldSaveAsSpinOff,
       session: { user: { id: userId }, access_token: 'test-token' },
       supabase: {
+        auth: { getSession: async () => ({ data: { session: { user: { id: userId }, access_token: 'test-token' } }, error: null }) },
         from(table) {
           assert.equal(table, 'projects');
           return query;

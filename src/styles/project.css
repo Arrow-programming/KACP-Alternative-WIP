@@ -26,9 +26,6 @@
   margin-top: 8px;
   color: var(--muted);
   font-size: 14px;
-}
-
-.project-byline {
   font-weight: 700;
 }
 
@@ -58,10 +55,6 @@
 
 .project-timestamps time {
   white-space: nowrap;
-}
-
-.project-timestamp-separator {
-  color: var(--muted);
 }
 
 .role-badges {
@@ -1245,12 +1238,28 @@
   margin-bottom: 8px;
   align-items: stretch;
 }
+/* subscribe button */
+.project-visitor-actions .profile-subscribe {
+  margin: 10px 0 0;
+}
 
 .project-visitor-actions button {
   margin-top: 10px;
   min-height: 40px;
   font-size: 16px;
   height: 40px;
+  line-height: 1;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.project-visitor-actions button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .18);
+}
+
+.project-visitor-actions button:active:not(:disabled) {
+  transform: translateY(0) scale(.97);
+  box-shadow: none;
 }
 
 .project-star-button {
@@ -1537,6 +1546,8 @@
 
 .project-flag-button:active {
   background-color: var(--urgent-pressed);
+  gap: 7px;
+  padding: 2rem;
 }
 
 .project-flag-button svg {
