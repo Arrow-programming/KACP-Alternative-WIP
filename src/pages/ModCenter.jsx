@@ -147,7 +147,7 @@ const ModCenter = () => {
     const [reports, setReports] = useState([]);
     const [targets, setTargets] = useState([]); // Reported users, programs, or comments
     const [error, setError] = useState("");
-    const [resolveFormOpen, setResolveFormOpen] = useState(false);
+    const [resolveFormOpen, setResolveFormOpen] = useState(true);
     const [selectedReportIndex, setSelectedReportIndex] = useState(0);
     const [curPage, setCurPage] = useState(0);
     const [totalReports, setTotalReports] = useState(0);

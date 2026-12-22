@@ -1,27 +1,145 @@
-.auth-page{display:grid;place-items:center;min-height:calc(100svh - 72px);padding:32px 16px;color:var(--ink)}
-.auth-page *{margin:0}
-.auth-page .auth-frame{width:100%;max-width:400px}
-.auth-page .inner{padding:32px;border:1px solid var(--border);border-radius:var(--bigger-radius);background:var(--surface)}
-.auth-page .panel{display:flex;flex-direction:column;gap:16px}
-.auth-page .panel[inert],.auth-page .divider{display:none}
-.auth-page h3{font-size:.95rem;color:var(--primary)}
-.auth-page h2{font-size:1.75rem}
-.auth-page .form,.auth-page .text-box{display:flex;flex-direction:column;gap:6px}
-.auth-page .form{gap:14px}
-.auth-page input{width:100%}
-.auth-page .submit,.auth-page .btns button{min-height:44px;border-radius:var(--radius);border:1px solid var(--border);font-weight:600}
-.auth-page .submit{border-color:var(--primary);background:var(--primary);color:#fff}
-.auth-page .submit:hover{background:var(--primary-hover)}
-.auth-page button:disabled{cursor:wait;opacity:.6}
-.auth-page .line{text-align:center;color:var(--muted)}
-.auth-page .btns{display:grid;gap:8px}
-.auth-page .btns button{display:flex;align-items:center;justify-content:center;gap:10px;background:var(--surface);color:var(--ink)}
-.auth-page .btns button:hover{background:var(--surface-hover)}
-.auth-page .btns img{width:20px;height:20px}
-.auth-page .btns br{display:none}
-.auth-page .btns span::before{content:"";margin-right:0}
-.auth-page a{color:var(--primary)}
-.auth-page .error{color:#b42318}
-:root.dark .auth-page .github-icon{filter:invert(1)}
-:root.dark .auth-page .submit{color:var(--dark-primary-text)}
-:root.dark .auth-page .error{color:var(--dark-error)}
+/* Login / sign-up page. Every rule is scoped to .auth-page. */
+@property --auth-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.auth-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100svh - 72px);
+  padding: 24px 12px;
+  font-family: "Google Sans Flex", "Segoe UI", Arial, sans-serif;
+  color: var(--ink);
+}
+.auth-page * { margin: 0; padding: 0; }
+.auth-page .auth-frame { 
+  width: 100%;
+  max-width: 550px;
+  display:flex;
+  align-items: center;
+  justify-content: center;
+}
+.auth-page .inner {
+  overflow: clip;
+  border-radius: 16px;
+  background: var(--surface);
+}
+.auth-page .forms {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 200%;
+  transition: transform .4s ease;
+}
+.auth-page .forms.show-signup { transform: translateX(-50%); }
+.auth-page .panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  padding: 2rem 1.5rem;
+  text-align: center;
+}
+.auth-page h3 { font-family: "Zen Dots", sans-serif; }
+.auth-page h2 { font-size: 2.5rem; font-weight: 800; text-transform: uppercase; }
+.auth-page .form { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.auth-page .text-box { display: flex; flex-direction: column; gap: 8px; width: 100%; margin: 10px 0; }
+.auth-page label { align-self: flex-start; }
+.auth-page input {
+  width: 100%;
+  padding: 10px 15px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+}
+.auth-page input:hover, .auth-page input:focus { outline-color: var(--primary); }
+.auth-page .submit {
+  width: 100%;
+  margin: 5px 0 20px;
+  padding: 14px 0;
+  border: 0;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #fff;
+  font-weight: 500;
+}
+.auth-page .submit:hover { background: var(--primary-hover); }
+.auth-page button:disabled { cursor: wait; opacity: .65; }
+.auth-page .message { margin-bottom: 12px; }
+.auth-page .error { color: #b42318; }
+.auth-page .line { display: flex; align-items: center; width: 100%; font-size: small; }
+.auth-page .line::before, .auth-page .line::after {
+  content: "";
+  flex: 1;
+  margin: 0 10px;
+  border-top: 3px solid var(--border);
+  border-radius: 10px;
+}
+.auth-page .btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; margin: 15px 0; }
+.auth-page .btns button {
+  display: flex;
+  flex: 1 1 140px;
+  max-width: 175px;
+  min-height: 60px;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 500;
+  text-align: left;
+  font-size:small;
+}
+.auth-page .btns button:hover { background: var(--surface-hover); }
+.auth-page .btns img { width: 30px; height: 30px; }
+.auth-page a { color: var(--primary); text-decoration: underline; }
+.auth-page .divider {
+  display: none;
+  background: url("https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fpng.pngtree.com%2Fthumb_back%2Ffw800%2Fbackground%2F20220531%2Fpngtree-clover-field-in-the-garden-top-view-botanical-closeup-spring-photo-image_45689842.jpg&f=1&nofb=1&ipt=2b210a6391891d1d38d684c761a666a8b8eefdc89a2375d42876e209dddffab2&ipo=images") no-repeat center / cover;
+  box-shadow: inset 0 0 20px var(--surface);
+}
+
+:root.dark .auth-page .github-icon { filter: invert(1); }
+:root.dark .auth-page .submit { color: var(--dark-primary-text); }
+:root.dark .auth-page .error { color: var(--dark-error); }
+
+@media (min-width: 780px) {
+  .auth-page .auth-frame {
+    max-width: 1200px;
+    padding: 12px;
+    border-radius: 24px;
+    background: conic-gradient(from var(--auth-angle), #2a835f, #8bbb92, #12544f, #2a835f);
+    box-shadow: 0 0 10px var(--mint);
+    animation: auth-spin 3s linear infinite;
+    display:block;
+    align-items: none;
+    justify-content: none;
+  }
+  .auth-page .inner { background:var(--surface); }
+  /* form | picture | form: each view shows one form and half the picture */
+  .auth-page .forms { grid-template-columns: 1fr 2fr 1fr; min-height: min(640px, 75svh); }
+  .auth-page .divider { display: block; }
+  .auth-page .panel { align-items: flex-start; padding: 2rem clamp(1.5rem, 4vw, 5rem); text-align: left; }
+  .auth-page .form { align-items: flex-start; }
+  .auth-page .submit { width: fit-content; padding: 14px 5rem; }
+  .auth-page .btns { justify-content: flex-start; }
+  .auth-page .line { display: none; }
+}
+
+@keyframes auth-spin {
+  to { --auth-angle: 360deg; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page .auth-frame { animation: none; }
+  .auth-page .forms { transition: none; }
+}

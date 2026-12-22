@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RoleBadges from '../components/RoleBadges';
+import SearchOpener from '../components/Home/SearchOpener';
 import { supabase } from '../lib/supabase';
 
 const PAGE_SIZE = 12;
@@ -130,7 +131,7 @@ export default function Home() {
   const [term, setTerm] = useState(''); // search text after a short typing pause
   const [searchType, setSearchType] = useState('project');
   const [category, setCategory] = useState('all');
-  const [toggled, setToggled] = useState(false);
+  const [toggled, setToggled] = useState(true);
   const [projectType, setProjectType] = useState('all');
   const [range, setRange] = useState('none');
   const [rangeStart, setRangeStart] = useState('');
@@ -260,48 +261,100 @@ export default function Home() {
   return (
     <main className="home-page">
         <section className="project-list-section">
-          <div>
-            <div className="search-bar" role="search">
-              <input type="search" placeholder="Search programs" aria-label="Search programs"
-                value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
-              <button type="button" aria-expanded={toggled} aria-controls="advanced-search"
-                onClick={() => setToggled(!toggled)}>Advanced</button>
+          {toggled && <div className="filter-search-main">
+            <div className="filter-search ">
+              <span className='title'>Search & Filter</span>
+              <input
+                type="search"
+                placeholder={"Search query"}
+                aria-label="Search programs"
+                value={search}
+                onChange={event => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+              />
+              <div><span className='material-symbols-outlined'><span className="material-symbols-outlined">subdirectory_arrow_right</span></span>Attribute</div>
+              <select
+                aria-label="Search type"
+                value={searchType}
+                onChange={event => {
+                  setSearchType(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="project">Title</option>
+                <option value="author">Author</option>
+                <option value="tag">Tag</option>
+              </select>
+              <div><span className='material-symbols-outlined'>category</span>Category</div>
+              <select
+                aria-label="Filter category"
+                value={category}
+                onChange={event => {
+                  setCategory(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">All Programs</option>
+                <option value="regular">Non-Contest</option>
+                <option value="contests">Contests</option>
+              </select>
+              <div><span className='material-symbols-outlined'>description</span>Type</div>
+              <select
+                aria-label="Filter type"
+                value={projectType}
+                onChange={event => {
+                  setProjectType(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">All</option>
+                <option value="pjs">ProcessingJS</option>
+                <option value="p5js">p5.js</option>
+                <option value="html">HTML</option>
+                <option value="glsl">GLSL</option>
+              </select>
+              <div><span className='material-symbols-outlined'>sort</span>Sort</div>
+              <select
+                aria-label="Sort programs"
+                value={sort}
+                onChange={event => {
+                  setSort(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="hot">Hot</option>
+                <option value="recent">Recent</option>
+                <option value="votes">Votes</option>
+                <option value="oldest">Oldest</option>
+                <option value="title">A–Z</option>
+              </select>
+              <div><span className='material-symbols-outlined'>date_range</span>Range</div>
+              <select
+                aria-label="Range"
+                value={range}
+                onChange={event => {
+                  setRange(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="none">None</option>
+                <option value="date">Date</option>
+                <option value="age">Age</option>
+                <option value="votes">Votes</option>
+                <option value="length">Length</option>
+              </select>
+                {range === 'date' && <DateRange rangeStart={rangeStart} rangeEnd={rangeEnd} />}
+                {range === 'age' && <AgeRange rangeStart={rangeStart} rangeEnd={rangeEnd} />}
+                {range === 'votes' && <VotesRange rangeStart={rangeStart} rangeEnd={rangeEnd} />}
             </div>
-            {toggled && <div className="filter-search" id="advanced-search">
-              <label>Search by
-                <select value={searchType} onChange={event => { setSearchType(event.target.value); setPage(1); }}>
-                  <option value="project">Title</option><option value="author">Author</option><option value="tag">Tag</option>
-                </select>
-              </label>
-              <label>Category
-                <select value={category} onChange={event => { setCategory(event.target.value); setPage(1); }}>
-                  <option value="all">All programs</option><option value="regular">Non-contest</option><option value="contests">Contests</option>
-                </select>
-              </label>
-              <label>Type
-                <select value={projectType} onChange={event => { setProjectType(event.target.value); setPage(1); }}>
-                  <option value="all">All</option><option value="pjs">ProcessingJS</option><option value="p5js">p5.js</option><option value="html">HTML</option><option value="glsl">GLSL</option>
-                </select>
-              </label>
-              <label>Sort
-                <select value={sort} onChange={event => { setSort(event.target.value); setPage(1); }}>
-                  <option value="hot">Hot</option><option value="recent">Recent</option><option value="votes">Votes</option><option value="oldest">Oldest</option><option value="title">A–Z</option>
-                </select>
-              </label>
-              <label>Range
-                <select value={range} onChange={event => { setRange(event.target.value); setPage(1); }}>
-                  <option value="none">None</option><option value="date">Date</option><option value="age">Age</option><option value="votes">Votes</option><option value="length">Length</option>
-                </select>
-              </label>
-              {range === 'date' && <DateRange rangeStart={rangeStart} rangeEnd={rangeEnd} />}
-              {range === 'age' && <AgeRange rangeStart={rangeStart} rangeEnd={rangeEnd} />}
-              {range === 'votes' && <VotesRange rangeStart={rangeStart} rangeEnd={rangeEnd} />}
-            </div>}
-          </div>
+          </div>}
           <div>
           <div className="section-heading">
             <h1>Programs</h1>
             <div className="project-controls">
+              <SearchOpener isToggled={toggled} setToggled={setToggled} />
               <div className="home-page-main-tabs" role="tablist" aria-label="Project sort">
               {sortTabs.map(tab => (
                 <button
@@ -320,6 +373,54 @@ export default function Home() {
                 </button>
               ))}
             </div>
+              {/* <input
+                type="search"
+                placeholder={"Search " + searchType + "s"}
+                aria-label="Search programs"
+                value={search}
+                onChange={event => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+              />
+              <select
+                aria-label="Search type"
+                value={searchType}
+                onChange={event => {
+                  setSearchType(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="project">Project</option>
+                <option value="author">Author</option>
+                <option value="tag">Tag</option>
+              </select>
+              <select
+                aria-label="Filter category"
+                value={category}
+                onChange={event => {
+                  setCategory(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">All Programs</option>
+                <option value="regular">Non-Contest</option>
+                <option value="contests">Contests</option>
+              </select>
+              <select
+                aria-label="Sort programs"
+                value={sort}
+                onChange={event => {
+                  setSort(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="hot">Hot</option>
+                <option value="recent">Recent</option>
+                <option value="votes">Votes</option>
+                <option value="oldest">Oldest</option>
+                <option value="title">A–Z</option>
+              </select> */}
             </div>
 
           </div>
