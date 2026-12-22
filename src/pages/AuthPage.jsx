@@ -76,11 +76,11 @@ function AuthPanel({ signup, active }) {
       <div className="btns">
         <button type="button" disabled={busy} onClick={() => void run(() => signIn('github'))}>
           <img className="github-icon" src={GITHUB_ICON} alt="" />
-          <span>{action}<br />with GitHub</span>
+          <span>{action} with GitHub</span>
         </button>
         <button type="button" disabled={busy} onClick={() => void run(() => signIn('google'))}>
           <img src={GOOGLE_ICON} alt="" />
-          <span>{action}<br />with Google</span>
+          <span>{action} with Google</span>
         </button>
       </div>
       <p>
