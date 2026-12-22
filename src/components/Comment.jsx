@@ -118,6 +118,8 @@ export default function Comment({
         userInfoCache[comment.author_id] = { error: true };
         forceUpdate();
       });
+    } else {
+      forceUpdate();
     }
   }
 
