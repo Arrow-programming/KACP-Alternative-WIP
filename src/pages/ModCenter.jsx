@@ -132,6 +132,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
 
 const reportsPerPage = 20;
 const ModCenter = () => {
+    const { session } = useAuth();
     const [reports, setReports] = useState([]);
     const [targets, setTargets] = useState([]); // Reported users, programs, or comments
     const [error, setError] = useState("");
