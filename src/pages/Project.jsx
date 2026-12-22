@@ -18,6 +18,8 @@ import {
   MIN_CANVAS_DIMENSION,
   MAX_CANVAS_DIMENSION,
 } from '../lib/canvasDimensions';
+import SubscribeButton from './profile/buttons/SubscribeButton';
+import handleSubscribe from './profile/subscribe';
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
@@ -144,6 +146,7 @@ export default function Project() {
   const [collabSaving, setCollabSaving] = useState(false);
   const [collabError, setCollabError] = useState('');
   const [collabStatus, setCollabStatus] = useState('');
+  const [userInfoCache, setUserInfoCache] = useState({}); // Cache for storing user info on discussions
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -154,6 +157,9 @@ export default function Project() {
   const [starSaving, setStarSaving] = useState(false);
   const voted = Boolean(currentUserId && projectId && votedProjectId === projectId);
   const starred = Boolean(currentUserId && projectId && starredProjectId === projectId);
+  const [subscribedAuthorId, setSubscribedAuthorId] = useState(null);
+  const authorId = project?.author_id;
+  const subscribed = Boolean(currentUserId && authorId && subscribedAuthorId === authorId);
   const canDiscuss = Boolean(project?.is_published);
   const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId);
   const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`;
@@ -199,22 +205,22 @@ export default function Project() {
           .order('username')
           .limit(8);
 
-          if (active) {
-            const unavailableIds = new Set([
-              project.author_id,
-              ...contributors.map(contributor => contributor.id),
-            ]);
-            setContributorSuggestions(error
-              ? []
-              : (data ?? []).filter(profile => !unavailableIds.has(profile.id)));
-            setContributorLookupError(error?.message ?? '');
-            setContributorSuggestionIndex(0);
-          }
+        if (active) {
+          const unavailableIds = new Set([
+            project.author_id,
+            ...contributors.map(contributor => contributor.id),
+          ]);
+          setContributorSuggestions(error
+            ? []
+            : (data ?? []).filter(profile => !unavailableIds.has(profile.id)));
+          setContributorLookupError(error?.message ?? '');
+          setContributorSuggestionIndex(0);
+        }
       } catch {
-          if (active) {
-            setContributorSuggestions([]);
-            setContributorLookupError('Could not load username suggestions.');
-          }
+        if (active) {
+          setContributorSuggestions([]);
+          setContributorLookupError('Could not load username suggestions.');
+        }
       }
     }, 120);
 
@@ -386,6 +392,17 @@ export default function Project() {
       });
     return () => { active = false; };
   }, [projectId, currentUserId]);
+  useEffect(() => {
+    if (!authorId || !currentUserId) return;
+    let active = true;
+
+    supabase.rpc('get_profile_subscription', { profile_id: authorId })
+      .then(({ data }) => {
+        if (active) setSubscribedAuthorId(data?.is_subscribed ? authorId : null);
+      });
+
+    return () => { active = false; };
+  }, [authorId, currentUserId]);
 
   async function startDiscussionSignIn() {
     try {
@@ -1195,6 +1212,17 @@ export default function Project() {
               voteCount={project.vote_count ?? 0}
               onVote={voteUpProject}
             />
+            <SubscribeButton
+              isOwnProfile={currentUserId === project.author_id}
+              subscribed={subscribed}
+              handleSubscribe={() => handleSubscribe(
+                session,
+                { id: project.author_id },
+                supabase,
+                () => {}, // no subscriber count shown here
+                value => setSubscribedAuthorId(value ? project.author_id : null)
+              )}
+            />
             <FlagButton onClick={() => setFlagFormIsOpen(true)} />
           </div>
           <div className="project-main-tabs" role="tablist" aria-label="Program information">
@@ -1244,6 +1272,7 @@ export default function Project() {
                     ? <Comment
                       profile={profile}
                       comment={{ author_id: session.user.id }}
+                      userInfoCache={userInfoCache}
                       isForm
                       form={{
                         formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
@@ -1312,6 +1341,7 @@ export default function Project() {
                           onEditSubmit={submitCommentEdit}
                           onEditCancel={cancelCommentEdit}
                           onTogglePin={toggleCommentPin}
+                          userInfoCache={userInfoCache}
                         />
                       ))}
                     </div>)}
@@ -1321,155 +1351,6 @@ export default function Project() {
               <section className="project-tab-message">
                 <h2>Documentation</h2>
                 <p>No documentation has been added for this program yet.</p>
-              </section>
-            )}
-            {projectTab === 'guidelines' && (
-              <section className="project-tab-message">
-                <h1>Guidelines</h1>
-                <h2 id="1gc">1. General Conduct</h2>
-
-                <h3 id="1gc-respectful">Treat other users respectfully.</h3>
-                <p>
-                  CloverCode is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> use discriminatory or offensive language.</li>
-                  <li>Do <strong>not</strong> attack a person because of their race, ethnicity, biological sex, gender identity, sexual orientation, religion, disability, or any other personal characteristic.</li>
-                </ul>
-
-                <h3 id="1gc-constructive">Phrase your criticism constructively.</h3>
-                <p>
-                  Everyone on CloverCode is learning. On a project, feel free to say something you like about it and offer suggestions, but do <strong>not</strong> be rude or condescending.
-                </p>
-                <ul>
-                  <li>For example, instead of: "There are so many things wrong with your project: ..."</li>
-                  <li>Try this: "Great work! [something you appreciate] I have a few suggestions though: ..."</li>
-                </ul>
-
-                <h3 id="1gc-appropriate">Keep all language appropriate for all ages.</h3>
-                <p>
-                  Do <strong>not</strong> use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on CloverCode, including but not limited to:
-                </p>
-                <ul>
-                  <li>Usernames</li>
-                  <li>Project titles</li>
-                  <li>Program content</li>
-                  <li>Comments</li>
-                  <li>Forum posts</li>
-                </ul>
-
-                <h3 id="1gc-private">Keep personal information private.</h3>
-                <p>
-                  Avoid sharing or requesting:
-                </p>
-                <ul>
-                  <li>Real names</li>
-                  <li>Phone numbers</li>
-                  <li>Addresses</li>
-                  <li>Hometowns</li>
-                  <li>Any other details that may reveal details about you outside of CloverCode.</li>
-                </ul>
-
-                <h3 id="1gc-divisive">Stay away from divisive and inflammatory topics.</h3>
-                <p>
-                  Debating politics, religion, or other inflammatory topics only serves to divide the community, disrespecting its purpose which is to provide a welcoming environment for all programmers to flourish. As such:
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> post projects, discussions, or any other content that may create heated debates about inflammatory topics.</li>
-                  <li>If you encounter an inflammatory post, do <strong>not</strong> engage with it; simply flag it and move on.</li>
-                </ul>
-                <p>Religious expression is allowed on CloverCode; just remember to be respectful about it.</p>
-
-                <h2 id="2dg">2. Discussion Guidelines</h2>
-
-                <h3 id="2dg-respectful">Keep all discussions respectful.</h3>
-                <p>All discussions must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).</p>
-
-                <h3 id="2dg-low-quality">Do not post low-quality discussions.</h3>
-                <p>
-                  This includes:
-                </p>
-                <ul>
-                  <li>Repeated posts (spamming)</li>
-                  <li>Vote soliciting</li>
-                  <li>Rude, offensive, or inappropriate language (see <a href="#1gc-appropriate">1. General Conduct § Keep all language appropriate for all ages</a>)</li>
-                  <li>Irrelevant comments</li>
-                  <li>Follow-for-follow or follow-on-request</li>
-                  <li>Content that violates the AI Content guidelines (see <a href="#5ai">5. AI Content</a>)</li>
-                </ul>
-
-                <h3 id="2dg-advertising">Advertising</h3>
-                <p>
-                  Advertising is only permitted where it is explicitly allowed.
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> post unsolicited advertisements on projects, profiles, or in forums.</li>
-                  <li>You may advertise on a project or profile if its creator explicitly permits it.</li>
-                  <li>The Show and Tell forum is specifically intended for sharing and promoting your own projects and creations.</li>
-                </ul>
-                <p>
-                  When making a suggestion, you may link to an example project or tutorial if it is relevant to the discussion; this does not count as unsolicited advertising. Do not use these exceptions as an excuse to spam or repeatedly promote your content.
-                </p>
-
-                <h2 id="3pg">3. Project Guidelines</h2>
-
-                <h3 id="3pg-respectful">Keep all projects respectful.</h3>
-                <p>All projects must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).</p>
-
-                <h3 id="3pg-plagiarism">Do not post plagiarized content.</h3>
-                <p>
-                  Plagiarism is the act of misrepresenting someone else's work as your own. This includes:
-                </p>
-                <ul>
-                  <li>Copying code from another project without proper attribution</li>
-                  <li>Copying code from a community-made tutorial in this site without proper attribution</li>
-                  <li>Copying code from a third-party source without proper attribution or without accordance with its license</li>
-                  <li>Using AI-generated content without proper attribution (see <a href="#5ai">5. AI Content</a>)</li>
-                </ul>
-                <p>
-                  This site has a dedicated feature ("Spin-offs") for creating new projects based on existing ones. If you want to build on someone else's project, use the spin-off feature instead of copying their code.
-                </p>
-
-                <h3 id="3pg-copyright">Do not post content that violates copyright.</h3>
-                <p>
-                  Copyright infringement is the act of using someone else's copyrighted material without permission. Copyright violation can <strong>have legal consequences</strong>. This includes:
-                </p>
-                <ul>
-                  <li>Using images, music, or other media from another source without proper attribution or without accordance with its license</li>
-                  <li>Creating derivative works based on copyrighted material without proper attribution or without accordance with its license</li>
-                </ul>
-
-                <h2 id="4tg">4. Tutorial Guidelines</h2>
-                <p>Left blank for now. It is undecided whether this site will have tutorials as a native feature.</p>
-
-                <h2 id="5ai">5. AI Content</h2>
-                <p>
-                  AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it.
-                </p>
-                <p>
-                  <b>Things AI CAN do:</b>
-                </p>
-                <ul>
-                  <li>Explain code, functions, and programming concepts.</li>
-                  <li>Help users understand and fix errors in their code.</li>
-                  <li>Suggest improvements to existing code.</li>
-                  <li>Help brainstorm project ideas and features.</li>
-                  <li>Teach users new programming techniques.</li>
-                  <li>Help users understand unfamiliar code.</li>
-                  <li>Provide examples that users can learn from.</li>
-                  <li>Help users optimize code and improve performance.</li>
-                </ul>
-                <p>
-                  <b>Things AI SHOULDN'T do:</b>
-                </p>
-                <ul>
-                  <li>Generate entire projects for users to publish as their own work.</li>
-                  <li>Replace the user's effort in learning and understanding code.</li>
-                  <li>Complete assignments or challenges without user involvement.</li>
-                  <li>Generate mass quantities of low-effort content.</li>
-                  <li>Cheat in contests where other users are working hard for what they have</li>
-                  <li>Cheat in contests or competitions by using AI to do work that participants are expected to complete themselves.</li>
-                </ul>
               </section>
             )}
             {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}

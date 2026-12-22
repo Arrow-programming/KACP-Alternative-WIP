@@ -1245,6 +1245,10 @@
   margin-bottom: 8px;
   align-items: stretch;
 }
+/* subscribe button */
+.project-visitor-actions .profile-subscribe {
+  margin: 10px 0 0;
+}
 
 .project-visitor-actions button {
   margin-top: 10px;
