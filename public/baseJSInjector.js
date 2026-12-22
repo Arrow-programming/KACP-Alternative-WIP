@@ -70,6 +70,10 @@
         return true; // keep while loops moving
     };
 
+    window.trimErrorStack = (e) => {
+        return e.stack.split("\n").slice(0, -3).join("\n");
+    };
+
     const consoleClear = console.clear;
     console.clear = () => {
         consoleClear();
@@ -79,24 +83,24 @@
     const consoleInfo = console.info;
     console.info = (message) => {
         consoleInfo(message);
-        window.writeToPreviewConsole({ level: "info", message: message });
+        window.writeToPreviewConsole({ level: "info", message: message.toString() });
     }
     
     const consoleLog = console.log;
     console.log = (message) => {
         consoleLog(message);
-        window.writeToPreviewConsole({ level: "log", message: message });
+        window.writeToPreviewConsole({ level: "log", message: message.toString() });
     }
 
     const consoleWarn = console.warn;
     console.warn = (message) => {
         consoleWarn(message);
-        window.writeToPreviewConsole({ level: "warn", message: message });
+        window.writeToPreviewConsole({ level: "warn", message: message.toString() });
     }
 
     const consoleError = console.error;
     console.error = (message) => {
         consoleError(message);
-        window.writeToSandboxPreviewConsole({ level: "error", message: message });
+        window.writeToPreviewConsole({ level: "error", message: message.toString() });
     }
 })();

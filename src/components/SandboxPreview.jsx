@@ -149,46 +149,25 @@ window.addEventListener('message', async event => {
 
       try {
         await new Promise((resolve, reject) => {
-          try {
-            const timeout = window.setTimeout(() => {
-              captureFrame.removeEventListener('load', onLoad);
-              reject(new Error('Project preview is still loading. Please try saving again.'));
-            }, 15000);
-            const onLoad = () => {
-              window.clearTimeout(timeout);
-              try {
-                resolve();
-              }
-              catch (e) {
-                console.log("onLoad in first promise caught error");
-                console.log(e);
-              }
-            };
-            captureFrame.addEventListener('load', onLoad, { once: true });
-          }
-          catch (e) {
-            console.log("first promise caught error");
-            console.log(e);
-          }
+          const timeout = window.setTimeout(() => {
+            captureFrame.removeEventListener('load', onLoad);
+            reject(new Error('Project preview is still loading. Please try saving again.'));
+          }, 15000);
+          const onLoad = () => {
+            window.clearTimeout(timeout);
+            resolve();
+          };
+          captureFrame.addEventListener('load', onLoad, { once: true });
         });
 
         const target = captureFrame.contentWindow;
         if (!target) throw new Error('Project preview is unavailable.');
 
         // Let draw loops, timers and images run before taking the snapshot
-        loopTimeout = new Promise(resolve => window.setTimeout(() => {
-          try {
-            resolve();
-          }
-          catch (e) {
-            console.log("second promise caught error");
-            console.log(e);
-          }
-        }, CAPTURE_SETTLE_MS));
+        loopTimeout = new Promise(resolve => window.setTimeout(resolve, CAPTURE_SETTLE_MS));
 
         return await new Promise((resolve, reject) => {
-          try {
-            let settled = false;
+          let settled = false;
             const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
             const finish = (error, data) => {
               if (settled) return;
@@ -220,16 +199,7 @@ window.addEventListener('message', async event => {
 
             window.addEventListener('message', onMessage);
             target.postMessage({ type: 'kacl:capture-thumbnail', requestId }, '*');
-            }
-          catch (e) {
-            console.log("third promise caught error");
-            console.log(e);
-          }
         });
-      }
-      catch (e) {
-        console.log("capture frame caught error");
-        console.log(error);
       }
       finally {
         captureFrame.remove();
@@ -247,15 +217,9 @@ window.addEventListener('message', async event => {
     const iframe = iframeRef.current;
     const innerWindow = iframe.contentDocument.defaultView;
     const onLoad = () => {
-      try {
-        innerWindow.writeToPreviewConsole = onConsoleWrite;
-        innerWindow.clearPreviewConsole = clearConsole;
-        innerWindow.runUserCode();
-      }
-      catch(e) {
-        console.log("onLoad caught error");
-        console.log(e);
-      }
+      innerWindow.writeToPreviewConsole = onConsoleWrite;
+      innerWindow.clearPreviewConsole = clearConsole;
+      innerWindow.runUserCode();
     };
     iframe.addEventListener("load", onLoad);
 

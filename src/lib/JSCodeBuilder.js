@@ -290,8 +290,14 @@ export default function buildJs(width, height, title, baseCode) {
 
         for (const methodName of p5MethodNames) {
             codeWithBackend += `if (typeof ${methodName} === "function") {
-                        // console.log(\`${methodName}(): \${${methodName}}\`);
-                        p5.${methodName} = ${methodName};
+                        p5.${methodName} = () => {
+                            try {
+                                ${methodName}();
+                            }
+                            catch (e) {
+                                console.error(\`\${e.message}\n\${trimErrorStack(e)}\`);
+                            }
+                        };
                     }`
         }
 
@@ -300,8 +306,7 @@ export default function buildJs(width, height, title, baseCode) {
                 new p5(sketch);
             }
             catch (e) {
-                console.log("live code caught error");
-                console.log(e);
+                console.error(\`\${e.message}\n\${trimErrorStack(e)}\`);
             }
         };`
     }
