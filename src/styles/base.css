@@ -505,3 +505,7 @@ button {
     background: none;
     border-radius: 5px;
 }
+
+.page-content {
+  min-height: calc(100vh - 72px);
+}
