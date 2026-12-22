@@ -18,6 +18,8 @@ import {
   MIN_CANVAS_DIMENSION,
   MAX_CANVAS_DIMENSION,
 } from '../lib/canvasDimensions';
+import SubscribeButton from './profile/buttons/SubscribeButton';
+import handleSubscribe from './profile/subscribe';
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
@@ -154,6 +156,9 @@ export default function Project() {
   const [starSaving, setStarSaving] = useState(false);
   const voted = Boolean(currentUserId && projectId && votedProjectId === projectId);
   const starred = Boolean(currentUserId && projectId && starredProjectId === projectId);
+  const [subscribedAuthorId, setSubscribedAuthorId] = useState(null);
+  const authorId = project?.author_id;
+  const subscribed = Boolean(currentUserId && authorId && subscribedAuthorId === authorId);
   const canDiscuss = Boolean(project?.is_published);
   const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId);
   const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`;
@@ -386,6 +391,17 @@ export default function Project() {
       });
     return () => { active = false; };
   }, [projectId, currentUserId]);
+  useEffect(() => {
+    if (!authorId || !currentUserId) return;
+    let active = true;
+
+    supabase.rpc('get_profile_subscription', { profile_id: authorId })
+      .then(({ data }) => {
+        if (active) setSubscribedAuthorId(data?.is_subscribed ? authorId : null);
+      });
+
+    return () => { active = false; };
+  }, [authorId, currentUserId]);
 
   async function startDiscussionSignIn() {
     try {
@@ -1194,6 +1210,17 @@ export default function Project() {
               voted={voted}
               voteCount={project.vote_count ?? 0}
               onVote={voteUpProject}
+            />
+            <SubscribeButton
+              isOwnProfile={currentUserId === project.author_id}
+              subscribed={subscribed}
+              handleSubscribe={() => handleSubscribe(
+                session,
+                { id: project.author_id },
+                supabase,
+                () => {}, // no subscriber count shown here
+                value => setSubscribedAuthorId(value ? project.author_id : null)
+              )}
             />
             <FlagButton onClick={() => setFlagFormIsOpen(true)} />
           </div>
