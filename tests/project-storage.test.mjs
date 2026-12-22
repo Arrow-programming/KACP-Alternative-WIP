@@ -10,6 +10,8 @@ let saveProgram;
 let storage;
 let saveProjectSettings;
 let signedImageUpload;
+let withCurrentVoteCounts;
+let loadProfile;
 let testEnvDir;
 
 async function withFetch(fetchImplementation, callback) {
@@ -34,11 +36,60 @@ before(async () => {
   storage = await vite.ssrLoadModule('/src/lib/project-storage.js');
   ({ saveProjectSettings } = await vite.ssrLoadModule('/src/lib/projectSettings.js'));
   signedImageUpload = await vite.ssrLoadModule('/src/lib/signedImageUpload.js');
+  ({ withCurrentVoteCounts } = await vite.ssrLoadModule('/src/lib/content-api.js'));
+  ({ default: loadProfile } = await vite.ssrLoadModule('/src/lib/load-profile.ts'));
 });
 
 after(async () => {
   await vite?.close();
   if (testEnvDir) await rm(testEnvDir, { recursive: true, force: true });
+});
+
+test('profile project counts include V2 votes without exposing unpublished projects', async () => {
+  const publicId = '11111111-1111-4111-8111-111111111111';
+  const draftId = '22222222-2222-4222-8222-222222222222';
+  const requests = [];
+  const result = await withFetch(async url => {
+    requests.push(url);
+    return { ok: true, status: 200, json: async () => ({ additions: { [publicId]: 2 } }) };
+  }, () => withCurrentVoteCounts([
+    { id: publicId, is_published: true, vote_count: 3 },
+    { id: draftId, is_published: false, vote_count: 0 },
+  ]));
+  assert.equal(result[0].vote_count, 5);
+  assert.equal(result[1].vote_count, 0);
+  assert.equal(requests.length, 1);
+  assert.match(requests[0], /vote-additions/);
+  assert.ok(!requests[0].includes(draftId));
+});
+
+test('profile remains readable while V2 profile lookups are unavailable', async () => {
+  const profileId = '33333333-3333-4333-8333-333333333333';
+  const profile = { id: profileId, username: 'Creator', bio: 'Existing bio' };
+  const supabase = {
+    from(table) {
+      const query = {
+        select() { return query; },
+        eq() { return query; },
+        order() { return query; },
+        range() { return query; },
+        maybeSingle: async () => ({ data: profile, error: null }),
+        then(resolve) {
+          return Promise.resolve({ data: [], error: null }).then(resolve);
+        },
+      };
+      assert.ok(['profiles', 'profile_posts', 'projects', 'project_contributors'].includes(table));
+      return query;
+    },
+  };
+  const result = await withFetch(async () => ({
+    ok: false, status: 503,
+    json: async () => ({ error: { message: 'Permission lookup unavailable' } }),
+  }), () => loadProfile(profileId, null, supabase));
+  assert.equal(result.username, 'Creator');
+  assert.equal(result.bio, 'Existing bio');
+  assert.equal(result.subscribers, null);
+  assert.equal(result.subscribed, null);
 });
 
 function setup(project, insertError = null) {
@@ -122,7 +173,7 @@ test('a rejected project insert cleans up the uploaded code', async () => {
   assert.match(calls.at(-1)[1], /insert denied/);
 });
 
-test('saving an existing project updates Spektor code and Supabase metadata', async () => {
+test('saving an existing project updates stored code and Supabase metadata', async () => {
   const { calls, values } = setup({ id: '11111111-1111-4111-8111-111111111111', type: 'html', code_storage: 'supabase' });
   await withFetch(async (url, options) => {
     calls.push(['fetch', url, options]);

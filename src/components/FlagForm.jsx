@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { contentRequest } from '../lib/content-api'
 import { useAuth } from '../lib/AuthContext'
 import { useNavigate } from 'react-router-dom'
 
@@ -32,27 +32,15 @@ const FlagForm = ({ target, targetType, setFlagFormIsOpen }) => {
         e.preventDefault();
 
         try {
-            const { error: submitError } = await supabase.from("reports")
-                .insert([{
-                    reporter_id: session.user.id,
-                    reason: reason !== 'Other' ? reason : customReason,
-                    notes,
-                    status: "unresolved",
-                    target_type: targetType,
-                    target_id: target.id,
-                }]);
-            if (submitError){
-                console.error(submitError)
-                setError(submitError);
-            } else {
-                console.log("Successfully submitted report! Thank you!")
-                setFlagFormIsOpen(false);
-            }
+            await contentRequest('/api/v2/reports', {
+                method: 'POST', session,
+                body: { targetType: targetType === 'post' ? 'comment' : targetType, targetId: target.id,
+                    reason: reason !== 'Other' ? reason : customReason, notes },
+            });
+            setFlagFormIsOpen(false);
         } catch (err) {
             console.error(err);
-            setError(err);
-        } finally {
-            setFlagFormIsOpen(false);
+            setError(err.message);
         }
     };
 
@@ -86,9 +74,9 @@ const FlagForm = ({ target, targetType, setFlagFormIsOpen }) => {
                 {description && <p className='reason-description'>{description}</p>}
                 
                 {reason === "Other" && (
-                    <input placeholder='State your custom reason here (e.g underage user, harrassment, phishing...)'
-                        onChange={(e) => setCustomReason(e.target.value)}
-                        required={reason === "Other"}></input>
+                    <input value={customReason ?? ''} onChange={e => setCustomReason(e.target.value)}
+                        placeholder='State your custom reason here (e.g underage user, harassment, phishing...)'
+                        required></input>
                 )}
 
                 <label htmlFor="notes">Provide additional details down below (optional):</label>

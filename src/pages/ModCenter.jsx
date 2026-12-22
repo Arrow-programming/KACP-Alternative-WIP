@@ -13,6 +13,7 @@ import { useAuth } from '../lib/AuthContext'
 import ProfileAvatar from '../components/ProfileAvatar'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import { contentId, contentPages, contentRequest } from '../lib/content-api'
 
 const VerificationPopup = ({ actionName, action, setVerifyOpen }) => {
     return (
@@ -28,28 +29,21 @@ const VerificationPopup = ({ actionName, action, setVerifyOpen }) => {
 
 const ResolveForm = ({ report, target, setResolveFormOpen }) => {
     const [verifyOpen, setVerifyOpen] = useState(false);
-    const [action, setAction] = useState('dismiss');
-
-
     const { session } = useAuth();
-    const aggressiveResolveStatus = {
-        "program": "hidden",
-        "user": "suspended",
-        "comment": "deleted",
-    };
-    const resolveReport = async (status) => {
-        const { error: resolveError } = await supabase.from('reports')
-            .update({
-                status: `resolved:${status}`,
-                resolved_by: session.user.id,
-                resolved_at: Date.now(),
-            })
-            .eq('id', report.id);
-        if (error) {
-            console.error(resolveError);
-            return;
+    const [actionError, setActionError] = useState('');
+    const resolveReport = async (resolution) => {
+        if (report.source === 'v2') {
+            await contentRequest(`/api/v2/mod/reports/${contentId(report.id)}/resolve`, {
+                method: 'POST', session, body: { resolution },
+            });
+        } else {
+            const { error } = await supabase.from('reports')
+                .update({ status: `resolved:${resolution}`, resolved_by: session.user.id,
+                    resolved_at: new Date().toISOString() })
+                .eq('id', report.id);
+            if (error) throw error;
         }
-        console.log("Report resolved successfully!")
+        setResolveFormOpen(false);
     };
     const hideProgram = async (id) => {
         const { error: hideError } = await supabase.from('projects')
@@ -60,28 +54,20 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
             })
             .eq('id', id);
 
-        if (hideError) {
-            console.error(hideError);
-            return;
-        }
-        console.log("Hid program successfully!");
-        setResolveFormOpen(false);
+        if (hideError) throw hideError;
+        await resolveReport('hidden');
     };
     const punishUser = async (id, newStanding) => {
         const { error } = await supabase.rpc('set_user_standing', {
             target_id: id,
             new_standing: newStanding,
         });
-        if (error) console.error(error);
+        if (error) throw error;
+        await resolveReport(newStanding);
     };
-    const dismissReport = async (id) => {
-        const { error: dismissError } = await supabase.from('reports')
-            .update({ status: 'resolved:dismissed' })
-            .eq('id', id);
-        if (dismissError) {
-            console.error(dismissError);
-            return;
-        }
+    const perform = async (action) => {
+        try { setActionError(''); await action(); }
+        catch (error) { setActionError(error.message ?? String(error)); }
     };
 
     const baseURL = `${import.meta.env.BASE_URL}app/#/`;
@@ -107,7 +93,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
                         : targetName}
                     <span style={{ color: "var(--muted)", fontSize: "0.7rem" }}><br></br>Report ID: {report.id}</span>
                 </h2>
-                <h4>{report.profiles.username} reported for <span style={{ color: "var(--primary)" }}>{report.reason}</span></h4>
+                <h4>{report.profiles?.username ?? 'Member'} reported for <span style={{ color: "var(--primary)" }}>{report.reason}</span></h4>
                 <i style={{ color: "var(--muted)", marginBottom: "1rem" }}>{report.notes || "They did not provide any additional reasoning"}</i>
                 {report.target_type === 'user' &&
                     <i style={{ color: "var(--muted)", marginBottom: "1rem" }}>Recommended action:
@@ -119,26 +105,28 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
                     <button className='resolve-dismiss'
                         onClick={() => {
                             setVerifyOpen(true);
-                            setAction(() => dismissReport(target.id));
+                            setActionError('');
                         }}>
                         Dismiss
                     </button>
                     {report.target_type === "program" &&
-                        <button onClick={() => hideProgram(target.id)}>
+                        <button onClick={() => void perform(() => hideProgram(target.id))}>
                             Hide Program
                         </button>
                     }
                     {report.target_type === "user" && (
                         <>
-                            <button onClick={() => punishUser(target.id, 'suspended')}>
+                            <button onClick={() => void perform(() => punishUser(target.id, 'suspended'))}>
                                 Suspend User
                             </button>
-                            <button onClick={() => punishUser(target.id, 'banned')}>
+                            <button onClick={() => void perform(() => punishUser(target.id, 'banned'))}>
                                 Ban User
                             </button>
                         </>
                     )}
                 </div>
+                {verifyOpen && <VerificationPopup actionName='dismiss' action={() => void perform(() => resolveReport('dismissed'))} setVerifyOpen={setVerifyOpen} />}
+                {actionError && <p role='alert'>{actionError}</p>}
             </div>
         </section>
     );
@@ -146,6 +134,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
 
 const reportsPerPage = 20;
 const ModCenter = () => {
+    const { session } = useAuth();
     const [reports, setReports] = useState([]);
     const [targets, setTargets] = useState([]); // Reported users, programs, or comments
     const [error, setError] = useState("");
@@ -162,36 +151,60 @@ const ModCenter = () => {
         setInputPage(0);
     }, [category]);
     useEffect(() => {
+        let active = true;
         const fetchReports = async () => {
             try {
                 setLoading(true);
-                const from = curPage * reportsPerPage;
-                const to = from + reportsPerPage - 1;
-                const { data, count, error: fetchError } = await supabase.from("reports")
-                    .select("*, profiles!reports_reporter_id_fkey(*)", { count: 'exact' })
-                    .eq('target_type', category)
-                    .order('created_at', { ascending: false })
-                    .range(from, to);
-                if (fetchError) {
-                    setError(fetchError);
-                    console.error(fetchError);
-                    return;
+                if (!session) return;
+                const legacy = [];
+                for (let offset = 0; ; offset += 500) {
+                    const { data, error } = await supabase.from('reports')
+                        .select('*, profiles!reports_reporter_id_fkey(*)')
+                        .order('created_at', { ascending: false })
+                        .range(offset, offset + 499);
+                    if (error) throw error;
+                    legacy.push(...(data ?? []));
+                    if ((data?.length ?? 0) < 500) break;
                 }
-
-                const fetchedTargets = await Promise.all(data.map((report) => fetchTarget(report.target_type, report.target_id)));
+                const fresh = await contentPages('/api/v2/mod/reports', session);
+                const reporterIds = [...new Set(fresh.map(row => row.reporterId))];
+                const profiles = reporterIds.length ? await supabase.from('profiles')
+                    .select('id,username,avatar_url').in('id', reporterIds) : { data: [], error: null };
+                if (profiles.error) throw profiles.error;
+                const byId = new Map((profiles.data ?? []).map(row => [row.id, row]));
+                const combined = [
+                    ...legacy.map(row => ({ ...row, source: 'legacy' })),
+                    ...fresh.map(row => ({
+                        id: row.id, reporter_id: row.reporterId,
+                        target_type: row.targetType === 'comment' ? 'post' : row.targetType,
+                        target_id: row.targetId, reason: row.reason, notes: row.notes,
+                        status: row.status, created_at: row.createdAt,
+                        profiles: byId.get(row.reporterId) ?? {}, source: 'v2',
+                    })),
+                ].filter(row => row.target_type === category)
+                    .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+                const data = combined.slice(curPage * reportsPerPage, (curPage + 1) * reportsPerPage);
+                const fetchedTargets = await Promise.all(data.map(report =>
+                    report.source === 'v2' && report.target_type === 'post'
+                        ? Promise.resolve([{ id: report.target_id, title: 'Comment' }])
+                        : fetchTarget(report.target_type, report.target_id)));
+                if (!active) return;
                 setTargets(fetchedTargets);
-                setTotalReports(count ?? 0);
-                setInputPage(curPage);
+                setTotalReports(combined.length);
+                setInputPage(curPage + 1);
                 setLoading(false);
                 setReports(data);
                 setError("");
             } catch (err) {
+                if (!active) return;
                 setError(err);
+                setLoading(false);
                 console.error(err);
             }
         };
-        fetchReports()
-    }, [curPage, category]);
+        void fetchReports();
+        return () => { active = false; };
+    }, [curPage, category, session]);
 
     const fetchTarget = async (targetType, targetId) => {
         try {
@@ -256,7 +269,7 @@ const ModCenter = () => {
                 <div className='reports-wrapper'>
                     {reports.map((report, index) => {
                         const reporterProfile = report.profiles;
-                        const target = targets[index]?.[0];
+                        const target = targets[index]?.[0] ?? {};
                         const targetHref = report.target_type === 'program'
                             ? `${import.meta.env.BASE_URL}app/#/project/${report.target_id}`
                             : report.target_type === 'user'
@@ -267,9 +280,9 @@ const ModCenter = () => {
                         return (
                             <div key={report.id} className='report-log'>
                                 <div className='report-log-title'>
-                                    <ProfileAvatar avatarUrl={reporterProfile.avatar_url} />
+                                    <ProfileAvatar avatarUrl={reporterProfile?.avatar_url} />
                                     <h3>
-                                        <a href={`${import.meta.env.BASE_URL}app/#/profile/${report.reporter_id}`}>{reporterProfile.username}</a>
+                                        <a href={`${import.meta.env.BASE_URL}app/#/profile/${report.reporter_id}`}>{reporterProfile?.username ?? 'Member'}</a>
                                         {' '}reported on {report.target_type}{' '}
                                         {targetHref
                                             ? <a target="_blank" rel="noreferrer" href={targetHref}>{targetName}</a>
@@ -302,16 +315,16 @@ const ModCenter = () => {
                         type='number'
                         min={1}
                         value={inputPage}
-                        max={Math.floor(totalReports / reportsPerPage) - 1}
+                        max={Math.max(1, Math.ceil(totalReports / reportsPerPage))}
                         onChange={(e) => setInputPage(e.target.value)}
                         onKeyDown={(e) => {
                             if (e.key === 'Enter') {
-                                setCurPage(e.target.value);
+                                setCurPage(Math.max(0, Math.min(Number(e.target.value) - 1, Math.ceil(totalReports / reportsPerPage) - 1)));
                             }
                         }} />
-                    <p>of {Math.floor(totalReports / reportsPerPage)}</p>
-                    <button onClick={() => setCurPage(cur => Math.min(cur + 1, Math.floor(totalReports / reportsPerPage)))}
-                        disabled={curPage === Math.floor(totalReports / reportsPerPage)}>
+                    <p>of {Math.max(1, Math.ceil(totalReports / reportsPerPage))}</p>
+                    <button onClick={() => setCurPage(cur => Math.min(cur + 1, Math.max(0, Math.ceil(totalReports / reportsPerPage) - 1)))}
+                        disabled={curPage >= Math.ceil(totalReports / reportsPerPage) - 1}>
                         <ArrowForwardIcon />
                     </button>
                 </div>
@@ -319,7 +332,7 @@ const ModCenter = () => {
             {resolveFormOpen &&
                 reports.length > 0 &&
                 targets.length > 0 &&
-                <ResolveForm report={reports[selectedReportIndex]} target={targets[selectedReportIndex][0]} setResolveFormOpen={setResolveFormOpen} />}
+                <ResolveForm report={reports[selectedReportIndex]} target={targets[selectedReportIndex]?.[0] ?? {}} setResolveFormOpen={setResolveFormOpen} />}
         </main>
     );
 };

@@ -1,7 +1,7 @@
 
 export default function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
-	const disabled = subscribed;
-	const label = subscribed ? "Subscribed!" : "Subscribe"
+	const disabled = subscribed || subscribers === null;
+	const label = subscribers === null ? 'Subscribe unavailable' : subscribed ? 'Subscribed!' : 'Subscribe';
 
 	if (isOwnProfile) return null;
 

@@ -124,6 +124,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const [shaderBufferOptions, setShaderBufferOptions] = useState(
     () => project?.code?.shaderBufferOptions ?? {},
   );
+  const [shaderPaused, setShaderPaused] = useState(false);
 
   const jsRenderer = projectType === 'js' ? getJsRenderer(editedSource) : 'p5';
   const shaderFiles = useMemo(
@@ -197,6 +198,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     const switchedProject = syncedProject.key !== projectKey;
     setSyncedProject({ key: projectKey, code: project?.code, type: projectType });
     setShaderBufferOptions(project?.code?.shaderBufferOptions ?? {});
+    setShaderPaused(false);
     setSavedSnapshot(null);
 
     if (projectType === 'js') {
@@ -394,6 +396,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           shaderAssets: isShaderMode ? SHADER_ASSETS : [],
           shaderBufferOptions,
           setShaderBufferOptions,
+          shaderPaused,
+          setShaderPaused,
           defaultShaderBufferOptions: DEFAULT_SHADER_BUFFER_OPTIONS,
           setActiveFileName,
           updateFileContent,

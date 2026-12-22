@@ -3,6 +3,10 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import { contentId, contentRequest } from '../lib/content-api';
+import { loadProjectComments } from '../lib/community-comments';
+import { saveCommentVote } from '../lib/comment-votes';
+import { createComment, removeComment, updateComment, setCommentPin } from '../lib/comment-actions';
 import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
 import { saveProjectSettings } from '../lib/projectSettings';
 import { useProfileStatus } from '../App';
@@ -131,6 +135,7 @@ export default function Project() {
   // const vote_count = votes.length || 0;
   const [votedProjectId, setVotedProjectId] = useState(null);
   const [starredProjectId, setStarredProjectId] = useState(null);
+  const [starredSource, setStarredSource] = useState(null);
   const [starSaving, setStarSaving] = useState(false);
   const voted = Boolean(currentUserId && projectId && votedProjectId === projectId);
   const starred = Boolean(currentUserId && projectId && starredProjectId === projectId);
@@ -294,20 +299,13 @@ export default function Project() {
     if (!projectId || !canDiscuss) return;
     let active = true;
 
-    let query = supabase.from('project_comments')
-      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,is_pinned,pinned_at,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
-      .eq('project_id', projectId);
-    query = discussionTab === 'tips_thanks'
-      ? query.in('category', ['tips', 'thanks'])
-      : query.eq('category', discussionTab);
-
-    query.order('created_at', { ascending: true })
-      .then(({ data, error: queryError }) => {
+    loadProjectComments(projectId, discussionTab, session)
+      .then(comments => {
         if (!active) return;
         setDiscussionData({
           key: discussionKey,
-          comments: queryError ? [] : data ?? [],
-          error: queryError?.message ?? '',
+          comments,
+          error: '',
         });
       })
       .catch(loadError => {
@@ -320,7 +318,7 @@ export default function Project() {
       });
 
     return () => { active = false; };
-  }, [projectId, canDiscuss, discussionTab, discussionRefresh, discussionKey]);
+  }, [projectId, canDiscuss, discussionTab, discussionRefresh, discussionKey, session]);
 
   useEffect(() => {
     if (!currentUserId) return;
@@ -352,36 +350,38 @@ export default function Project() {
     // `voted` / `starred` are derived with currentUserId && projectId, so nothing to reset when signed out.
     if (!projectId || !currentUserId) return;
     let active = true;
-    supabase.from('project_votes')
-      .select('project_id')
-      .eq('project_id', projectId)
-      .eq('user_id', currentUserId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (active) setVotedProjectId(data ? projectId : null);
-      });
+    if (project.is_published) {
+      contentRequest(`/api/v2/projects/${contentId(projectId)}/vote`, { session })
+        .then(data => {
+          if (!active) return;
+          setVotedProjectId(data.viewerVoted ? projectId : null);
+          setProject(current => current?.id === projectId
+            ? { ...current, vote_count: data.count } : current);
+        }).catch(() => {});
+    }
 
-    supabase.from('project_favorites')
-      .select('project_id')
-      .eq('project_id', projectId)
-      .eq('user_id', currentUserId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (active) setStarredProjectId(data ? projectId : null);
-      });
+    Promise.all([
+      supabase.from('project_favorites').select('project_id')
+        .eq('project_id', projectId).eq('user_id', currentUserId).maybeSingle(),
+      contentRequest(`/api/v2/projects/${contentId(projectId)}/favorite`, { session }),
+    ]).then(([old, fresh]) => {
+      if (!active) return;
+      setStarredProjectId(old.data || fresh.viewerFavorite ? projectId : null);
+      setStarredSource(old.data ? 'legacy' : fresh.viewerFavorite ? 'v2' : null);
+    }).catch(() => {});
     return () => { active = false; };
-  }, [projectId, currentUserId]);
+  }, [projectId, currentUserId, session, project?.is_published]);
   useEffect(() => {
     if (!authorId || !currentUserId) return;
     let active = true;
 
-    supabase.rpc('get_profile_subscription', { profile_id: authorId })
-      .then(({ data }) => {
-        if (active) setSubscribedAuthorId(data?.is_subscribed ? authorId : null);
-      });
+    contentRequest(`/api/v2/profiles/${contentId(authorId)}/subscription`, { session })
+      .then(data => {
+        if (active) setSubscribedAuthorId(data.viewerSubscribed ? authorId : null);
+      }).catch(() => {});
 
     return () => { active = false; };
-  }, [authorId, currentUserId]);
+  }, [authorId, currentUserId, session]);
 
   async function startDiscussionSignIn() {
     try {
@@ -402,21 +402,18 @@ export default function Project() {
     setStarSaving(true);
     setDiscussionActionError('');
 
-    let result;
-    if (starred) {
-      result = await supabase.from('project_favorites')
-        .delete()
-        .eq('project_id', project.id)
-        .eq('user_id', session.user.id);
-    } else {
-      result = await supabase.from('project_favorites')
-        .insert({ project_id: project.id, user_id: session.user.id });
-    }
-
-    if (result.error) {
-      setDiscussionActionError(result.error.message);
-    } else {
+    try {
+      if (starred && starredSource === 'legacy') {
+        throw new Error('Older favorites are temporarily read-only. Your saved program is preserved.');
+      } else {
+        await contentRequest(`/api/v2/projects/${contentId(project.id)}/favorite`, {
+          method: starred ? 'DELETE' : 'PUT', session,
+        });
+      }
       setStarredProjectId(starred ? null : project.id);
+      setStarredSource(starred ? null : 'v2');
+    } catch (error) {
+      setDiscussionActionError(error.message);
     }
     setStarSaving(false);
   }
@@ -431,17 +428,14 @@ export default function Project() {
 
     // Optimistic: the button locks right away, then we confirm with the database
     setVotedProjectId(project.id);
-    const { error: voteError } = await supabase.from('project_votes')
-      .insert({ project_id: project.id, user_id: session.user.id });
-
-    // 23505 = already voted (primary key), so the vote is there either way
-    if (voteError && voteError.code !== '23505') {
+    try {
+      const updated = await contentRequest(`/api/v2/projects/${contentId(project.id)}/vote`, {
+        method: 'PUT', session,
+      });
+      setProject(current => current && ({ ...current, vote_count: updated.count }));
+    } catch (voteError) {
       setVotedProjectId(null);
       setDiscussionActionError(voteError.message);
-      return;
-    }
-    if (!voteError) {
-      setProject(current => current && ({ ...current, vote_count: (current.vote_count ?? 0) + 1 }));
     }
   }
 
@@ -470,27 +464,20 @@ export default function Project() {
         setDiscussionActionError('Your account is suspended or banned and cannot post right now.');
         return;
       }
-      const { error: insertError } = await supabase.from('project_comments').insert({
-        project_id: project.id,
-        author_id: session.user.id,
-        parent_id: isReply ? replyTo?.id ?? null : null,
+      await createComment({
+        projectId: project.id, parent: isReply ? replyTo : null,
         category: isReply && replyTo
           ? replyTo.category
           : discussionTab === 'tips_thanks' ? 'tips' : discussionTab,
-        body,
+        body, session, supabase, contentRequest,
       });
-
-      if (insertError) {
-        setDiscussionActionError(insertError.message);
+      if (isReply) {
+        setReplyText('');
+        setReplyTo(null);
       } else {
-        if (isReply) {
-          setReplyText('');
-          setReplyTo(null);
-        } else {
-          setCommentText('');
-        }
-        setDiscussionRefresh(version => version + 1);
+        setCommentText('');
       }
+      setDiscussionRefresh(version => version + 1);
     } catch (insertError) {
       setDiscussionActionError(insertError instanceof Error ? insertError.message : String(insertError));
     } finally {
@@ -506,34 +493,9 @@ export default function Project() {
 
     setPendingVote(comment.id);
     setDiscussionActionError('');
-    const currentVote = comment.project_comment_votes?.[0]?.value;
-
     try {
-      if (comment.author_id === session?.user.id) {
-        console.error("You cannot upvote or downvote your own comment");
-        return;
-      }
-      let result;
-      if (currentVote === value) {
-        result = await supabase.from('project_comment_votes')
-          .delete()
-          .eq('comment_id', comment.id)
-          .eq('user_id', session.user.id);
-      } else if (currentVote === 1 || currentVote === -1) {
-        result = await supabase.from('project_comment_votes')
-          .update({ value })
-          .eq('comment_id', comment.id)
-          .eq('user_id', session.user.id);
-      } else {
-        result = await supabase.from('project_comment_votes')
-          .insert({ comment_id: comment.id, user_id: session.user.id, value });
-      }
-
-      if (result.error) {
-        setDiscussionActionError(result.error.message);
-      } else {
-        setDiscussionRefresh(version => version + 1);
-      }
+      await saveCommentVote(comment, value, session, supabase, contentRequest);
+      setDiscussionRefresh(version => version + 1);
     } catch (voteError) {
       setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError));
     } finally {
@@ -549,15 +511,8 @@ export default function Project() {
     setDeletingCommentId(comment.id);
     setDiscussionActionError('');
     try {
-      const { error: deleteError } = await supabase.from('project_comments')
-        .delete()
-        .eq('id', comment.id);
-
-      if (deleteError) {
-        setDiscussionActionError(deleteError.message);
-      } else {
-        setDiscussionRefresh(version => version + 1);
-      }
+      await removeComment(comment, session, supabase, contentRequest);
+      setDiscussionRefresh(version => version + 1);
     } catch (deleteError) {
       setDiscussionActionError(deleteError instanceof Error ? deleteError.message : String(deleteError));
     } finally {
@@ -584,16 +539,9 @@ export default function Project() {
     setSubmittingEdit(true);
     setDiscussionActionError('');
     try {
-      const { error: updateError } = await supabase.from('project_comments')
-        .update({ body })
-        .eq('id', comment.id);
-
-      if (updateError) {
-        setDiscussionActionError(updateError.message);
-      } else {
-        cancelCommentEdit();
-        setDiscussionRefresh(version => version + 1);
-      }
+      await updateComment(comment, body, session, supabase, contentRequest);
+      cancelCommentEdit();
+      setDiscussionRefresh(version => version + 1);
     } catch (updateError) {
       setDiscussionActionError(updateError instanceof Error ? updateError.message : String(updateError));
     } finally {
@@ -607,16 +555,8 @@ export default function Project() {
     setPendingPinId(comment.id);
     setDiscussionActionError('');
     try {
-      const { error: pinError } = await supabase.rpc('set_project_comment_pin', {
-        p_comment_id: comment.id,
-        p_is_pinned: !comment.is_pinned,
-      });
-
-      if (pinError) {
-        setDiscussionActionError(pinError.message);
-      } else {
-        setDiscussionRefresh(version => version + 1);
-      }
+      await setCommentPin(comment, session, supabase, contentRequest);
+      setDiscussionRefresh(version => version + 1);
     } catch (pinError) {
       setDiscussionActionError(pinError instanceof Error ? pinError.message : String(pinError));
     } finally {
@@ -741,20 +681,9 @@ export default function Project() {
         throw new Error(`@${profile.username} is already a contributor.`);
       }
 
-      const { error: inviteError } = await supabase
-        .from('project_notifications')
-        .insert({
-          recipient_id: profile.id,
-          actor_id: currentUserId,
-          project_id: project.id,
-          comment_id: null,
-          notification_type: 'contributor_invite',
-        });
-
-      if (inviteError) {
-        if (inviteError.code === '23505') throw new Error(`@${profile.username} already has a pending invitation.`);
-        throw new Error(inviteError.message);
-      }
+      await contentRequest(`/api/v2/projects/${contentId(project.id)}/invitations`, {
+        method: 'POST', session, body: { recipientId: profile.id },
+      });
       setCollabStatus(`Invitation sent to @${profile.username}.`);
       setContributorUsername('');
       setContributorSuggestions([]);
@@ -820,7 +749,7 @@ export default function Project() {
     const canvasHeight = Number(settingCanvasHeight);
     setSettingSaving(true);
     setSettingError('');
-    
+
     try {
       const savedSettings = await saveProjectSettings(supabase, project, session, {
         title,
@@ -1187,7 +1116,7 @@ export default function Project() {
         isNew={false}
         isPublished={project.is_published}
         identity={{ project, currentUserId, session, profile }}
-        starring={{ toggleStar, starSaving, starred }}
+        starring={{ toggleStar, starSaving, starred, starredSource }}
         voting={{ voted, voteUpProject }}
         flagging={{ setFlagFormIsOpen }}
         subscribing={{ subscribed, handleSubscribe, setSubscribedAuthorId }}

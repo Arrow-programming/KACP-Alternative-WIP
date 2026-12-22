@@ -64,6 +64,8 @@ export default function Workspace({ type, data }) {
     shaderBufferOptions = {},
     setShaderBufferOptions,
     defaultShaderBufferOptions,
+    shaderPaused = false,
+    setShaderPaused,
   } = data;
 
   const editorTheme = useEditorTheme();
@@ -796,6 +798,36 @@ export default function Workspace({ type, data }) {
       <section className="workspace-panel preview-panel" aria-label="Preview">
         <div className="panel-heading">
           <div className="panel-title">{type === 'shader' ? 'Shader preview' : 'Preview'}</div>
+          {type === 'shader' && (
+            <div className="shader-playback-controls">
+              <button
+                type="button"
+                className="shader-control-button"
+                aria-label={shaderPaused ? 'Play shader' : 'Pause shader'}
+                title={shaderPaused ? 'Play shader' : 'Pause shader'}
+                onClick={() => setShaderPaused(paused => !paused)}
+                disabled={!editorReady}
+              >
+                {shaderPaused ? 'Play' : 'Pause'}
+              </button>
+              <button
+                type="button"
+                className="shader-control-button"
+                aria-label="Reset shader without recompiling"
+                title="Reset animation and buffers without recompiling"
+                onClick={() => {
+                  try {
+                    previewRef.current?.resetShader();
+                  } catch (error) {
+                    setSaveProjectError(error instanceof Error ? error.message : String(error));
+                  }
+                }}
+                disabled={!editorReady}
+              >
+                Reset
+              </button>
+            </div>
+          )}
           {type === 'html' && (
             <FullscreenButton
               onClick={() => {
@@ -820,6 +852,7 @@ export default function Workspace({ type, data }) {
             viewportWidth={canvasWidth}
             viewportHeight={canvasHeight}
             shaderBufferOptions={type === 'shader' ? shaderBufferOptions : undefined}
+            shaderPaused={type === 'shader' ? shaderPaused : false}
           />
         </div>
       </section>

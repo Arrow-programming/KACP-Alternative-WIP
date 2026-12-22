@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RoleBadges from '../components/RoleBadges';
-import { supabase } from '../lib/supabase';
+import { contentRequest } from '../lib/content-api';
 
 const PAGE_SIZE = 12;
-
-// Contest programs are the ones whose title starts with this prefix
-const CONTEST_PREFIX = 'contest:';
 
 const sortTabs = [
   {id: "hot", label: "Hot"},
@@ -14,95 +11,12 @@ const sortTabs = [
   {id: "votes", label: "Popular"}
 ]
 
-// Escape characters that are special inside a LIKE pattern
-function escapeLike(text) {
-  return text.replace(/[\\%_]/g, '\\$&');
-}
-
-function isDate(str) {
-  return (/^\d{4}-\d{2}-\d{2}$/.test(str));
-}
-
-// Searching, filtering, sorting and paging all happen in the database, so the
-// site can show every published program instead of only the first batch.
 function fetchProjectsPage({ page, term, searchType, category, sort, range, rangeStart, rangeEnd }) {
-  const byAuthor = searchType === 'author' && term !== '';
-  let query = supabase.from('projects')
-    .select(
-      `id,title,created_at,language,vote_count,code,tags,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
-      { count: 'exact' }
-    )
-    .eq('is_published', true);
-  
-  if (category === 'contests') query = query.ilike('title', `${CONTEST_PREFIX}%`);
-  if (category === 'regular') query = query.not('title', 'ilike', `${CONTEST_PREFIX}%`);
-
-  if (range !== 'none') {
-    if (range === 'date') {
-      if (isDate(rangeStart)) {
-        const minDate = new Date(rangeStart).toISOString();
-        query = query.gte('created_at', minDate);
-      }
-      if (isDate(rangeEnd)) {
-        const maxExclusive = new Date(rangeEnd);
-        maxExclusive.setUTCDate(maxExclusive.getUTCDate() + 1);
-        query = query.lt('created_at', maxExclusive.toISOString());
-      }
-    } else if (range === 'age') {
-      const millis = {
-        'minute' : 60 * 1000,
-        'hour' : 3600 * 1000,
-        'day' : 24 * 3600 * 1000,
-        'week' : 7 * 24 * 3600 * 1000,
-        'month' : 30 * 24 * 3600 * 1000,
-        'year' : 365 * 24 * 3600 * 1000
-      }[rangeStart] ?? (60 * 1000)
-      const deltaTime = Date.now() - millis,
-            isoString = new Date(deltaTime).toISOString()
-      query = query.gte('created_at', isoString);
-    } else if (range === 'votes') {
-      if (rangeStart) {
-        query = query.gte('vote_count', +rangeStart);
-      }
-      if (rangeEnd) {
-        query = query.lte('vote_count', +rangeEnd);
-      }
-    }
-  }
-  if (term) {
-    const pattern = `%${escapeLike(term)}%`;
-
-    switch (searchType) {
-      case 'project':
-        query = query.ilike('title', pattern);
-        break;
-      case 'author':
-        query = query.ilike('profiles.username', pattern);
-        break;
-      case 'tag':
-        query = query.ilike('tags', pattern);
-        break;
-    }
-  }
-
-  if (sort === 'hot') {
-    query = query.order('hot_score', { ascending: false }).order('created_at', { ascending: false });
-  } else if (sort === 'votes') {
-    query = query.order('vote_count', { ascending: false }).order('created_at', { ascending: false });
-  } else if (sort === 'oldest') {
-    query = query.order('created_at', { ascending: true });
-  } else if (sort === 'title') {
-    query = query.order('title', { ascending: true });
-  } else {
-    query = query.order('created_at', { ascending: false }); // recent
-  }
-
-  const from = (page - 1) * PAGE_SIZE;
-  return query
-    .order('id', { ascending: true }) // tie-breaker so pages never reshuffle
-    .range(from, from + PAGE_SIZE - 1);
+  const query = new URLSearchParams({ page, term, searchType, category, sort, range, rangeStart, rangeEnd });
+  return contentRequest(`/api/v2/discovery/projects?${query}`)
+    .then(({ items, total }) => ({ data: items, count: total, error: null }))
+    .catch(error => ({ data: null, count: 0, error }));
 }
-
 function DateRange({ rangeStart, rangeEnd, onStartChange, onEndChange }) {
   return (
     <>
@@ -210,25 +124,21 @@ export default function Home() {
     const requestId = ++latestRequest.current;
     const filters = { page, term, searchType, category, sort, range, rangeStart, rangeEnd };
 
-    fetchProjectsPage(filters).then(async result => {
-      // If the "hot" SQL hasn't been run yet, fall back to newest-first instead of breaking the page
-      if (result.error && sort === 'hot' && result.error.code === '42703') {
-        result = await fetchProjectsPage({ ...filters, sort: 'recent' });
-      }
+    fetchProjectsPage(filters).then(result => {
       if (requestId !== latestRequest.current) return; // a newer request replaced this one
 
       const { data, count, error: queryError } = result;
 
       if (queryError) {
-        // Asked for a page past the end (rows were removed): go back to page 1
-        if (queryError.code === 'PGRST103' && page > 1) {
-          setPage(1);
-          return;
-        }
         setError(queryError.message);
         setProjects([]);
         setTotal(0);
       } else {
+        const lastPage = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
         setError('');
         setProjects(data ?? []);
         setTotal(count ?? 0);

@@ -532,8 +532,12 @@
 }
 
 .comment-vote:disabled {
-  cursor: wait;
+  cursor: not-allowed;
   opacity: .6;
+}
+
+.comment-vote.comment-vote-wait:disabled {
+  cursor: wait;
 }
 
 .comment-vote-total {

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
 import { useAuth, signIn } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+import { contentId, contentRequest } from '../lib/content-api'
 import pencilIcon from '../assets/pencil.png'
 import { avatarOptions, avatarUnlocks, isAvatarUnlocked, unlockHint } from '../lib/avatars'
 
@@ -90,17 +91,10 @@ async function loadUnlockStats(userId) {
   if (authError) throw authError;
   const saved = auth.user.user_metadata?.unlocked_avatars ?? [];
 
-  const { data: projects, error } = await supabase.from('projects')
-    .select('vote_count,profiles(id)')
-    .eq('is_published', true)
-    .order('hot_score', { ascending: false })
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: true })
-    .limit(4);
-  if (error) throw error;
+  const { items: projects } = await contentRequest('/api/v2/discovery/projects?page=1&sort=hot');
 
   const comments = await loadCommentStats(userId);
-  const stats = { userId, createdAt: auth.user.created_at, projects, comments };
+  const stats = { userId, createdAt: auth.user.created_at, projects: projects.slice(0, 4), comments };
 
   const earned = Object.keys(avatarUnlocks).filter(id => isEarned(avatarUnlocks[id], stats));
   const unlocked = [...new Set([...saved, ...earned])];
@@ -201,10 +195,11 @@ export default function EditProfile() {
       }
 
       try {
-        const { data, error: queryError } = await supabase.from('profiles')
-          .select('username,bio,avatar_url')
-          .eq('id', session.user.id)
-          .maybeSingle();
+        const [{ data, error: queryError }, savedContent] = await Promise.all([
+          supabase.from('profiles').select('username,bio,avatar_url')
+            .eq('id', session.user.id).maybeSingle(),
+          contentRequest(`/api/v2/profiles/${contentId(session.user.id)}/content`, { session }),
+        ]);
 
         if (!active) return;
         if (queryError) {
@@ -217,7 +212,7 @@ export default function EditProfile() {
           setError('');
           setProfile({
             username: data.username ?? '',
-            bio: data.bio ?? '',
+            bio: savedContent.hasContent ? savedContent.bio : data.bio ?? '',
             avatar_url: data.avatar_url ?? defaultAvatar,
           });
         }
@@ -267,7 +262,6 @@ export default function EditProfile() {
         const { data, error: updateError } = await supabase.from('profiles')
           .update({
             username,
-            bio: profile.bio.trim(),
             avatar_url: profile.avatar_url,
           })
           .eq('id', session.user.id)
@@ -281,6 +275,9 @@ export default function EditProfile() {
         } else if (!data) {
           setError('Profile not updated.');
         } else {
+          await contentRequest('/api/v2/me/profile-content', {
+            method: 'PUT', session, body: { bio: profile.bio.trim() },
+          });
           setProfile(current => ({ ...current, username }));
           setSaved(true);
           refreshProfile();

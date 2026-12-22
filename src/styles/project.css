@@ -303,6 +303,34 @@
   margin: 0;
 }
 
+.shader-playback-controls {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.shader-control-button {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.shader-control-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.shader-control-button:disabled {
+  cursor: not-allowed;
+  opacity: .6;
+}
+
 .shader-guide-backdrop {
   position: fixed;
   inset: 0;

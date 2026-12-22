@@ -36,6 +36,7 @@ const SandboxPreview = forwardRef(function SandboxPreview(
     projectId,
     viewerId,
     shaderBufferOptions,
+    shaderPaused = false,
   },
   ref,
 ) {
@@ -196,8 +197,8 @@ window.addEventListener('message', async event => {
   const [previewDoc, setPreviewDoc] = useState(doc);
 
   useLayoutEffect(() => {
-    setPreviewDoc(doc);
-  }, [doc]);
+    if (!shaderPaused) setPreviewDoc(doc);
+  }, [doc, shaderPaused]);
 
   useEffect(() => {
     const frame = previewFrameRef.current;
@@ -206,11 +207,12 @@ window.addEventListener('message', async event => {
       const target = frame.contentWindow;
       if (!target) return;
       target.postMessage({ type: 'kacl:shader-buffer-options', options: shaderBufferOptions }, '*');
+      target.postMessage({ type: 'kacl:shader-playback', paused: shaderPaused }, '*');
     };
     frame.addEventListener('load', syncShaderState);
     syncShaderState();
     return () => frame.removeEventListener('load', syncShaderState);
-  }, [doc, shaderBufferOptions]);
+  }, [doc, shaderBufferOptions, shaderPaused]);
 
   useImperativeHandle(ref, () => ({
     openInNewPage() {

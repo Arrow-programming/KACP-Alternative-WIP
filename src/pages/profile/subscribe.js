@@ -1,4 +1,6 @@
 
+import { contentId, contentRequest } from '../../lib/content-api';
+
 export default async function handleSubscribe (session, profile, supabase, setSubscribers, setSubscribed) {
 	if (!session) {
 		alert('You must be logged in to subscribe.')
@@ -11,20 +13,13 @@ export default async function handleSubscribe (session, profile, supabase, setSu
 	}
 
 	try {
-		const { data, error: subscribeError } = await supabase.rpc('subscribe_to_profile', {
-			subscriber_id: session.user.id,
-			profile_id: profile.id
-		})
-		if (subscribeError) {
-			// Not setError(): that would replace the whole profile page with the error
-			alert(subscribeError.message)
-			return
-		}
-
-		setSubscribers(data.subscriber_count)
-		setSubscribed(data.is_subscribed)
+		const result = await contentRequest(`/api/v2/profiles/${contentId(profile.id)}/subscription`, {
+			method: 'PUT', session,
+		});
+		setSubscribers(result.subscriberCount)
+		setSubscribed(result.viewerSubscribed)
 	} catch (e) {
-		console.log(e);
-		alert('Failed to subscribe.')
+		console.error('Subscription failed:', e);
+		alert(`Failed to subscribe: ${e instanceof Error ? e.message : 'Please try again.'}`)
 	}
 }
