@@ -261,7 +261,7 @@ export default function Home() {
   return (
     <main className="home-page">
         <section className="project-list-section">
-          {toggled && <div>
+          {toggled && <div className="filter-search-main">
             <div className="filter-search ">
               <span className='title'>Search & Filter</span>
               <input
