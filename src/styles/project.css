@@ -864,6 +864,12 @@
 .project-reload-action {
   cursor: pointer;
 }
+.project-reload-action:hover:not(:disabled) {
+  border-color: var(--muted);
+  background: var(--surface-hover);
+  box-shadow: 0 2px 5px var(--shadow);
+  transform: translateY(-1px);
+}
 
 .project-reload-action svg {
   width: 18px;
