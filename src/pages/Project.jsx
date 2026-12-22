@@ -15,7 +15,6 @@ import {
   MIN_CANVAS_DIMENSION,
   MAX_CANVAS_DIMENSION,
 } from '../lib/canvasDimensions';
-import SubscribeButton from './profile/buttons/SubscribeButton';
 import handleSubscribe from './profile/subscribe';
 
 const discussionTabs = [
@@ -801,6 +800,8 @@ export default function Project() {
       setSettingError(`Canvas width and height must be whole numbers from ${MIN_CANVAS_DIMENSION} to ${MAX_CANVAS_DIMENSION}px.`);
       return;
     }
+
+    if (!settingPublished && projectTab === "discussion") setProjectTab("documentation");
 
     const title = settingTitle.trim() || project.title;
     const canvasWidth = Number(settingCanvasWidth);

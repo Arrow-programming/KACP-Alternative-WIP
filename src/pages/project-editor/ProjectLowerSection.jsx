@@ -4,6 +4,7 @@ import CommentThread from '../../components/CommentThread';
 import FlagButton from '../../components/FlagButton';
 import Guidelines from '../../components/Guidelines';
 import { supabase } from '../../lib/supabase';
+import SubscribeButton from '../profile/buttons/SubscribeButton';
 
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
