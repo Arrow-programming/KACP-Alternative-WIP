@@ -85,7 +85,7 @@ const ModCenter = () => {
     const [reports, setReports] = useState([]);
     const [targets, setTargets] = useState([]); // Reported users, programs, or comments
     const [error, setError] = useState("");
-    const [resolveFormOpen, setResolveFormOpen] = useState(false);
+    const [resolveFormOpen, setResolveFormOpen] = useState(true);
     const [selectedReportIndex, setSelectedReportIndex] = useState(0);
 
     useEffect(() => {
@@ -138,16 +138,16 @@ const ModCenter = () => {
         <main className='mod-center'>
             <h1>Mod Center</h1>
             <h2>Project Reports</h2>
-            {error && <p style={{ color: "red" }}>{error.message ?? String(error)}</p>}
+            {error && <p style={{ color: "red" }}>{error}</p>}
             <div className='reports-wrapper'>
                 {reports.map((report, index) => {
                     const reporterProfile = report.profiles;
-                    const target = targets[index]?.[0];
+                    const target = targets[index][0];
                     return (
                         <div key={report.id} className='report-log'>
                             <div className='report-log-title'>
                                 <ProfileAvatar avatarUrl={reporterProfile.avatar_url} />
-                                <h3>{reporterProfile.username} reported on {report.target_type} <a target='_blank' href={`${import.meta.env.BASE_URL}app/#/project/${target?.id}`}>{target?.title}</a></h3>
+                                <h3>{reporterProfile.username} reported on {report.target_type} <a target='_blank' href={`${import.meta.env.BASE_URL}app/#/project/${target.id}`}>{target.title}</a></h3>
                             </div>
                             <h4>Reason: <span style={{ color: "var(--dark-primary", fontWeight: "normal" }}>{report.reason}</span></h4>
                             <p><span style={{ fontWeight: "bold" }}>Additional Info</span>: {report.notes ?? "None provided"}</p>
@@ -167,7 +167,7 @@ const ModCenter = () => {
             {resolveFormOpen && 
                 reports.length > 0 && 
                 targets.length > 0 && 
-                <ResolveForm report={reports[selectedReportIndex]} target={targets[selectedReportIndex]?.[0] ?? {}} index={selectedReportIndex} setResolveFormOpen={setResolveFormOpen} />}
+                <ResolveForm report={reports[selectedReportIndex]} target={targets[selectedReportIndex][0]} index={selectedReportIndex} setResolveFormOpen={setResolveFormOpen} />}
         </main>
     );
 };
