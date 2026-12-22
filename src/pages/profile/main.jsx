@@ -108,6 +108,7 @@ export default function Profile() {
           key={profile.id}
           profile={profile}
           initialPosts={profile.profilePosts}
+          initialHasMore={profile.profilePostsHasMore}
           isOwnProfile={isOwnProfile}
         />
 

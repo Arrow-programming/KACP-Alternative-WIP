@@ -61,7 +61,7 @@ export default function Notifications() {
 
         const rows = data ?? [];
         const actorIds = [...new Set(rows.map(item => item.actor_id))];
-        const projectIds = [...new Set(rows.map(item => item.project_id))];
+        const projectIds = [...new Set(rows.map(item => item.project_id).filter(Boolean))];
         const commentIds = [...new Set(rows.map(item => item.comment_id).filter(Boolean))];
         const profilePostIds = [...new Set(rows.map(item => item.profile_post_id).filter(Boolean))];
         const [actorsResult, projectsResult, commentsResult, profilePostsResult] = await Promise.all([

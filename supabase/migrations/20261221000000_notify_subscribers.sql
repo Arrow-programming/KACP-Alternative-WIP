@@ -4,7 +4,9 @@ alter table public.project_notifications
   drop constraint if exists project_notifications_notification_type_check;
 alter table public.project_notifications
   add constraint project_notifications_notification_type_check
-  check (notification_type in ('comment', 'reply', 'mention', 'contributor_invite', 'new_program'));
+  check (notification_type in (
+    'comment', 'reply', 'mention', 'contributor_invite', 'new_program', 'profile_post'
+  ));
 
 -- unpublishing and republishing won't notify twice
 create unique index if not exists project_notifications_new_program_idx

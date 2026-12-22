@@ -100,9 +100,12 @@
 .profile-update-list {
   display: grid;
   gap: 12px;
+  max-height: 420px;
+  overflow-y: auto;
   margin: 0;
-  padding: 0;
+  padding: 0 6px 0 0;
   list-style: none;
+  overscroll-behavior: contain;
 }
 
 .profile-update {
@@ -128,9 +131,34 @@
   font-size: 12px;
 }
 
-.profile-update time {
-  display: block;
+.profile-update-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   margin-top: 9px;
+}
+
+.profile-update-delete,
+.profile-update-load-more {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.profile-update-delete:disabled,
+.profile-update-load-more:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+.profile-update-load-more {
+  margin-top: 12px;
+  padding: 7px 0;
 }
 
 .profile-update-form {
