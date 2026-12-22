@@ -2,7 +2,7 @@
 
 This guide describes the routes implemented by the current V2 API service. The base URL is `https://storage.clovercode.org`. All paths below are relative to that URL.
 
-The deployed website still uses the V1-compatible project storage routes. V2 serves those routes on the same host while the website is moved to V2 calls. The website's current image upload uses a Supabase Edge Function and signed object-store URL; it has not switched to the V2 image routes. The V2 community routes are available on the backend, but the deployed website has not switched its social reads and writes from Supabase. Existing Supabase data is not automatically copied into the V2 record tables.
+The website uses V1-compatible project code routes and V2 image and community routes. Existing Supabase social data remains readable during migration; it is not automatically copied into V2 record tables.
 
 ## Authentication and request conventions
 
@@ -22,6 +22,12 @@ Errors from V2 routes have this form:
 ```
 
 Handle status codes rather than matching message text: `400` invalid request, `401` missing or invalid token, `403` forbidden, `404` missing or hidden resource, `405` disabled or unsupported method, `409` conflict, `411` missing length, `412` stale revision, `413` size or quota exceeded, and `503` unavailable dependency. An operator can change limits and disable methods without restarting the API.
+
+## Project discovery and vote counts
+
+`GET /api/v2/discovery/projects?page=1&sort=hot&term=&searchType=project&category=all` returns `{items,total}` with 12 published projects per page. `sort` is `hot`, `recent`, `votes`, `oldest`, or `title`; `searchType` is `project`, `author`, or `tag`; `category` is `all`, `regular`, or `contests`. Search and sorting are applied before paging. Each project's `vote_count` combines the older Supabase count with V2 votes, including in the hot score.
+
+For project cards already selected through Supabase, `GET /api/v2/projects/vote-additions?ids={commaSeparatedProjectIds}` returns `{additions:{projectId:count}}`. Add each returned count to that project's Supabase `vote_count`. The request accepts up to 100 IDs. Both routes are public and return `Cache-Control: no-store`.
 
 ## Project code
 

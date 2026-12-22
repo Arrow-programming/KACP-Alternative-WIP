@@ -10,6 +10,7 @@ let saveProgram;
 let storage;
 let saveProjectSettings;
 let signedImageUpload;
+let withCurrentVoteCounts;
 let testEnvDir;
 
 async function withFetch(fetchImplementation, callback) {
@@ -34,11 +35,30 @@ before(async () => {
   storage = await vite.ssrLoadModule('/src/lib/project-storage.js');
   ({ saveProjectSettings } = await vite.ssrLoadModule('/src/lib/projectSettings.js'));
   signedImageUpload = await vite.ssrLoadModule('/src/lib/signedImageUpload.js');
+  ({ withCurrentVoteCounts } = await vite.ssrLoadModule('/src/lib/content-api.js'));
 });
 
 after(async () => {
   await vite?.close();
   if (testEnvDir) await rm(testEnvDir, { recursive: true, force: true });
+});
+
+test('profile project counts include V2 votes without exposing unpublished projects', async () => {
+  const publicId = '11111111-1111-4111-8111-111111111111';
+  const draftId = '22222222-2222-4222-8222-222222222222';
+  const requests = [];
+  const result = await withFetch(async url => {
+    requests.push(url);
+    return { ok: true, status: 200, json: async () => ({ additions: { [publicId]: 2 } }) };
+  }, () => withCurrentVoteCounts([
+    { id: publicId, is_published: true, vote_count: 3 },
+    { id: draftId, is_published: false, vote_count: 0 },
+  ]));
+  assert.equal(result[0].vote_count, 5);
+  assert.equal(result[1].vote_count, 0);
+  assert.equal(requests.length, 1);
+  assert.match(requests[0], /vote-additions/);
+  assert.ok(!requests[0].includes(draftId));
 });
 
 function setup(project, insertError = null) {

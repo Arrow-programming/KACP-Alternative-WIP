@@ -27,6 +27,7 @@ POLICY = Path("/var/lib/seaweedfs-clovercode-v2-stage/api/policy.sqlite")
 SERVICE = "clovercode-v2-api-stage.service"
 API_FILES = (
     "community.py", "bridge.py", "v2.py", "v2_code.py", "v2_content.py",
+    "v2_discovery.py",
     "v2_images.py", "v2_permissions.py", "v2_policy.py", "v2_records.py",
     "v2_social.py", "v2_storage.py",
 )
@@ -142,6 +143,19 @@ def healthy():
     return False
 
 
+def discovery_ready():
+    import urllib.request
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open("http://127.0.0.1:18762/api/v2/discovery/projects?page=1&sort=recent",
+                         timeout=15) as response:
+            body = json.load(response)
+        return (response.status == 200 and isinstance(body.get("items"), list)
+                and isinstance(body.get("total"), int))
+    except (OSError, ValueError, TypeError, AttributeError):
+        return False
+
+
 def apply_kinds():
     if os.geteuid() == 0:
         raise RuntimeError("Kind policy updates must run as the API service account")
@@ -210,8 +224,8 @@ def serve():
                     write_atomic(TARGET / name, content)
                     changed.append(name)
             service("restart")
-            if not healthy():
-                raise RuntimeError("API health check failed after restart")
+            if not healthy() or not discovery_ready():
+                raise RuntimeError("API readiness check failed after restart")
             subprocess.run([
                 "/usr/sbin/runuser", "-u", "community-api", "--",
                 "/usr/bin/python3", "-I", "/usr/local/sbin/clovercode-api-deploy",

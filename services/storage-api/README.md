@@ -44,4 +44,4 @@ python -m unittest discover -s services/storage-api/tests -v
 python -m compileall -q services/storage-api
 ```
 
-These checks exercise route composition, JWT verification, path validation, user separation, live policy changes, and the signed image compatibility path. They do not establish full production parity. Signed-in permission tests and the final proxy switch remain separate cutover gates. Historical Supabase social rows remain available through read-only website fallback until backfill. The project vote count projection used by the existing discovery view is not implemented yet.
+These checks exercise route composition, JWT verification, path validation, user separation, live policy changes, discovery ordering, and the signed image compatibility path. They do not establish full production parity. Signed-in social permission tests remain a cutover gate. Historical Supabase social rows remain available through read-only website fallback until backfill.

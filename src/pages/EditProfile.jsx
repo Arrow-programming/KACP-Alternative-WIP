@@ -91,17 +91,10 @@ async function loadUnlockStats(userId) {
   if (authError) throw authError;
   const saved = auth.user.user_metadata?.unlocked_avatars ?? [];
 
-  const { data: projects, error } = await supabase.from('projects')
-    .select('vote_count,profiles(id)')
-    .eq('is_published', true)
-    .order('hot_score', { ascending: false })
-    .order('created_at', { ascending: false })
-    .order('id', { ascending: true })
-    .limit(4);
-  if (error) throw error;
+  const { items: projects } = await contentRequest('/api/v2/discovery/projects?page=1&sort=hot');
 
   const comments = await loadCommentStats(userId);
-  const stats = { userId, createdAt: auth.user.created_at, projects, comments };
+  const stats = { userId, createdAt: auth.user.created_at, projects: projects.slice(0, 4), comments };
 
   const earned = Object.keys(avatarUnlocks).filter(id => isEarned(avatarUnlocks[id], stats));
   const unlocked = [...new Set([...saved, ...earned])];

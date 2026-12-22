@@ -16,6 +16,9 @@
       "name": "Storage"
     },
     {
+      "name": "Discovery"
+    },
+    {
       "name": "Code"
     },
     {
@@ -47,6 +50,41 @@
     }
   ],
   "paths": {
+    "/api/v2/discovery/projects": {
+      "get": {
+        "operationId": "discoverProjects",
+        "tags": ["Discovery"],
+        "summary": "Search and page published projects using total legacy and V2 votes",
+        "security": [{}],
+        "parameters": [
+          {"name": "page", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 10000, "default": 1}},
+          {"name": "term", "in": "query", "schema": {"type": "string", "maxLength": 100}},
+          {"name": "searchType", "in": "query", "schema": {"type": "string", "enum": ["project", "author", "tag"], "default": "project"}},
+          {"name": "category", "in": "query", "schema": {"type": "string", "enum": ["all", "regular", "contests"], "default": "all"}},
+          {"name": "sort", "in": "query", "schema": {"type": "string", "enum": ["hot", "recent", "votes", "oldest", "title"], "default": "hot"}}
+        ],
+        "responses": {
+          "200": {"description": "Published project page", "content": {"application/json": {"schema": {"type": "object", "required": ["items", "total"], "properties": {"items": {"type": "array", "items": {"type": "object"}}, "total": {"type": "integer"}}}}}},
+          "400": {"$ref": "#/components/responses/Error400"},
+          "503": {"$ref": "#/components/responses/Error503"}
+        }
+      }
+    },
+    "/api/v2/projects/vote-additions": {
+      "get": {
+        "operationId": "getProjectVoteAdditions",
+        "tags": ["Discovery", "Votes"],
+        "summary": "Get V2 vote increments for up to 100 project IDs",
+        "security": [{}],
+        "parameters": [
+          {"name": "ids", "in": "query", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "V2 vote increments keyed by project ID", "content": {"application/json": {"schema": {"type": "object", "required": ["additions"], "properties": {"additions": {"type": "object", "additionalProperties": {"type": "integer"}}}}}}},
+          "400": {"$ref": "#/components/responses/Error400"}
+        }
+      }
+    },
     "/api/v2/content/{kind}": {
       "parameters": [
         {"name": "kind", "in": "path", "required": true, "schema": {"type": "string"}}

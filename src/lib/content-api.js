@@ -27,6 +27,20 @@ export async function contentRequest(path, { method = 'GET', body, session, sign
 
 export const contentId = value => encodeURIComponent(value);
 
+export async function withCurrentVoteCounts(projects) {
+  const ids = [...new Set(projects.filter(project => project.is_published !== false)
+    .map(project => project.id))];
+  if (ids.length === 0) return projects;
+  const additions = {};
+  for (let start = 0; start < ids.length; start += 100) {
+    const batch = ids.slice(start, start + 100);
+    const result = await contentRequest(`/api/v2/projects/vote-additions?ids=${batch.join(',')}`);
+    Object.assign(additions, result.additions);
+  }
+  return projects.map(project => ({ ...project,
+    vote_count: (project.vote_count ?? 0) + (additions[project.id] ?? 0) }));
+}
+
 export async function allUnreadCount(userId, session) {
   const { supabase } = await import('./supabase');
   const [legacy, fresh] = await Promise.all([

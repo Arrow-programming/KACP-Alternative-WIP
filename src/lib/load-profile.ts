@@ -1,4 +1,4 @@
-import { contentId, contentPages, contentRequest } from './content-api';
+import { contentId, contentPages, contentRequest, withCurrentVoteCounts } from './content-api';
 
 interface res {
 	success: boolean,
@@ -44,11 +44,11 @@ function getProjects (profileData, id, session, supabase) {
 	query = query.order('created_at', { ascending: false });
 
 	return query
-		.then(( { data: projectData, error: projectError } ) => {
+		.then(async ( { data: projectData, error: projectError } ) => {
 			if (projectError) return Promise.reject(getErrors([projectError.message]));
 			if (!projectData) return Promise.reject(getErrors(["Could not find projects."]))
 
-			profileData.projectData = projectData
+			profileData.projectData = await withCurrentVoteCounts(projectData)
 			
 			return profileData;
 		})
@@ -91,7 +91,7 @@ async function getStarredProjects (profileData, id, session, supabase) {
 		.select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
 		.in('id', ids).eq('is_published', true);
 	if (error) throw getErrors([error.message]);
-	profileData.favoriteProjects = data ?? [];
+	profileData.favoriteProjects = await withCurrentVoteCounts(data ?? []);
 	return profileData;
 }
 
@@ -122,10 +122,10 @@ function getContributingProjects (profileData, id, session, supabase) {
 				contributedQuery = contributedQuery.eq('is_published', true);
 			}
 
-			return contributedQuery.then(({ data: contributedProjects, error: contributedProjectsError }) => {
+			return contributedQuery.then(async ({ data: contributedProjects, error: contributedProjectsError }) => {
 				if (contributedProjectsError) return Promise.reject(getErrors([contributedProjectsError.message]));
 
-				profileData.contributingProjects = contributedProjects;
+				profileData.contributingProjects = await withCurrentVoteCounts(contributedProjects ?? []);
 				return profileData;
 			})
 		})
