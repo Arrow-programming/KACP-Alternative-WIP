@@ -833,9 +833,11 @@ export default function Workspace({ type, data }) {
           {type === 'html' && (
             <FullscreenButton
               onClick={() => {
-                void previewRef.current?.enterFullscreen().catch(error => {
-                  setSaveProjectError(error instanceof Error ? error.message : 'Could not open full screen.');
-                });
+                try {
+                  previewRef.current?.openInNewPage();
+                } catch (error) {
+                  setSaveProjectError(error instanceof Error ? error.message : 'Could not open the preview in a new page.');
+                }
               }}
               disabled={!editorReady}
             />
