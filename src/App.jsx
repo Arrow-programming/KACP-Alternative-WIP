@@ -26,7 +26,7 @@ export function useProfileStatus(userId) {
         if (!userId) return () => { active = false; };
 
         supabase.from('profiles')
-            .select('id,username,bio,avatar_url,project_moderators(role)')
+            .select('id,username,bio,avatar_url,standing,project_moderators(role)')
             .eq('id', userId)
             .maybeSingle()
             .then(({ data, error }) => {
@@ -37,6 +37,7 @@ export function useProfileStatus(userId) {
                         bio: data?.bio ?? '',
                         avatarUrl: data?.avatar_url ?? '',
                         avatar_url: data?.avatar_url ?? '',
+                        standing: data?.standing ?? null,
                         project_moderators: data?.project_moderators ?? [],
                         error: error?.message ?? ''
                     });
@@ -50,6 +51,7 @@ export function useProfileStatus(userId) {
                         bio: '',
                         avatarUrl: '',
                         avatar_url: '',
+                        standing: null,
                         project_moderators: [],
                         error: error instanceof Error ? error.message : String(error)
                     });
