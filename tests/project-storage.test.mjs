@@ -11,6 +11,7 @@ let storage;
 let saveProjectSettings;
 let signedImageUpload;
 let withCurrentVoteCounts;
+let loadProfile;
 let testEnvDir;
 
 async function withFetch(fetchImplementation, callback) {
@@ -36,6 +37,7 @@ before(async () => {
   ({ saveProjectSettings } = await vite.ssrLoadModule('/src/lib/projectSettings.js'));
   signedImageUpload = await vite.ssrLoadModule('/src/lib/signedImageUpload.js');
   ({ withCurrentVoteCounts } = await vite.ssrLoadModule('/src/lib/content-api.js'));
+  ({ default: loadProfile } = await vite.ssrLoadModule('/src/lib/load-profile.ts'));
 });
 
 after(async () => {
@@ -59,6 +61,35 @@ test('profile project counts include V2 votes without exposing unpublished proje
   assert.equal(requests.length, 1);
   assert.match(requests[0], /vote-additions/);
   assert.ok(!requests[0].includes(draftId));
+});
+
+test('profile remains readable while V2 profile lookups are unavailable', async () => {
+  const profileId = '33333333-3333-4333-8333-333333333333';
+  const profile = { id: profileId, username: 'Creator', bio: 'Existing bio' };
+  const supabase = {
+    from(table) {
+      const query = {
+        select() { return query; },
+        eq() { return query; },
+        order() { return query; },
+        range() { return query; },
+        maybeSingle: async () => ({ data: profile, error: null }),
+        then(resolve) {
+          return Promise.resolve({ data: [], error: null }).then(resolve);
+        },
+      };
+      assert.ok(['profiles', 'profile_posts', 'projects', 'project_contributors'].includes(table));
+      return query;
+    },
+  };
+  const result = await withFetch(async () => ({
+    ok: false, status: 503,
+    json: async () => ({ error: { message: 'Permission lookup unavailable' } }),
+  }), () => loadProfile(profileId, null, supabase));
+  assert.equal(result.username, 'Creator');
+  assert.equal(result.bio, 'Existing bio');
+  assert.equal(result.subscribers, null);
+  assert.equal(result.subscribed, null);
 });
 
 function setup(project, insertError = null) {

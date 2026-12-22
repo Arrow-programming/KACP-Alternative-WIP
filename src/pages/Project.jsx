@@ -348,13 +348,15 @@ export default function Project() {
     // `voted` / `starred` are derived with currentUserId && projectId, so nothing to reset when signed out.
     if (!projectId || !currentUserId) return;
     let active = true;
-    contentRequest(`/api/v2/projects/${contentId(projectId)}/vote`, { session })
-      .then(data => {
-        if (!active) return;
-        setVotedProjectId(data.viewerVoted ? projectId : null);
-        setProject(current => current?.id === projectId
-          ? { ...current, vote_count: data.count } : current);
-      }).catch(() => {});
+    if (project.is_published) {
+      contentRequest(`/api/v2/projects/${contentId(projectId)}/vote`, { session })
+        .then(data => {
+          if (!active) return;
+          setVotedProjectId(data.viewerVoted ? projectId : null);
+          setProject(current => current?.id === projectId
+            ? { ...current, vote_count: data.count } : current);
+        }).catch(() => {});
+    }
 
     Promise.all([
       supabase.from('project_favorites').select('project_id')
@@ -366,7 +368,7 @@ export default function Project() {
       setStarredSource(old.data ? 'legacy' : fresh.viewerFavorite ? 'v2' : null);
     }).catch(() => {});
     return () => { active = false; };
-  }, [projectId, currentUserId, session]);
+  }, [projectId, currentUserId, session, project?.is_published]);
   useEffect(() => {
     if (!authorId || !currentUserId) return;
     let active = true;

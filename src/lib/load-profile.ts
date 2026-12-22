@@ -22,6 +22,11 @@ function getSubscribers (profileData, id, session, supabase) {
 
 			return profileData;
 		})
+		.catch(() => {
+			profileData.subscribers = null;
+			profileData.subscribed = null;
+			return profileData;
+		});
 }
 
 function getProfileContent (profileData, id, session) {
@@ -29,7 +34,8 @@ function getProfileContent (profileData, id, session) {
 		.then(content => {
 			if (content.hasContent) profileData.bio = content.bio;
 			return profileData;
-		});
+		})
+		.catch(() => profileData);
 }
 
 function getProjects (profileData, id, session, supabase) {
