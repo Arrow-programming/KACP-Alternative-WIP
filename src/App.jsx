@@ -3,6 +3,7 @@ import { HashRouter, Routes, Route, Link, useLocation, useNavigate } from 'react
 import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from './lib/supabase';
+import { allUnreadCount } from './lib/content-api';
 import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
 import Editor from './pages/Editor';
@@ -87,13 +88,10 @@ function Nav() {
     if (!userId) return () => { active = false; };
 
     function loadUnreadCount() {
-      supabase.from('project_notifications')
-        .select('id', { count: 'exact', head: true })
-        .eq('recipient_id', userId)
-        .is('read_at', null)
-        .then(({ count, error }) => {
+      allUnreadCount(userId, session)
+        .then(count => {
           if (!active) return;
-          setUnreadStatus({ userId, count: count ?? 0, error: error?.message ?? '' });
+          setUnreadStatus({ userId, count, error: '' });
         })
         .catch(error => {
           if (active) {
@@ -113,7 +111,7 @@ function Nav() {
       active = false;
       window.clearInterval(intervalId);
     };
-  }, [userId, location.key]);
+  }, [userId, session, location.key]);
 
   useEffect(() => {
     if (!newMenuOpen) return undefined;

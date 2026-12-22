@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
 import { useAuth, signIn } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+import { contentId, contentRequest } from '../lib/content-api'
 import pencilIcon from '../assets/pencil.png'
 import { avatarOptions, avatarUnlocks, isAvatarUnlocked, unlockHint } from '../lib/avatars'
 
@@ -201,10 +202,11 @@ export default function EditProfile() {
       }
 
       try {
-        const { data, error: queryError } = await supabase.from('profiles')
-          .select('username,bio,avatar_url')
-          .eq('id', session.user.id)
-          .maybeSingle();
+        const [{ data, error: queryError }, savedContent] = await Promise.all([
+          supabase.from('profiles').select('username,bio,avatar_url')
+            .eq('id', session.user.id).maybeSingle(),
+          contentRequest(`/api/v2/profiles/${contentId(session.user.id)}/content`, { session }),
+        ]);
 
         if (!active) return;
         if (queryError) {
@@ -217,7 +219,7 @@ export default function EditProfile() {
           setError('');
           setProfile({
             username: data.username ?? '',
-            bio: data.bio ?? '',
+            bio: savedContent.hasContent ? savedContent.bio : data.bio ?? '',
             avatar_url: data.avatar_url ?? defaultAvatar,
           });
         }
@@ -267,7 +269,6 @@ export default function EditProfile() {
         const { data, error: updateError } = await supabase.from('profiles')
           .update({
             username,
-            bio: profile.bio.trim(),
             avatar_url: profile.avatar_url,
           })
           .eq('id', session.user.id)
@@ -281,6 +282,9 @@ export default function EditProfile() {
         } else if (!data) {
           setError('Profile not updated.');
         } else {
+          await contentRequest('/api/v2/me/profile-content', {
+            method: 'PUT', session, body: { bio: profile.bio.trim() },
+          });
           setProfile(current => ({ ...current, username }));
           setSaved(true);
           refreshProfile();

@@ -7,6 +7,9 @@ import { supabase } from "../lib/supabase";
 import { useAuth } from "../lib/AuthContext";
 import useEditorTheme from "../lib/useEditorTheme";
 import Nav from '../components/Nav'
+import { uploadDataUrl } from '../lib/storage';
+import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../lib/project-storage';
+import { contentId, contentRequest } from '../lib/content-api';
 
 const samplePJS = `background(0, 0, 0);
 
@@ -104,20 +107,29 @@ export const EditorPJS = () => {
             if (!thumbnail)
                 throw new Error("Could not capture the project preview.");
 
+            const imageUrl = await uploadDataUrl('thumbnails', thumbnail);
+            const code = { ...previewCode, thumbnail: imageUrl };
+            const id = crypto.randomUUID();
+            await putProjectCode(id, code, session);
             const { data, error } = await supabase
                 .from("projects")
                 .insert({
+                    id,
                     author_id: session.user.id,
                     title,
-                    code: { ...previewCode, thumbnail },
+                    code: storedCodeMetadata(code),
                     is_published: true,
                 })
                 .select()
                 .single();
             if (error) {
+                await deleteProjectCode(id, session).catch(() => {});
                 setSaveError(`Couldn’t save project: ${error.message}`);
                 return;
             }
+            await contentRequest(`/api/v2/projects/${contentId(id)}/notify-published`, {
+                method: 'POST', session, body: {},
+            }).catch(error => console.warn('Subscriber notification pending:', error));
             nav(`/project/${data.id}`);
         } catch (error) {
             setSaveError(

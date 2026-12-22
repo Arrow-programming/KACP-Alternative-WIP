@@ -25,6 +25,8 @@ dist-ssr
 
 # Env
 .env.local
+__pycache__/
+*.py[cod]
 
 # Arrows crap
 supabase/.temp

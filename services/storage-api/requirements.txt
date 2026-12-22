@@ -1,0 +1,2 @@
+# Matches the boto3 version observed on the current host for baseline testing.
+boto3==1.34.46

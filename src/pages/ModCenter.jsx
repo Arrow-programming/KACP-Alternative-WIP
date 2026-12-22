@@ -10,6 +10,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/AuthContext'
 import ProfileAvatar from '../components/ProfileAvatar'
+import { contentId, contentPages, contentRequest } from '../lib/content-api'
 
 const VerificationPopup = ({ action }) => {
     return (
@@ -21,20 +22,6 @@ const VerificationPopup = ({ action }) => {
 
 const ResolveForm = ({ report, target, index, setResolveFormOpen }) => {
     const { session } = useAuth();
-    const resolveReport = async () => {
-        const { error: resolveError } = await supabase.from('reports')
-            .update({ 
-                resolved: true,
-                resolved_by: session.user.id,
-                resolved_at: Date.now(),
-            })
-            .eq('id', report.id);
-        if (error) {
-            console.error(resolveError);
-            return;
-        }
-        console.log("Report resolved successfully!")
-    };
     const hideProgram = async (id) => {
         const { error: hideError } = await supabase.from('projects')
             .update({ is_published: false, updated_at: new Date().toISOString() })
@@ -82,6 +69,7 @@ const ResolveForm = ({ report, target, index, setResolveFormOpen }) => {
 };
 
 const ModCenter = () => {
+    const { session } = useAuth();
     const [reports, setReports] = useState([]);
     const [targets, setTargets] = useState([]); // Reported users, programs, or comments
     const [error, setError] = useState("");
@@ -91,14 +79,23 @@ const ModCenter = () => {
     useEffect(() => {
         const fetchReports = async () => {
             try {
-                const { data, error: fetchError } = await supabase.from("reports")
-                    .select("*, profiles!reports_reporter_id_fkey(*)");
-                if (fetchError) {
-                    setError(fetchError);
-                    console.error(fetchError);
-                    return;
-                }
-                
+                if (!session) return;
+                const [legacy, fresh] = await Promise.all([
+                    supabase.from('reports').select('*, profiles!reports_reporter_id_fkey(*)'),
+                    contentPages('/api/v2/mod/reports', session),
+                ]);
+                if (legacy.error) throw new Error(legacy.error.message);
+                const reporterIds = [...new Set(fresh.map(row => row.reporterId))];
+                const profiles = reporterIds.length ? await supabase.from('profiles')
+                    .select('id,username,avatar_url').in('id', reporterIds) : { data: [], error: null };
+                if (profiles.error) throw new Error(profiles.error.message);
+                const byId = new Map((profiles.data ?? []).map(row => [row.id, row]));
+                const data = [...(legacy.data ?? []).map(row => ({ ...row, source: 'legacy' })),
+                    ...fresh.map(row => ({
+                        id: row.id, reporter_id: row.reporterId, target_type: row.targetType,
+                        target_id: row.targetId, reason: row.reason, notes: row.notes,
+                        status: row.status, profiles: byId.get(row.reporterId) ?? {}, source: 'v2',
+                    }))];
                 const fetchedPrograms = await Promise.all(data.map((report) => fetchProgram(report.target_id)));
                 setTargets(fetchedPrograms)
                 // data.forEach(async (report) => {
@@ -117,7 +114,7 @@ const ModCenter = () => {
             }
         };
         fetchReports()
-    }, []);
+    }, [session]);
 
     const fetchProgram = async (targetId) => {
         try {
@@ -142,12 +139,12 @@ const ModCenter = () => {
             <div className='reports-wrapper'>
                 {reports.map((report, index) => {
                     const reporterProfile = report.profiles;
-                    const target = targets[index][0];
+                    const target = targets[index]?.[0] ?? {};
                     return (
                         <div key={report.id} className='report-log'>
                             <div className='report-log-title'>
-                                <ProfileAvatar avatarUrl={reporterProfile.avatar_url} />
-                                <h3>{reporterProfile.username} reported on {report.target_type} <a target='_blank' href={`${import.meta.env.BASE_URL}app/#/project/${target.id}`}>{target.title}</a></h3>
+                                <ProfileAvatar avatarUrl={reporterProfile?.avatar_url} />
+                                <h3>{reporterProfile?.username ?? 'Member'} reported on {report.target_type} <a target='_blank' href={`${import.meta.env.BASE_URL}app/#/project/${target.id}`}>{target.title}</a></h3>
                             </div>
                             <h4>Reason: <span style={{ color: "var(--dark-primary", fontWeight: "normal" }}>{report.reason}</span></h4>
                             <p><span style={{ fontWeight: "bold" }}>Additional Info</span>: {report.notes ?? "None provided"}</p>

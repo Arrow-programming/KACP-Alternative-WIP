@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import ProfileAvatar from '../components/ProfileAvatar';
 import { useAuth, signIn } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
+import { contentId, contentPages, contentRequest } from '../lib/content-api';
 
 function timeAgo(value) {
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
@@ -52,18 +53,30 @@ export default function Notifications() {
 
     async function loadNotifications() {
       try {
-        const { data, error: queryError } = await supabase.from('project_notifications')
-          .select('id,actor_id,project_id,comment_id,profile_post_id,notification_type,created_at,read_at')
-          .eq('recipient_id', userId)
-          .order('created_at', { ascending: false })
-          .limit(100);
+        const [{ data, error: queryError }, fresh] = await Promise.all([
+          supabase.from('project_notifications')
+            .select('id,actor_id,project_id,comment_id,profile_post_id,notification_type,created_at,read_at')
+            .eq('recipient_id', userId)
+            .order('created_at', { ascending: false }).limit(100),
+          contentPages('/api/v2/me/notifications', session),
+        ]);
         if (queryError) throw new Error(queryError.message);
 
-        const rows = data ?? [];
+        const rows = [...(data ?? []).map(row => ({ ...row, source: 'legacy' })),
+          ...fresh.map(row => ({
+            id: row.id, actor_id: row.actorId, project_id: row.projectId,
+            comment_id: row.commentId, profile_post_id: row.profilePostId,
+            notification_type: row.notificationType, created_at: row.createdAt,
+            read_at: row.readAt, commentExcerpt: row.commentExcerpt,
+            commentCategory: row.commentCategory,
+            profilePostExcerpt: row.profilePostExcerpt, source: 'v2',
+          }))].sort((a, b) => b.created_at.localeCompare(a.created_at));
         const actorIds = [...new Set(rows.map(item => item.actor_id))];
         const projectIds = [...new Set(rows.map(item => item.project_id).filter(Boolean))];
-        const commentIds = [...new Set(rows.map(item => item.comment_id).filter(Boolean))];
-        const profilePostIds = [...new Set(rows.map(item => item.profile_post_id).filter(Boolean))];
+        const commentIds = [...new Set(rows.filter(item => item.source === 'legacy')
+          .map(item => item.comment_id).filter(Boolean))];
+        const profilePostIds = [...new Set(rows.filter(item => item.source === 'legacy')
+          .map(item => item.profile_post_id).filter(Boolean))];
         const [actorsResult, projectsResult, commentsResult, profilePostsResult] = await Promise.all([
           actorIds.length
             ? supabase.from('profiles').select('id,username,avatar_url').in('id', actorIds)
@@ -103,8 +116,12 @@ export default function Notifications() {
           ...item,
           actor: actors.get(item.actor_id),
           project: projects.get(item.project_id),
-          comment: comments.get(item.comment_id),
-          profilePost: profilePosts.get(item.profile_post_id),
+          comment: item.source === 'v2'
+            ? { body: item.commentExcerpt, category: item.commentCategory }
+            : comments.get(item.comment_id),
+          profilePost: item.source === 'v2'
+            ? { body: item.profilePostExcerpt }
+            : profilePosts.get(item.profile_post_id),
         }));
 
         if (!active) return;
@@ -126,7 +143,7 @@ export default function Notifications() {
       active = false;
       window.clearInterval(intervalId);
     };
-  }, [authLoading, userId]);
+  }, [authLoading, userId, session]);
 
   async function openNotification(notification) {
 
@@ -139,12 +156,12 @@ export default function Notifications() {
       return;
     }
 
-    if (!notification.read_at) {
+    if (!notification.read_at && notification.source === 'v2') {
       try {
         const readAt = new Date().toISOString();
-        const { error: updateError } = await supabase.from('project_notifications')
-          .update({ read_at: readAt })
-          .eq('id', notification.id);
+        const { error: updateError } = await contentRequest(`/api/v2/me/notifications/${contentId(notification.id)}/read`, {
+          method: 'PUT', session,
+        }).then(() => ({ error: null })).catch(error => ({ error }));
         if (updateError) {
           setError(`Couldn’t mark notification as read: ${updateError.message}`);
         } else {
@@ -164,29 +181,17 @@ export default function Notifications() {
   }
 
   async function respondToInvite(notification, accept) {
+    if (notification.source !== 'v2') return;
     if (respondingNotificationId) return;
     setRespondingNotificationId(notification.id);
     setError('');
 
     try {
-      if (accept) {
-        const { error: insertError } = await supabase
-          .from('project_contributors')
-          .insert({ project_id: notification.project_id, user_id: userId });
-        if (insertError && insertError.code !== '23505') {
-          throw new Error(insertError.message);
-        }
-        setAcceptedProjectIds(items => [...new Set([...items, notification.project_id])]);
-      }
-
+      await contentRequest(`/api/v2/me/invitations/${contentId(notification.id)}/respond`, {
+        method: 'POST', session, body: { accept },
+      });
+      if (accept) setAcceptedProjectIds(items => [...new Set([...items, notification.project_id])]);
       const readAt = new Date().toISOString();
-      const { error: readError } = await supabase
-        .from('project_notifications')
-        .update({ read_at: readAt })
-        .eq('id', notification.id)
-        .eq('recipient_id', userId);
-      if (readError) throw new Error(readError.message);
-
       setNotifications(items => items.map(item => item.id === notification.id
         ? { ...item, read_at: readAt }
         : item));
@@ -239,20 +244,19 @@ export default function Notifications() {
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7M8 12h12" /></svg>
           </button>
           <h1>Notifications</h1>
-          {notifications.some(item => !item.read_at)
+          {notifications.some(item => item.source === 'v2' && !item.read_at)
             ? (
             <button
               className="notifications-mark-all"
               onClick={async () => {
                 try {
                   const readAt = new Date().toISOString();
-                  const { error: updateError } = await supabase.from('project_notifications')
-                    .update({ read_at: readAt })
-                    .eq('recipient_id', session.user.id)
-                    .neq('notification_type', 'contributor_invite')
-                    .is('read_at', null);
-                  if (updateError) setError(`Couldn’t mark notifications as read: ${updateError.message}`);
-                  else setNotifications(items => items.map(item => ({ ...item, read_at: item.read_at || readAt })));
+                  await contentRequest('/api/v2/me/notifications/mark-read', {
+                    method: 'POST', session, body: { excludeInvites: true },
+                  });
+                  setNotifications(items => items.map(item =>
+                    item.source !== 'v2' || item.notification_type === 'contributor_invite'
+                      ? item : { ...item, read_at: item.read_at || readAt }));
                 } catch (updateError) {
                   setError(`Couldn’t mark notifications as read: ${updateError instanceof Error ? updateError.message : String(updateError)}`);
                 }
@@ -306,7 +310,9 @@ export default function Notifications() {
                     </button>
                     {notification.notification_type === 'contributor_invite' && (
                       <div className="notification-invite-actions">
-                        {!notification.read_at ? (
+                        {notification.source !== 'v2' ? (
+                          <span className="notification-invite-status">Available after migration</span>
+                        ) : !notification.read_at ? (
                           <>
                             <button
                               type="button"

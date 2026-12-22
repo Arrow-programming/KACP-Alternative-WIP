@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { supabase } from '../lib/supabase'
+import { contentRequest } from '../lib/content-api'
 import { useAuth } from '../lib/AuthContext'
 import { useNavigate } from 'react-router-dom'
 
@@ -32,27 +32,15 @@ const FlagForm = ({ program, setFlagFormIsOpen }) => {
         e.preventDefault();
 
         try {
-            const { data, error: submitError } = await supabase.from("reports")
-                .insert([{
-                    reporter_id: session.user.id,
-                    reason: reason !== 'Other' ? reason : customReason,
-                    notes,
-                    status: "unresolved",
-                    target_type: "program",
-                    target_id: program.id,
-                }]);
-            if (submitError){
-                console.error(submitError)
-                setError(submitError);
-            } else {
-                console.log(data);
-                console.log("Successfully submitted report! Thank you!")
-            }
+            await contentRequest('/api/v2/reports', {
+                method: 'POST', session,
+                body: { targetType: 'program', targetId: program.id,
+                    reason: reason !== 'Other' ? reason : customReason, notes },
+            });
+            setFlagFormIsOpen(false);
         } catch (err) {
             console.error(err);
-            setError(err);
-        } finally {
-            setFlagFormIsOpen(false);
+            setError(err.message);
         }
     };
 
@@ -93,7 +81,7 @@ const FlagForm = ({ program, setFlagFormIsOpen }) => {
                 {description && <p class='reason-description'>{description}</p>}
                 
                 {reason === "Other" && (
-                    <input placeholder='State your custom reason here (e.g underage user, harrassment, phishing...)'></input>
+                    <input value={customReason ?? ''} onChange={e => setCustomReason(e.target.value)} placeholder='State your custom reason here'></input>
                 )}
 
                 <label htmlFor="notes">Provide additional details down below (optional):</label>

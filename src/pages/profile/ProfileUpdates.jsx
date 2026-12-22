@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import { contentId, contentRequest } from '../../lib/content-api';
 
 const MAX_UPDATE_LENGTH = 500;
 const PROFILE_UPDATES_PAGE_SIZE = 10;
@@ -19,7 +20,30 @@ export default function ProfileUpdates({
   const [loadingMore, setLoadingMore] = useState(false);
   const [deletingPostId, setDeletingPostId] = useState('');
   const [nextOffset, setNextOffset] = useState(initialPosts.length);
+  const [newCursor, setNewCursor] = useState(null);
+  const [newHasMore, setNewHasMore] = useState(false);
   const loadingMoreRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    contentRequest(`/api/v2/profiles/${contentId(profile.id)}/posts?limit=100`)
+      .then(page => {
+        if (!active) return;
+        setPosts(current => {
+          const byId = new Map(current.map(post => [post.id, post]));
+          for (const item of page.items) byId.set(item.id, {
+            id: item.id, author_id: item.authorId, body: item.body,
+            created_at: item.createdAt, source: 'v2',
+          });
+          return [...byId.values()].sort((a, b) =>
+            b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+        });
+        setNewCursor(page.nextCursor);
+        setNewHasMore(Boolean(page.nextCursor));
+      })
+      .catch(loadError => { if (active) setError(loadError.message); });
+    return () => { active = false; };
+  }, [profile.id]);
 
   async function submitUpdate(event) {
     event.preventDefault();
@@ -30,15 +54,13 @@ export default function ProfileUpdates({
     setError('');
     setSaved(false);
     try {
-      const { data, error: insertError } = await supabase.from('profile_posts')
-        .insert({ author_id: profile.id, body: trimmedBody })
-        .select('id,author_id,body,created_at')
-        .single();
-      if (insertError) throw new Error(insertError.message);
-      if (!data) throw new Error('Your update could not be published.');
+      const created = await contentRequest('/api/v2/me/profile-posts', {
+        method: 'POST', body: { body: trimmedBody },
+      });
+      const data = { id: created.id, author_id: created.authorId, body: created.body,
+        created_at: created.createdAt, source: 'v2' };
 
       setPosts(current => [data, ...current.filter(post => post.id !== data.id)]);
-      setNextOffset(current => current + 1);
       setBody('');
       setSaved(true);
     } catch (submitError) {
@@ -49,12 +71,29 @@ export default function ProfileUpdates({
   }
 
   async function loadMorePosts() {
-    if (!hasMore || loadingMoreRef.current || saving || deletingPostId) return;
+    if (!(hasMore || newHasMore) || loadingMoreRef.current || saving || deletingPostId) return;
 
     loadingMoreRef.current = true;
     setLoadingMore(true);
     setError('');
     try {
+      if (newHasMore) {
+        const page = await contentRequest(
+          `/api/v2/profiles/${contentId(profile.id)}/posts?limit=100&cursor=${encodeURIComponent(newCursor)}`,
+        );
+        setPosts(current => {
+          const byId = new Map(current.map(post => [post.id, post]));
+          for (const item of page.items) byId.set(item.id, {
+            id: item.id, author_id: item.authorId, body: item.body,
+            created_at: item.createdAt, source: 'v2',
+          });
+          return [...byId.values()].sort((a, b) =>
+            b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+        });
+        setNewCursor(page.nextCursor);
+        setNewHasMore(Boolean(page.nextCursor));
+        return;
+      }
       const { data, error: queryError } = await supabase.from('profile_posts')
         .select('id,author_id,body,created_at')
         .eq('author_id', profile.id)
@@ -79,23 +118,15 @@ export default function ProfileUpdates({
   }
 
   async function deletePost(post) {
+    if (post.source !== 'v2') return;
     if (!isOwnProfile || loadingMoreRef.current || deletingPostId ||
       !window.confirm('Delete this update? This cannot be undone.')) return;
 
     setDeletingPostId(post.id);
     setError('');
     try {
-      const { data, error: deleteError } = await supabase.from('profile_posts')
-        .delete()
-        .eq('id', post.id)
-        .eq('author_id', profile.id)
-        .select('id')
-        .maybeSingle();
-      if (deleteError) throw new Error(deleteError.message);
-      if (!data) throw new Error('This update could not be deleted.');
-
+      await contentRequest(`/api/v2/me/profile-posts/${contentId(post.id)}`, { method: 'DELETE' });
       setPosts(current => current.filter(item => item.id !== post.id));
-      setNextOffset(current => Math.max(0, current - 1));
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : String(deleteError));
     } finally {
@@ -129,7 +160,7 @@ export default function ProfileUpdates({
                   <p>{post.body}</p>
                   <div className="profile-update-meta">
                     <time dateTime={post.created_at}>{new Date(post.created_at).toLocaleString()}</time>
-                    {isOwnProfile && (
+                    {isOwnProfile && post.source === 'v2' && (
                       <button
                         className="profile-update-delete"
                         type="button"
@@ -143,7 +174,7 @@ export default function ProfileUpdates({
                 </li>
               ))}
             </ul>
-            {hasMore && (
+            {(hasMore || newHasMore) && (
               <button
                 className="profile-update-load-more"
                 type="button"
