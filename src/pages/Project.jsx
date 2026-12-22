@@ -62,7 +62,7 @@ function buildThreads(comments) {
       const leftPinned = containsPinned(left);
       const rightPinned = containsPinned(right);
       if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
-      return new Date(right.created_at).getTime() - new Date(left.created_at).getTime();
+      return new Date(left.created_at).getTime() - new Date(right.created_at).getTime();
     });
     comment.replies.forEach(sortReplies);
   }
