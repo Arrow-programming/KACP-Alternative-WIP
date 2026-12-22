@@ -466,9 +466,3 @@
 :root.dark .avatar-variant:disabled:hover {
   border-color: var(--dark-border);
 }
-
-:root.dark .project-flag-button {
-  border: 1px solid var(--dark-border);
-  background: var(--dark-surface-code);
-  color: var(--dark-muted);
-}

@@ -1521,23 +1521,8 @@
 }
 
 .project-flag-button {
-  background-color: rgb(183, 0, 0);
-  color: white;
-  border-radius: var(--radius);
-  border: none;
-  padding: 1em 1em;
-  font-weight: bold;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-}
-.project-flag-button:hover {
-  border: 2px solid #00c853;
-}
-
-.project-flag-button:active {
-  background-color: rgb(151, 0, 0);
+  gap: 7px;
+  padding: 2rem;
 }
 
 .project-flag-button svg {
