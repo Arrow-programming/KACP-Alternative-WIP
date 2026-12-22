@@ -61,7 +61,10 @@
           {"name": "term", "in": "query", "schema": {"type": "string", "maxLength": 100}},
           {"name": "searchType", "in": "query", "schema": {"type": "string", "enum": ["project", "author", "tag"], "default": "project"}},
           {"name": "category", "in": "query", "schema": {"type": "string", "enum": ["all", "regular", "contests"], "default": "all"}},
-          {"name": "sort", "in": "query", "schema": {"type": "string", "enum": ["hot", "recent", "votes", "oldest", "title"], "default": "hot"}}
+          {"name": "sort", "in": "query", "schema": {"type": "string", "enum": ["hot", "recent", "votes", "oldest", "title"], "default": "hot"}},
+          {"name": "range", "in": "query", "schema": {"type": "string", "enum": ["none", "date", "age", "votes", "length"], "default": "none"}},
+          {"name": "rangeStart", "in": "query", "schema": {"type": "string"}},
+          {"name": "rangeEnd", "in": "query", "schema": {"type": "string"}}
         ],
         "responses": {
           "200": {"description": "Published project page", "content": {"application/json": {"schema": {"type": "object", "required": ["items", "total"], "properties": {"items": {"type": "array", "items": {"type": "object"}}, "total": {"type": "integer"}}}}}},

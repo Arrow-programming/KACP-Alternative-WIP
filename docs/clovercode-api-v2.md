@@ -27,6 +27,8 @@ Handle status codes rather than matching message text: `400` invalid request, `4
 
 `GET /api/v2/discovery/projects?page=1&sort=hot&term=&searchType=project&category=all` returns `{items,total}` with 12 published projects per page. `sort` is `hot`, `recent`, `votes`, `oldest`, or `title`; `searchType` is `project`, `author`, or `tag`; `category` is `all`, `regular`, or `contests`. Search and sorting are applied before paging. Each project's `vote_count` combines the older Supabase count with V2 votes, including in the hot score.
 
+Optional `range` filtering accepts `date` with ISO dates in `rangeStart` and `rangeEnd`, `age` with `minute`, `hour`, `day`, `week`, `month`, or `year` in `rangeStart`, and `votes` with inclusive nonnegative counts in both bounds. `none` and `length` leave results unfiltered; the current site has no length filter implementation. Vote filtering uses the combined count before paging.
+
 For project cards already selected through Supabase, `GET /api/v2/projects/vote-additions?ids={commaSeparatedProjectIds}` returns `{additions:{projectId:count}}`. Add each returned count to that project's Supabase `vote_count`. The request accepts up to 100 IDs. Both routes are public and return `Cache-Control: no-store`.
 
 ## Project code

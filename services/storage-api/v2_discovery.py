@@ -1,6 +1,6 @@
 """Published project discovery with V2 votes included before sorting."""
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 import urllib.error
@@ -21,6 +21,9 @@ SELECT = "id,title,created_at,vote_count,tags,thumbnail:code->>thumbnail,profile
 SORTS = frozenset(("hot", "recent", "votes", "oldest", "title"))
 SEARCH_TYPES = frozenset(("project", "author", "tag"))
 CATEGORIES = frozenset(("all", "regular", "contests"))
+RANGES = frozenset(("none", "date", "age", "votes", "length"))
+AGES = {"minute": 60, "hour": 3600, "day": 86400, "week": 604800,
+        "month": 2592000, "year": 31536000}
 CATALOG = None  # Tests may inject a catalog.
 
 
@@ -101,8 +104,15 @@ def _timestamp(value):
 
 
 def discover(projects, additions, page=1, term="", search_type="project",
-             category="all", sort="hot", now=None):
+             category="all", sort="hot", now=None, range_type="none",
+             range_start="", range_end=""):
     needle = term.casefold()
+    current = now if now is not None else datetime.now(timezone.utc).timestamp()
+    date_start = date.fromisoformat(range_start) if range_type == "date" and range_start else None
+    date_end = date.fromisoformat(range_end) if range_type == "date" and range_end else None
+    age_cutoff = current - AGES.get(range_start or "minute", 60) if range_type == "age" else None
+    vote_start = int(range_start) if range_type == "votes" and range_start else None
+    vote_end = int(range_end) if range_type == "votes" and range_end else None
     selected = []
     for project in projects:
         title = project["title"]
@@ -118,6 +128,17 @@ def discover(projects, additions, page=1, term="", search_type="project",
             continue
         item = dict(project)
         item["vote_count"] += additions.get(project["id"], 0)
+        created = _timestamp(item["created_at"])
+        if date_start and created < datetime.combine(date_start, datetime.min.time(), timezone.utc).timestamp():
+            continue
+        if date_end and created >= datetime.combine(date_end + timedelta(days=1), datetime.min.time(), timezone.utc).timestamp():
+            continue
+        if age_cutoff is not None and created < age_cutoff:
+            continue
+        if vote_start is not None and item["vote_count"] < vote_start:
+            continue
+        if vote_end is not None and item["vote_count"] > vote_end:
+            continue
         selected.append(item)
     selected.sort(key=lambda item: item["id"])
     if sort == "title":
@@ -127,7 +148,6 @@ def discover(projects, additions, page=1, term="", search_type="project",
         if sort == "votes":
             selected.sort(key=lambda item: item["vote_count"], reverse=True)
         elif sort == "hot":
-            current = now if now is not None else datetime.now(timezone.utc).timestamp()
             selected.sort(key=lambda item: (item["vote_count"] + 1) /
                           (max(0, (current - _timestamp(item["created_at"])) / 3600) + 2) ** 1.5,
                           reverse=True)
@@ -159,7 +179,7 @@ class V2DiscoveryMixin:
                 visible_ids = [item for item in ids if item in published]
                 return self._json(200, {"additions": vote_additions(visible_ids)},
                                   headers={"Cache-Control": "no-store"})
-            if set(query) - {"page", "term", "searchType", "category", "sort"}:
+            if set(query) - {"page", "term", "searchType", "category", "sort", "range", "rangeStart", "rangeEnd"}:
                 raise api.ApiError(400, "Invalid query")
             try:
                 page = int(query.get("page", ["1"])[0])
@@ -169,12 +189,23 @@ class V2DiscoveryMixin:
             search_type = query.get("searchType", ["project"])[0]
             category = query.get("category", ["all"])[0]
             sort = query.get("sort", ["hot"])[0]
+            range_type = query.get("range", ["none"])[0]
+            range_start = query.get("rangeStart", [""])[0]
+            range_end = query.get("rangeEnd", [""])[0]
             if (not 1 <= page <= 10000 or len(term) > 100 or search_type not in SEARCH_TYPES
-                    or category not in CATEGORIES or sort not in SORTS):
+                    or category not in CATEGORIES or sort not in SORTS or range_type not in RANGES
+                    or len(range_start) > 20 or len(range_end) > 20):
                 raise api.ApiError(400, "Invalid query")
+            if range_type == "age" and (range_start and range_start not in AGES):
+                raise api.ApiError(400, "Invalid age range")
+            if range_type == "votes":
+                if any(value and (not value.isdecimal() or int(value) > 1_000_000)
+                       for value in (range_start, range_end)):
+                    raise api.ApiError(400, "Invalid vote range")
             projects = (CATALOG or PublicCatalog()).all_published()
             additions = vote_additions([item["id"] for item in projects]) if projects else {}
-            return self._json(200, discover(projects, additions, page, term, search_type, category, sort),
+            return self._json(200, discover(projects, additions, page, term, search_type, category, sort,
+                                            range_type=range_type, range_start=range_start, range_end=range_end),
                               headers={"Cache-Control": "no-store"})
         except (ValueError, TypeError):
             self._v2_error(api.ApiError(400, "Invalid query"))

@@ -123,6 +123,22 @@ class DiscoveryTests(V2ServerFixture):
         self.assertEqual(self.request("GET", "/api/v2/discovery/projects?sort=wrong")[0], 400)
         self.assertEqual(self.request("GET", "/api/v2/projects/vote-additions?ids=bad")[0], 400)
 
+    def test_main_search_ranges_survive_discovery_move(self):
+        older, newer = self.ids[:2]
+        v2_discovery.CATALOG.projects[0]["created_at"] = "2026-11-30T12:00:00+00:00"
+        with v2_social.RECORDS.transaction() as db:
+            db.execute("INSERT INTO project_votes VALUES (?,?,?)",
+                       (newer, self.other, "2026-12-01T00:00:00+00:00"))
+        path = "/api/v2/discovery/projects?sort=votes&range=votes&rangeStart=1&rangeEnd=1"
+        status, _, raw = self.request("GET", path)
+        self.assertEqual((status, json.loads(raw)["total"], json.loads(raw)["items"][0]["id"]),
+                         (200, 1, newer))
+        status, _, raw = self.request(
+            "GET", "/api/v2/discovery/projects?range=date&rangeStart=2026-12-01&rangeEnd=2026-12-01")
+        self.assertEqual((status, json.loads(raw)["total"]), (200, 13))
+        self.assertEqual(self.request("GET", "/api/v2/discovery/projects?range=date&rangeStart=bad")[0], 400)
+        self.assertEqual(self.request("GET", "/api/v2/discovery/projects?range=votes&rangeStart=-1")[0], 400)
+
 
 if __name__ == "__main__":
     unittest.main()
