@@ -79,6 +79,120 @@
   margin-top: 36px;
 }
 
+.profile-updates {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.8fr);
+  gap: 24px;
+  margin-top: 26px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--bigger-radius);
+  background: var(--surface);
+  box-shadow: 0 0 10px var(--shadow);
+}
+
+.profile-updates h2 {
+  margin: 0 0 14px;
+  color: var(--ink);
+  font-size: 19px;
+}
+
+.profile-update-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-update {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.profile-update p {
+  margin: 0;
+  color: var(--ink);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.profile-update time,
+.profile-updates-empty,
+.profile-update-hint,
+.profile-update-form-footer > span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.profile-update time {
+  display: block;
+  margin-top: 9px;
+}
+
+.profile-update-form {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  min-width: 0;
+}
+
+.profile-update-form > label {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.profile-update-form textarea {
+  width: 100%;
+  min-height: 82px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}
+
+.profile-update-form textarea:focus {
+  border-color: var(--mint);
+  outline: 2px solid color-mix(in srgb, var(--mint) 25%, transparent);
+}
+
+.profile-update-form-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.profile-update-form-footer .button-primary {
+  margin-top: 0;
+}
+
+.profile-update-hint,
+.profile-update-message {
+  margin: 0;
+}
+
+.profile-update-message {
+  color: var(--primary);
+  font-size: 13px;
+}
+
+.profile-update-error {
+  color: #b42318;
+}
+
+.profile-updates-empty {
+  margin: 0;
+}
+
 .profile-contributing-projects {
   margin-top: 36px;
 }

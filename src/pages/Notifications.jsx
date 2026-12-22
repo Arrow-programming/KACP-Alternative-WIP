@@ -53,7 +53,7 @@ export default function Notifications() {
     async function loadNotifications() {
       try {
         const { data, error: queryError } = await supabase.from('project_notifications')
-          .select('id,actor_id,project_id,comment_id,notification_type,created_at,read_at')
+          .select('id,actor_id,project_id,comment_id,profile_post_id,notification_type,created_at,read_at')
           .eq('recipient_id', userId)
           .order('created_at', { ascending: false })
           .limit(100);
@@ -63,7 +63,8 @@ export default function Notifications() {
         const actorIds = [...new Set(rows.map(item => item.actor_id))];
         const projectIds = [...new Set(rows.map(item => item.project_id))];
         const commentIds = [...new Set(rows.map(item => item.comment_id).filter(Boolean))];
-        const [actorsResult, projectsResult, commentsResult] = await Promise.all([
+        const profilePostIds = [...new Set(rows.map(item => item.profile_post_id).filter(Boolean))];
+        const [actorsResult, projectsResult, commentsResult, profilePostsResult] = await Promise.all([
           actorIds.length
             ? supabase.from('profiles').select('id,username,avatar_url').in('id', actorIds)
             : Promise.resolve({ data: [], error: null }),
@@ -73,8 +74,11 @@ export default function Notifications() {
           commentIds.length
             ? supabase.from('project_comments').select('id,body,category').in('id', commentIds)
             : Promise.resolve({ data: [], error: null }),
+          profilePostIds.length
+            ? supabase.from('profile_posts').select('id,body').in('id', profilePostIds)
+            : Promise.resolve({ data: [], error: null }),
         ]);
-        const detailError = actorsResult.error || projectsResult.error || commentsResult.error;
+        const detailError = actorsResult.error || projectsResult.error || commentsResult.error || profilePostsResult.error;
         if (detailError) throw new Error(detailError.message);
 
         const inviteProjectIds = [...new Set(rows
@@ -94,11 +98,13 @@ export default function Notifications() {
         const actors = new Map((actorsResult.data ?? []).map(profile => [profile.id, profile]));
         const projects = new Map((projectsResult.data ?? []).map(project => [project.id, project]));
         const comments = new Map((commentsResult.data ?? []).map(comment => [comment.id, comment]));
+        const profilePosts = new Map((profilePostsResult.data ?? []).map(post => [post.id, post]));
         const enriched = rows.map(item => ({
           ...item,
           actor: actors.get(item.actor_id),
           project: projects.get(item.project_id),
           comment: comments.get(item.comment_id),
+          profilePost: profilePosts.get(item.profile_post_id),
         }));
 
         if (!active) return;
@@ -145,7 +151,11 @@ export default function Notifications() {
         setError(`Couldn’t mark notification as read: ${updateError instanceof Error ? updateError.message : String(updateError)}`);
       }
     }
-    navigate(`/project/${notification.project_id}`);
+    if (notification.notification_type === 'profile_post') {
+      navigate(`/profile/${notification.actor_id}`);
+    } else {
+      navigate(`/project/${notification.project_id}`);
+    }
   }
 
   async function respondToInvite(notification, accept) {
@@ -256,8 +266,12 @@ export default function Notifications() {
                 const actor = notification.actor;
                 const project = notification.project;
                 const comment = notification.comment;
+                const profilePost = notification.profilePost;
+                const isProfilePost = notification.notification_type === 'profile_post';
                 const action = notification.notification_type === 'contributor_invite'
                   ? 'invited you to collaborate on'
+                  : isProfilePost
+                    ? 'posted an update on their profile'
                   : notification.notification_type === 'new_program'
                     ? 'published'
                     : notification.notification_type === 'mention'
@@ -274,8 +288,13 @@ export default function Notifications() {
                     <button className="notification-open" onClick={() => void openNotification(notification)}>
                       <ProfileAvatar avatarUrl={actor?.avatar_url} size="small" />
                       <span className="notification-copy">
-                        <span><strong>{actor?.username || 'A member'}</strong> {action} <strong>{project?.title || 'a program'}</strong></span>
-                        {comment?.body && <span className="notification-excerpt">{comment.body}</span>}
+                        <span>
+                          <strong>{actor?.username || 'A member'}</strong> {action}
+                          {!isProfilePost && <> <strong>{project?.title || 'a program'}</strong></>}
+                        </span>
+                        {(profilePost?.body || comment?.body) && (
+                          <span className="notification-excerpt">{profilePost?.body || comment?.body}</span>
+                        )}
                         <time dateTime={notification.created_at}>{timeAgo(notification.created_at)}</time>
                       </span>
                       {!notification.read_at && <span className="notification-unread-dot" aria-label="Unread" />}
