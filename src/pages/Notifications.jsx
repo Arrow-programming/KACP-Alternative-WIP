@@ -129,8 +129,13 @@ export default function Notifications() {
   }, [authLoading, userId]);
 
   async function openNotification(notification) {
+
+    function openPage(id) {
+      window.open(import.meta.env.BASE_URL + "app/#/"+ id, "_blank", "noopener,noreferrer");
+    }
+
     if (notification.notification_type === 'contributor_invite') {
-      navigate(`/project/${notification.project_id}`);
+      openPage(`project/${notification.project_id}`);
       return;
     }
 
@@ -152,9 +157,9 @@ export default function Notifications() {
       }
     }
     if (notification.notification_type === 'profile_post') {
-      navigate(`/profile/${notification.actor_id}`);
+      openPage(`profile/${notification.actor_id}`);
     } else {
-      navigate(`/project/${notification.project_id}`);
+      openPage(`project/${notification.project_id}`);
     }
   }
 
