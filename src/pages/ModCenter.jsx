@@ -85,30 +85,32 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
     };
 
     const baseURL = `${import.meta.env.BASE_URL}app/#/`;
-    const linkToTarget = report.target_type === 'program' ?
-        <a href={`${baseURL}project/${report.target_id}`} target='_blank'> {target.title ?? "Unknown Program"}</a> :
-        (report.target_type === 'user' ?
-            <a href={`${baseURL}profile/${import.meta.env.BASE_URL}`} target='_blank'> {target.username ?? "Unknown user"}</a> :
-            <a></a> // Set up for jumping to comments later
-        );
+    const targetHref = report.target_type === 'program'
+        ? `${baseURL}project/${report.target_id}`
+        : report.target_type === 'user'
+          ? `${baseURL}profile/${report.target_id}`
+          : null;
+    const targetName = target.title ?? target.username ?? 'Reported content';
     return (
         <section className='resolve-form-cover'>
             <div className='resolve-form'>
-                <div className='close-resolve-form'
+                <button type="button" className='close-resolve-form' aria-label="Close resolve report dialog"
                     onClick={() => setResolveFormOpen(false)}>
-                    <svg xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--dark-subtle)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
-                </div>
+                </button>
                 <h2>Resolve report on {report.target_type}
-                    {' '}<a target='_blank' href={linkToTarget}>{target.title ?? target.username ?? ''}</a>
-                    <span style={{ color: "var(--dark-subtle)", fontSize: "0.7rem" }}><br></br>Report ID: {report.id}</span>
+                    {' '}{targetHref
+                        ? <a target="_blank" rel="noreferrer" href={targetHref}>{targetName}</a>
+                        : targetName}
+                    <span style={{ color: "var(--muted)", fontSize: "0.7rem" }}><br></br>Report ID: {report.id}</span>
                 </h2>
                 <h4>{report.profiles.username} reported for <span style={{ color: "var(--primary)" }}>{report.reason}</span></h4>
-                <i style={{ color: "var(--dark-subtle)", marginBottom: "1rem" }}>{report.notes || "They did not provide any additional reasoning"}</i>
+                <i style={{ color: "var(--muted)", marginBottom: "1rem" }}>{report.notes || "They did not provide any additional reasoning"}</i>
                 {report.target_type === 'user' &&
-                    <i style={{ color: "var(--dark-subtle)", marginBottom: "1rem" }}>Recommended action:
+                    <i style={{ color: "var(--muted)", marginBottom: "1rem" }}>Recommended action:
                         {' '}<span style={{ fontWeight: 'bold' }}>
                             {target.standing === 'outstanding' ? 'Suspend' : (target.standing === 'suspended' || target.standing === 'banned' ? 'Ban' : 'Suspend')}
                         </span>
@@ -147,7 +149,7 @@ const ModCenter = () => {
     const [reports, setReports] = useState([]);
     const [targets, setTargets] = useState([]); // Reported users, programs, or comments
     const [error, setError] = useState("");
-    const [resolveFormOpen, setResolveFormOpen] = useState(true);
+    const [resolveFormOpen, setResolveFormOpen] = useState(false);
     const [selectedReportIndex, setSelectedReportIndex] = useState(0);
     const [curPage, setCurPage] = useState(0);
     const [totalReports, setTotalReports] = useState(0);
@@ -235,7 +237,7 @@ const ModCenter = () => {
     };
 
     const LoadingScreen = <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "30vh" }}>
-        <h1 style={{ color: "var(--subtle)" }}>Loading...</h1>
+        <h1 style={{ color: "var(--muted)" }}>Loading...</h1>
     </div>;
 
     return (
@@ -250,19 +252,31 @@ const ModCenter = () => {
             <section>
                 <h2>{category[0].toUpperCase() + category.slice(1)} Reports</h2>
                 {loading && LoadingScreen}
-                {error && <p style={{ color: "red" }}>{error.message ?? error}</p>}
+                {error && <p className="state-error">{error.message ?? error}</p>}
                 <div className='reports-wrapper'>
                     {reports.map((report, index) => {
                         const reporterProfile = report.profiles;
                         const target = targets[index]?.[0];
+                        const targetHref = report.target_type === 'program'
+                            ? `${import.meta.env.BASE_URL}app/#/project/${report.target_id}`
+                            : report.target_type === 'user'
+                              ? `${import.meta.env.BASE_URL}app/#/profile/${report.target_id}`
+                              : null;
+                        const targetName = target.title ?? target.username ?? 'Reported content';
                         // console.log(target)
                         return (
                             <div key={report.id} className='report-log'>
                                 <div className='report-log-title'>
                                     <ProfileAvatar avatarUrl={reporterProfile.avatar_url} />
-                                    <h3><a href={`${import.meta.env.BASE_URL}app/#/profile/${report.reporter_id}`}>{reporterProfile.username}</a> reported on {report.target_type} <a target='_blank' href={`${import.meta.env.BASE_URL}app/#/project/${target.id}`}>{target.title ?? target.username ?? ''}</a></h3>
+                                    <h3>
+                                        <a href={`${import.meta.env.BASE_URL}app/#/profile/${report.reporter_id}`}>{reporterProfile.username}</a>
+                                        {' '}reported on {report.target_type}{' '}
+                                        {targetHref
+                                            ? <a target="_blank" rel="noreferrer" href={targetHref}>{targetName}</a>
+                                            : targetName}
+                                    </h3>
                                 </div>
-                                <h4>Reason: <span style={{ color: "var(--dark-primary", fontWeight: "normal" }}>{report.reason}</span></h4>
+                                <h4>Reason: <span style={{ color: "var(--primary)", fontWeight: "normal" }}>{report.reason}</span></h4>
                                 <p><span style={{ fontWeight: "bold" }}>Additional Info</span>: {report.notes ?? "None provided"}</p>
                                 <div className='report-actions'>
                                     <button onClick={() => {
