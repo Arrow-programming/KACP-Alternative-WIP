@@ -1245,12 +1245,23 @@
   margin-bottom: 8px;
   align-items: stretch;
 }
+/* subscribe button */
+.project-visitor-actions .profile-subscribe {
+  margin: 10px 0 0;
+}
+
+.project-visitor-actions .profile-subscribe button {
+  min-height: 40px;
+  font-size: 16px;
+  height: 40px;
+}
 
 .project-visitor-actions button {
   margin-top: 10px;
   min-height: 40px;
   font-size: 16px;
   height: 40px;
+  line-height: 1;
 }
 
 .project-star-button {

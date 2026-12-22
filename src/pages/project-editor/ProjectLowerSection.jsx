@@ -3,6 +3,7 @@ import Comment from '../../components/Comment';
 import CommentThread from '../../components/CommentThread';
 import FlagButton from '../../components/FlagButton';
 import Guidelines from '../../components/Guidelines';
+import { supabase } from '../../lib/supabase';
 
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
@@ -106,6 +107,11 @@ export default function ProjectLowerSection({
   flagging: {
     setFlagFormIsOpen,
   }={},
+  subscribing: {
+    subscribed,
+    handleSubscribe,
+    setSubscribedAuthorId,
+  }={},
 }) {
   return (
   <section className="project-lower-section">
@@ -129,6 +135,17 @@ export default function ProjectLowerSection({
           voted={voted}
           voteCount={project.vote_count ?? 0}
           onVote={voteUpProject}
+        />
+        <SubscribeButton
+          isOwnProfile={currentUserId === project.author_id}
+          subscribed={subscribed}
+          handleSubscribe={() => handleSubscribe(
+            session,
+            { id: project.author_id },
+            supabase,
+            () => {}, // no subscriber count shown here
+            value => setSubscribedAuthorId(value ? project.author_id : null)
+          )}
         />
         <FlagButton onClick={() => setFlagFormIsOpen(true)} />
       </div>
