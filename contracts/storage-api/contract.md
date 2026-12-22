@@ -1,7 +1,7 @@
 <!--
 CONTRACT EDITORS: When changing this contract, update the developer API guide
-(docs/clovercode-api-v2.md) and the OpenAPI description
-(contracts/storage-api/openapi-v2.json) to match.
+(docs/clovercode-api-v2.md) to match. The storage operator implements changes
+to the running API separately.
 -->
 
 # CloverCode API contract, version 2
@@ -71,7 +71,7 @@ The existing `/api/v1/storage/objects/projects/{id}/code.json` and `/api/v1/stor
 
 The prebuilt `/api/v2/content/{kind}` routes serve bounded record types registered on the service. CloverCode API contract editors can propose kinds in pull requests, describing a user or project scope, public visibility, typed fields, maximum serialized bytes, maximum active records per user, and an allowed subset of standard methods. The server assigns IDs, owners, definition versions, and timestamps. Types cannot supply executable code, arbitrary SQL, or custom authorization rules. An existing type can gain optional fields without restart; changing its scope, visibility, or existing field rules requires a new kind and a migration.
 
-Contract editors describe proposed kinds in this contract and the OpenAPI description. The storage operator reviews each proposal, registers approved definitions on the service, and confirms the live behavior. A repository edit or merge alone does not register a kind or change production behavior.
+Contract editors describe proposed kinds in this contract and explain their use in the developer guide. The storage operator reviews each proposal, registers approved definitions on the service, and confirms the live behavior. A repository edit or merge alone does not register a kind or change production behavior.
 
 | Method and path | Rule |
 | --- | --- |

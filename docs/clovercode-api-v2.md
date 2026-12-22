@@ -2,7 +2,7 @@
 
 This guide describes the V2 API contract. The base URL is `https://storage.clovercode.org`. All paths below are relative to that URL. A route is available only after the storage operator deploys its implementation.
 
-After a merge to `main`, GitHub Actions publishes the [OpenAPI description](https://clovercode.org/contracts/storage-api/openapi-v2.json), [behavioral contract](https://clovercode.org/contracts/storage-api/contract.md), and [this guide](https://clovercode.org/docs/clovercode-api-v2.md) as static files. Publication does not change the running API.
+After a merge to `main`, GitHub Actions publishes the [API contract](https://clovercode.org/contracts/storage-api/contract.md) and [this guide](https://clovercode.org/docs/clovercode-api-v2.md) as static files. Publication does not change the running API.
 
 The deployed website still uses V1-compatible project code routes. V2 image and community routes are documented here for the planned frontend migration. Existing Supabase social data is not automatically copied into V2 record tables.
 
@@ -144,11 +144,11 @@ Profile IDs, usernames, roles, and profile discovery stay in Supabase. V2 holds 
 
 ## Additional content types
 
-> **For API doc editors:** When adding or changing a content kind, update the [behavioral contract](../contracts/storage-api/contract.md) and [OpenAPI description](../contracts/storage-api/openapi-v2.json) to match.
+> **For API doc editors:** When adding or changing a content kind, update the [API contract](../contracts/storage-api/contract.md) and this guide together.
 
 The service can register bounded user- or project-scoped content kinds without a code release. A kind defines typed fields, size and per-user limits, visibility, and permitted methods. CloverCode API contract editors may propose new kinds and compatible updates in pull requests. The public API still accepts only kinds that have been registered on the service; a browser request cannot define one.
 
-Describe the proposed kind and its fields in the contract and OpenAPI description. The storage operator reviews and registers approved definitions on the service. A pull request or merge does not change the live API or register a kind.
+Describe the proposed kind and its fields in the contract, and explain how to use it in this guide. The storage operator reviews and registers approved definitions on the service. A pull request or merge does not change the live API or register a kind.
 
 | Method | Path | Request or result |
 | --- | --- | --- |

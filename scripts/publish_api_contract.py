@@ -2,7 +2,6 @@
 """Publish the public API contract alongside the hosted website."""
 
 from ftplib import FTP_TLS
-import json
 import os
 from pathlib import Path
 import ssl
@@ -13,7 +12,6 @@ from deploy_ftps import HOST, USER, upload
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
-    Path("contracts/storage-api/openapi-v2.json"),
     Path("contracts/storage-api/contract.md"),
     Path("docs/clovercode-api-v2.md"),
 )
@@ -23,12 +21,10 @@ def check_contract():
     for relative in FILES:
         if not (ROOT / relative).is_file():
             raise SystemExit(f"missing contract file: {relative}")
-    try:
-        contract = json.loads((ROOT / FILES[0]).read_text(encoding="utf-8"))
-    except (ValueError, OSError) as exc:
-        raise SystemExit("OpenAPI contract is invalid JSON") from exc
-    if contract.get("openapi") != "3.1.0" or not contract.get("paths"):
-        raise SystemExit("OpenAPI contract is missing version or paths")
+    if "# CloverCode API contract, version 2" not in (ROOT / FILES[0]).read_text(encoding="utf-8"):
+        raise SystemExit("API contract heading is missing")
+    if "# CloverCode storage API" not in (ROOT / FILES[1]).read_text(encoding="utf-8"):
+        raise SystemExit("API guide heading is missing")
 
 
 def main():

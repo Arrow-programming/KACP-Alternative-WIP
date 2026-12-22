@@ -25,7 +25,6 @@ class ContractPublisherTests(unittest.TestCase):
         actual = [call.args[3].relative_to(publisher.ROOT) for call in upload.call_args_list]
         self.assertEqual(tuple(actual), publisher.FILES)
         self.assertEqual(tuple(actual), (
-            Path("contracts/storage-api/openapi-v2.json"),
             Path("contracts/storage-api/contract.md"),
             Path("docs/clovercode-api-v2.md"),
         ))
