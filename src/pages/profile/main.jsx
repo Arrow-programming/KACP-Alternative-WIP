@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/AuthContext'
 import { supabase } from '../../lib/supabase'
 import handleSubscribe from './subscribe';
@@ -18,7 +18,7 @@ export default function Profile() {
   const [profile, setProfile] = useState(null)
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
-  const [subscribers, setSubscribers] = useState(0)
+  const [subscribers, setSubscribers] = useState(null)
   const [subscribed, setSubscribed] = useState(false)
   const [error, setError] = useState('')
   const [loadedId, setLoadedId] = useState()
@@ -38,9 +38,10 @@ export default function Profile() {
       
       setLoading(false);
       setLoadedId(id);
+      setError('');
       setProfile(profileData);
       setProjects(profileData.projectData ?? []);
-      setSubscribers(profileData.subscribers ?? 0);
+      setSubscribers(profileData.subscribers ?? null);
       setSubscribed(profileData.subscribed ?? false);
       setStarredProjects(profileData.favoriteProjects ?? []);
       setContributingProjects(profileData.contributingProjects ?? []);
@@ -49,7 +50,7 @@ export default function Profile() {
 
       if (!active) return;
 
-      setError(e.errors.join(" "));
+      setError(Array.isArray(e?.errors) ? e.errors.join(' ') : e instanceof Error ? e.message : 'Could not load profile.');
       setLoading(false);
       setLoadedId(id);
     })

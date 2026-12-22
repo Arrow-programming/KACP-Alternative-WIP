@@ -5,6 +5,7 @@ import RoleBadges from './RoleBadges';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { supabase } from "../lib/supabase";
+import { contentId, contentRequest } from '../lib/content-api';
 
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
@@ -107,9 +108,9 @@ export default function Comment({
           .select('id,username,bio,project_moderators(role)')
           .eq('id', comment.author_id)
           .maybeSingle(),
-        supabase.rpc('get_profile_subscription', { profile_id: comment.author_id })
+        contentRequest(`/api/v2/profiles/${contentId(comment.author_id)}/subscription`),
       ]).then(([generalInfo, subInfo]) => {
-        if (generalInfo.error || subInfo.error) {
+        if (generalInfo.error) {
           userInfoCache[comment.author_id] = { error: true };
           forceUpdate();
           return;
@@ -117,8 +118,8 @@ export default function Comment({
         userInfoCache[comment.author_id] = {
           username: generalInfo.data.username,
           bio: generalInfo.data.bio,
-          isSubscribed: subInfo.data.is_subscribed,
-          subscriberCount: subInfo.data.subscriber_count,
+          isSubscribed: subInfo.viewerSubscribed,
+          subscriberCount: subInfo.subscriberCount,
         };
         forceUpdate();
       }).catch(() => {
@@ -267,7 +268,7 @@ export default function Comment({
               </button>
               <span className="comment-vote-total">{voteCount}</span>
               <button
-                className={`comment-vote${vote === -1 ? ' is-selected' : ''}`}
+                className={`comment-vote${vote === -1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
                 aria-label="Downvote"
                 aria-pressed={vote === -1}
                 disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}

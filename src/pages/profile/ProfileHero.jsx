@@ -13,7 +13,9 @@ function SubscriberIcon({ subscribers }) {
 	return (
 		<div className='profile-subscribers'>
 			<span className='material-symbols-outlined'>group</span>
-			<span className='subscribers-count'>{subscribers}</span>
+			<span className='subscribers-count' title={subscribers === null ? 'Subscriber count unavailable' : undefined}>
+				{subscribers ?? '—'}
+			</span>
 		</div>
 	)
 }

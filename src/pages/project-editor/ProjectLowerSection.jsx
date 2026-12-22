@@ -98,6 +98,7 @@ export default function ProjectLowerSection({
     toggleStar,
     starSaving,
     starred,
+    starredSource,
   }={},
   // ditto
   voting: {
@@ -122,7 +123,8 @@ export default function ProjectLowerSection({
           type="button"
           className="button-secondary project-star-button"
           onClick={toggleStar}
-          disabled={starSaving}
+          disabled={starSaving || (starred && starredSource === 'legacy')}
+          title={starred && starredSource === 'legacy' ? 'Older favorites are temporarily read-only' : undefined}
           aria-pressed={starred}
           aria-label={starred ? 'Remove this program from starred programs' : 'Star this program'}
         >
