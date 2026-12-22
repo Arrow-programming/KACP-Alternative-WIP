@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase';
 import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
 import { saveCommentVote } from '../lib/comment-votes';
+import { createComment, removeComment, updateComment, setCommentPin } from '../lib/comment-actions';
 import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
 import { saveProjectSettings } from '../lib/projectSettings';
 import { useProfileStatus } from '../App';
@@ -463,14 +464,12 @@ export default function Project() {
         setDiscussionActionError('Your account is suspended or banned and cannot post right now.');
         return;
       }
-      await contentRequest(`/api/v2/projects/${contentId(project.id)}/comments`, {
-        method: 'POST', session, body: {
-          parentId: isReply ? replyTo?.id ?? null : null,
-          category: isReply && replyTo
+      await createComment({
+        projectId: project.id, parent: isReply ? replyTo : null,
+        category: isReply && replyTo
           ? replyTo.category
           : discussionTab === 'tips_thanks' ? 'tips' : discussionTab,
-          body,
-        },
+        body, session, supabase, contentRequest,
       });
       if (isReply) {
         setReplyText('');
@@ -507,15 +506,12 @@ export default function Project() {
 
   async function deleteComment(comment) {
     if (!isModerator && comment.author_id !== currentUserId) return;
-    if (comment.source !== 'v2') return;
     if (!window.confirm('Delete this comment and its replies?')) return;
 
     setDeletingCommentId(comment.id);
     setDiscussionActionError('');
     try {
-      await contentRequest(`/api/v2/comments/${contentId(comment.id)}`, {
-        method: 'DELETE', session,
-      });
+      await removeComment(comment, session, supabase, contentRequest);
       setDiscussionRefresh(version => version + 1);
     } catch (deleteError) {
       setDiscussionActionError(deleteError instanceof Error ? deleteError.message : String(deleteError));
@@ -525,7 +521,7 @@ export default function Project() {
   }
 
   async function editComment(comment) {
-    if (comment.author_id !== currentUserId || comment.source !== 'v2') return;
+    if (comment.author_id !== currentUserId) return;
     setEditingCommentId(comment.id);
     setEditingCommentText(comment.body);
   }
@@ -538,14 +534,12 @@ export default function Project() {
   async function submitCommentEdit(event, comment) {
     event.preventDefault();
     const body = editingCommentText.trim();
-    if (!body || comment.author_id !== currentUserId || comment.source !== 'v2') return;
+    if (!body || comment.author_id !== currentUserId) return;
 
     setSubmittingEdit(true);
     setDiscussionActionError('');
     try {
-      await contentRequest(`/api/v2/comments/${contentId(comment.id)}`, {
-        method: 'PATCH', session, body: { body },
-      });
+      await updateComment(comment, body, session, supabase, contentRequest);
       cancelCommentEdit();
       setDiscussionRefresh(version => version + 1);
     } catch (updateError) {
@@ -556,14 +550,12 @@ export default function Project() {
   }
 
   async function toggleCommentPin(comment) {
-    if (!canPinComments || comment.source !== 'v2') return;
+    if (!canPinComments) return;
 
     setPendingPinId(comment.id);
     setDiscussionActionError('');
     try {
-      await contentRequest(`/api/v2/comments/${contentId(comment.id)}/pin`, {
-        method: 'PUT', session, body: { pinned: !comment.is_pinned },
-      });
+      await setCommentPin(comment, session, supabase, contentRequest);
       setDiscussionRefresh(version => version + 1);
     } catch (pinError) {
       setDiscussionActionError(pinError instanceof Error ? pinError.message : String(pinError));
