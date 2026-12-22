@@ -1,5 +1,4 @@
-
-import { HashRouter, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
+import { HashRouter, createHashRouter, RouterProvider, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from './lib/supabase';
@@ -373,12 +372,12 @@ function AppContent() {
   );
 }
 
+const router = createHashRouter([{ path: '*', element: <AppContent /> }]);
+
 export default function App() {
   return (
     <AuthProvider>
-      <HashRouter>
-        <AppContent />
-      </HashRouter>
+      <RouterProvider router={router} />
     </AuthProvider>
   );
 }
