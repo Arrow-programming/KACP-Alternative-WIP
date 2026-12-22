@@ -118,6 +118,9 @@ export default function Home() {
     <main className="home-page">
         <section className="project-list-section">
           <div className="section-heading">
+            Test
+          </div>
+          <div className="section-heading">
             <h1>Programs</h1>
             <div className="project-controls">
               <input
