@@ -7,6 +7,7 @@ import handleSubscribe from './subscribe';
 import ProfileHero from './ProfileHero';
 import ProfileProjects from './ProfileProjects';
 import ProfileTabs from './ProfileTabs';
+import ProfileUpdates from './ProfileUpdates';
 
 import loadProfile from '../../lib/load-profile.ts';
 
@@ -101,6 +102,14 @@ export default function Profile() {
             subscribed,
             subscribeToProfile,
           }}
+        />
+
+        <ProfileUpdates
+          key={profile.id}
+          profile={profile}
+          initialPosts={profile.profilePosts}
+          initialHasMore={profile.profilePostsHasMore}
+          isOwnProfile={isOwnProfile}
         />
 
         <section className="profile-projects">
