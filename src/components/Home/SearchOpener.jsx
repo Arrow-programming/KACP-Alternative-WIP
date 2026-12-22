@@ -1,17 +1,8 @@
 const SearchOpener = ({isToggled, setToggled}) => {
-    function onToggle() {
-        setToggled(!isToggled);
-        const filterSearch = document.querySelectorAll(".filter-search")[0];
-        if (!!filterSearch) {
-            console.log(isToggled)
-            setToggled(!isToggled);
-            //filterSearch.style.display = isToggled ? 'flex' : 'none'
-        }
-    }
     const symbol = isToggled ? "zoom_out" : "zoom_in"
     return (
         <button 
-            onClick={onToggle}
+            onClick={() => {setToggled(!isToggled)}}
             className="search-button material-symbols-outlined"
         >
             {symbol}
