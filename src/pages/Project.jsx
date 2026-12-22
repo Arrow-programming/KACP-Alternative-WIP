@@ -1229,7 +1229,7 @@ export default function Project() {
         }}
         spinOffs={{ hasSpinOffData, spinOffData }}
       />
-      {flagFormIsOpen && <FlagForm program={{ ...project }} target='program' setFlagFormIsOpen={setFlagFormIsOpen} />}
+      {flagFormIsOpen && <FlagForm target={{ ...project }} targetType='program' setFlagFormIsOpen={setFlagFormIsOpen} />}
     </main>
   );
 }
