@@ -16,6 +16,7 @@ import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
 import ModCenter from './pages/ModCenter'
 import DarkModeBtn from './components/DarkModeButton';
+import HamburgerMenu from './components/HamburgerMenu';
 
 export function useProfileStatus(userId) {
     const [profileStatus, setProfileStatus] = useState(null);
@@ -81,6 +82,7 @@ function Nav() {
   const [unreadStatus, setUnreadStatus] = useState({ userId: null, count: 0, error: '' });
   const unreadCount = unreadStatus.userId === userId ? unreadStatus.count : 0;
   const notificationError = unreadStatus.userId === userId ? unreadStatus.error : '';
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -142,7 +144,9 @@ function Nav() {
     <>
       <header className="site-header">
         <Link className="brand" to="/">CloverCode</Link>
-        <nav className="site-nav" aria-label="Main navigation">
+        <nav id="primary-nav"
+          className={`site-nav${mobileMenuOpen ? ' is-open' : ''}`}
+          aria-label="Main navigation">
           
           <Link to="/">Browse</Link>
           {session && (
@@ -206,6 +210,10 @@ function Nav() {
           { !session && <Link to="/login">Login</Link>}
           <DarkModeBtn />
         </nav>
+        <HamburgerMenu
+          isOpen={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen(open => !open)}
+        />
       </header>
 
       {newMenuOpen && (
