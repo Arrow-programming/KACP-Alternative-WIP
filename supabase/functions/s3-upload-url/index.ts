@@ -46,7 +46,9 @@ Deno.serve(async req => {
     Deno.env.get('SUPABASE_ANON_KEY')!,
     { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } },
   )
-  const { data: { user } } = await supabase.auth.getUser()
+  const { data: { user }, error: authError } = await supabase.auth.getUser()
+  // Log why the check failed; never log the token itself.
+  if (authError) console.warn('Auth check failed:', authError.status, authError.code, authError.message)
   if (!user) return json({ error: 'Not signed in' }, 401)
 
   let body
