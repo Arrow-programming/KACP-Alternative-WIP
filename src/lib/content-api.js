@@ -1,3 +1,5 @@
+import { countUnreadNotificationSources } from './notification-compat';
+
 export const CONTENT_BASE = (
   import.meta.env?.VITE_PROJECT_STORAGE_URL
   || (import.meta.env?.DEV ? '/__project-storage' : 'https://storage.clovercode.org')
@@ -43,13 +45,11 @@ export async function withCurrentVoteCounts(projects) {
 
 export async function allUnreadCount(userId, session) {
   const { supabase } = await import('./supabase');
-  const [legacy, fresh] = await Promise.all([
+  return countUnreadNotificationSources(
     supabase.from('project_notifications').select('id', { count: 'exact', head: true })
       .eq('recipient_id', userId).is('read_at', null),
     contentRequest('/api/v2/me/notifications/unread-count', { session }),
-  ]);
-  if (legacy.error) throw new Error(legacy.error.message);
-  return (legacy.count ?? 0) + fresh.count;
+  );
 }
 
 export async function contentPages(path, session) {

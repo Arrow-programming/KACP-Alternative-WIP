@@ -4,6 +4,7 @@ import ProfileAvatar from '../components/ProfileAvatar';
 import { useAuth, signIn } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentPages, contentRequest } from '../lib/content-api';
+import { loadNotificationSources, markUnreadNotificationSources } from '../lib/notification-compat';
 
 function timeAgo(value) {
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
@@ -53,14 +54,13 @@ export default function Notifications() {
 
     async function loadNotifications() {
       try {
-        const [{ data, error: queryError }, fresh] = await Promise.all([
+        const { legacy: data, fresh, warning } = await loadNotificationSources(
           supabase.from('project_notifications')
             .select('id,actor_id,project_id,comment_id,profile_post_id,notification_type,created_at,read_at')
             .eq('recipient_id', userId)
             .order('created_at', { ascending: false }).limit(100),
           contentPages('/api/v2/me/notifications', session),
-        ]);
-        if (queryError) throw new Error(queryError.message);
+        );
 
         const rows = [...(data ?? []).map(row => ({ ...row, source: 'legacy' })),
           ...fresh.map(row => ({
@@ -127,7 +127,7 @@ export default function Notifications() {
         if (!active) return;
         setNotifications(enriched);
         setAcceptedProjectIds(acceptedIds);
-        setError('');
+        setError(warning);
         setLoadedForUser(userId);
       } catch (queryError) {
         if (!active) return;
@@ -156,19 +156,23 @@ export default function Notifications() {
       return;
     }
 
-    if (!notification.read_at && notification.source === 'v2') {
+    if (!notification.read_at) {
       try {
         const readAt = new Date().toISOString();
-        const { error: updateError } = await contentRequest(`/api/v2/me/notifications/${contentId(notification.id)}/read`, {
-          method: 'PUT', session,
-        }).then(() => ({ error: null })).catch(error => ({ error }));
-        if (updateError) {
-          setError(`Couldn’t mark notification as read: ${updateError.message}`);
+        if (notification.source === 'v2') {
+          await contentRequest(`/api/v2/me/notifications/${contentId(notification.id)}/read`, {
+            method: 'PUT', session,
+          });
         } else {
-          setNotifications(items => items.map(item => item.id === notification.id
-            ? { ...item, read_at: readAt }
-            : item));
+          const { error: updateError } = await supabase.from('project_notifications')
+            .update({ read_at: readAt })
+            .eq('id', notification.id)
+            .eq('recipient_id', userId);
+          if (updateError) throw new Error(updateError.message);
         }
+        setNotifications(items => items.map(item => item.id === notification.id
+          ? { ...item, read_at: readAt }
+          : item));
       } catch (updateError) {
         setError(`Couldn’t mark notification as read: ${updateError instanceof Error ? updateError.message : String(updateError)}`);
       }
@@ -181,15 +185,27 @@ export default function Notifications() {
   }
 
   async function respondToInvite(notification, accept) {
-    if (notification.source !== 'v2') return;
     if (respondingNotificationId) return;
     setRespondingNotificationId(notification.id);
     setError('');
 
     try {
-      await contentRequest(`/api/v2/me/invitations/${contentId(notification.id)}/respond`, {
-        method: 'POST', session, body: { accept },
-      });
+      if (notification.source === 'v2') {
+        await contentRequest(`/api/v2/me/invitations/${contentId(notification.id)}/respond`, {
+          method: 'POST', session, body: { accept },
+        });
+      } else {
+        if (accept) {
+          const { error: insertError } = await supabase.from('project_contributors')
+            .insert({ project_id: notification.project_id, user_id: userId });
+          if (insertError && insertError.code !== '23505') throw new Error(insertError.message);
+        }
+        const { error: readError } = await supabase.from('project_notifications')
+          .update({ read_at: new Date().toISOString() })
+          .eq('id', notification.id)
+          .eq('recipient_id', userId);
+        if (readError) throw new Error(readError.message);
+      }
       if (accept) setAcceptedProjectIds(items => [...new Set([...items, notification.project_id])]);
       const readAt = new Date().toISOString();
       setNotifications(items => items.map(item => item.id === notification.id
@@ -244,19 +260,25 @@ export default function Notifications() {
             <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7M8 12h12" /></svg>
           </button>
           <h1>Notifications</h1>
-          {notifications.some(item => item.source === 'v2' && !item.read_at)
+          {notifications.some(item => !item.read_at && item.notification_type !== 'contributor_invite')
             ? (
             <button
               className="notifications-mark-all"
               onClick={async () => {
                 try {
                   const readAt = new Date().toISOString();
-                  await contentRequest('/api/v2/me/notifications/mark-read', {
-                    method: 'POST', session, body: { excludeInvites: true },
-                  });
-                  setNotifications(items => items.map(item =>
-                    item.source !== 'v2' || item.notification_type === 'contributor_invite'
-                      ? item : { ...item, read_at: item.read_at || readAt }));
+                  await markUnreadNotificationSources(notifications, async () => {
+                    const { error: updateError } = await supabase.from('project_notifications')
+                      .update({ read_at: readAt })
+                      .eq('recipient_id', userId)
+                      .neq('notification_type', 'contributor_invite')
+                      .is('read_at', null);
+                    if (updateError) throw new Error(updateError.message);
+                  }, () => contentRequest('/api/v2/me/notifications/mark-read', {
+                      method: 'POST', session, body: { excludeInvites: true },
+                    }), source => setNotifications(items => items.map(item => item.source === source
+                      && item.notification_type !== 'contributor_invite'
+                      ? { ...item, read_at: item.read_at || readAt } : item)));
                 } catch (updateError) {
                   setError(`Couldn’t mark notifications as read: ${updateError instanceof Error ? updateError.message : String(updateError)}`);
                 }
@@ -310,9 +332,7 @@ export default function Notifications() {
                     </button>
                     {notification.notification_type === 'contributor_invite' && (
                       <div className="notification-invite-actions">
-                        {notification.source !== 'v2' ? (
-                          <span className="notification-invite-status">Available after migration</span>
-                        ) : !notification.read_at ? (
+                        {!notification.read_at ? (
                           <>
                             <button
                               type="button"
