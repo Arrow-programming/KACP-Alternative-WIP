@@ -48,82 +48,6 @@
   max-width: 100%;
 }
 
-/* Search Section */
-.filter-search {
-  float: left;
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  gap: 12px;
-
-  position: relative;
-  height: 100%;
-  min-height: 254px;
-  max-height : fit-content;
-  min-width: 0px;
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px;
-  margin-right: 32px;
-  background: var(--surface);
-  box-shadow: 0 0 10px var(--shadow);
-}
-.filter-search .title {
-  display: none;
-  align-items: center;
-  font-weight: bold;
-  font-size: 1em;
-  color: var(--muted);
-  height: 3em;
-}
-.filter-search div {
-  display: flex;
-  align-items: center;
-  gap: 0.25em;
-  
-  color: var(--muted);
-  font-weight: bold;
-  font-size: 0.75em;
-  margin-bottom: -8px;
-  margin-top: 4px;
-}
-.filter-search div * {
-  color: var(--muted);
-  font-weight: bold;
-  font-size: 1.25em;
-  line-height: 0px;
-}
-.filter-search input,
-.filter-search select {
-  padding: 9px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  outline: none;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 13px;
-}
-.filter-search label {
-  float: left;
-}
-
-.filter-search input {
-  width: 220px;
-}
-
-.filter-search input:focus,
-.filter-search select:focus {
-  border-color: var(--mint);
-  box-shadow: 0 0 0 3px rgba(139, 187, 146, .2);
-}
-.filter-search .range-element {
-  margin-left: 1.5em;
-  width: fit-content;
-}
-
 .section-heading {
   display: flex;
   align-items: center;
@@ -377,3 +301,11 @@
 .loading-author {
     width: 100%;
 }
+
+.search-bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.search-bar input{flex:1 1 240px}
+.search-bar button{min-height:40px;padding:0 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);color:var(--ink)}
+.search-bar button[aria-expanded=true]{border-color:var(--primary);color:var(--primary)}
+.filter-search{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px;padding:16px;border:1px solid var(--border);border-radius:var(--bigger-radius);background:var(--surface)}
+.filter-search label{display:grid;gap:4px;font-size:.85rem;color:var(--muted)}
+.filter-search .range-element{display:grid;gap:4px}

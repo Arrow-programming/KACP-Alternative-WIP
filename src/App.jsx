@@ -217,6 +217,11 @@ function Nav() {
                   >
                     Settings
                   </Link>
+                  {profileStatus?.project_moderators && [].concat(profileStatus.project_moderators).length > 0 && (
+                    <Link to="/mod-center" onClick={event => { event.currentTarget.closest('details').open = false; }}>
+                      Mod Center
+                    </Link>
+                  )}
                   <button className="nav-auth" onClick={signOut}>Sign out</button>
                 </div>
               </details>
