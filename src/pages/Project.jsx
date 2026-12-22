@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import CommentThread from '../components/CommentThread';
-import Comment from '../components/Comment';
 import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
 import { saveProjectSettings } from '../lib/projectSettings';
-import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
-import FlagButton from '../components/FlagButton'
 import FlagForm from '../components/FlagForm'
 import ProfileAvatar from '../components/ProfileAvatar';
+import ProjectLowerSection from './project-editor/ProjectLowerSection';
 import {
   getCanvasDimension,
   isValidCanvasDimension,
@@ -23,13 +20,6 @@ const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
   { id: 'questions', label: 'Questions' },
   { id: 'tips_thanks', label: 'Comments' },
-];
-
-const projectTabs = [
-  { id: 'about', label: 'About' },
-  { id: 'documentation', label: 'Documentation' },
-  { id: 'spin-offs', label: 'Spin-offs' },
-  { id: 'guidelines', label: 'Guidelines' },
 ];
 
 function getProfile(profiles) {
@@ -88,18 +78,6 @@ function isProjectRecord(value) {
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
 }
 
-// Declared at module level so it keeps its identity between renders of <Project />.
-function VoteUpButton({ isAuthor, voted, voteCount, onVote }) {
-  const label = isAuthor
-    ? `Votes • ${voteCount}`
-    : `${voted ? 'Voted Up!' : 'Vote Up'} • ${voteCount}`;
-  return (
-    <button className="button-primary" disabled={voted || isAuthor} onClick={onVote}>
-      {label}
-    </button>
-  );
-}
-
 export default function Project() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -108,7 +86,7 @@ export default function Project() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [discussionTab, setDiscussionTab] = useState('tips_thanks');
-  const [projectTab, setProjectTab] = useState('about');
+  const [projectTab, setProjectTab] = useState('documentation');
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' });
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
   const [commentSort, setCommentSort] = useState('recent');
@@ -144,7 +122,7 @@ export default function Project() {
   const [collabSaving, setCollabSaving] = useState(false);
   const [collabError, setCollabError] = useState('');
   const [collabStatus, setCollabStatus] = useState('');
-  const [userInfoCache, setUserInfoCache] = useState({}); // Cache for storing user info on discussions
+  const [userInfoCache] = useState({}); // Cache for storing user info on discussions
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -240,6 +218,8 @@ export default function Project() {
         .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
         .eq('id', id)
         .maybeSingle();
+
+      if (data.is_published) setProjectTab("discussion");
 
       if (!active) return;
       if (queryError) {
@@ -1174,201 +1154,58 @@ export default function Project() {
         openCollab={openCollab}
       />
 
-      {project.is_published && (
-        <section className="project-lower-section">
-          <div className="project-visitor-actions">
-            <button
-              type="button"
-              className="button-secondary project-star-button"
-              onClick={toggleStar}
-              disabled={starSaving}
-              aria-pressed={starred}
-              aria-label={starred ? 'Remove this program from starred programs' : 'Star this program'}
-            >
-              <svg className="project-star-icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M12 2.8l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 17.02l-5.56 2.9 1.06-6.2L3 9.33l6.22-.9L12 2.8z" />
-              </svg>
-              {starred ? 'Starred' : 'Star'}
-            </button>
-            <VoteUpButton
-              isAuthor={currentUserId === project.author_id}
-              voted={voted}
-              voteCount={project.vote_count ?? 0}
-              onVote={voteUpProject}
-            />
-            <FlagButton onClick={() => setFlagFormIsOpen(true)} />
-          </div>
-          <div className="project-main-tabs" role="tablist" aria-label="Program information">
-            {projectTabs.map(tab => (
-              <button
-                className={`project-main-tab${projectTab === tab.id ? ' is-active' : ''}`}
-                id={`project-tab-${tab.id}`}
-                key={tab.id}
-                onClick={() => setProjectTab(tab.id)}
-                role="tab"
-                aria-selected={projectTab === tab.id}
-                aria-controls="project-tab-content"
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          <div id="project-tab-content" role="tabpanel" aria-labelledby={`project-tab-${projectTab}`}>
-            {projectTab === 'about' && <section className="discussion-section" ref={discussionSectionRef}>
-              <div className="discussion-tabs" role="tablist" aria-label="Project discussions">
-                {discussionTabs.map(tab => (
-                  <button
-                    className={`discussion-tab${discussionTab === tab.id ? ' is-active' : ''}`}
-                    id={`discussion-tab-${tab.id}`}
-                    key={tab.id}
-                    onClick={() => {
-                      setDiscussionTab(tab.id);
-                      setCommentSort('recent');
-                      setReplyTo(null);
-                      setCommentText('');
-                      setReplyText('');
-                      setDiscussionActionError('');
-                    }}
-                    role="tab"
-                    aria-selected={discussionTab === tab.id}
-                    aria-controls="discussion-content"
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-              <div className="discussion-content" id="discussion-content" role="tabpanel" aria-labelledby={`discussion-tab-${discussionTab}`}>
-                {discussionError && <p className="discussion-error" role="alert">{discussionError}</p>}
-                {moderatorError && <p className="discussion-error" role="alert">Moderator check failed: {moderatorError}</p>}
-                {session
-                  ? (discussionTab !== 'help' || canStartHelpRequest)
-                    ? <Comment
-                      profile={profile}
-                      comment={{ author_id: session.user.id }}
-                      userInfoCache={userInfoCache}
-                      isForm
-                      form={{
-                        formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
-                          discussionTab === 'help' ? 'Request help' : 'Add a comment'),
-                        formAriaLabel: discussionTab === 'questions' ? 'Ask a question' : (
-                          discussionTab === 'help' ? 'Request help' : 'Write a comment'),
-                        formId: "project-comment-input",
-                        formPlaceholder: discussionTab === 'questions' ? 'Ask a question…' : (
-                          discussionTab === 'help' ? 'Describe what you need help with…' : 'Write a comment…'),
-                        onSubmit: submitComment,
-                        onCancel: null,
-                        onTextChange: setCommentText,
-                        text: commentText,
-                        submitting: submittingComment
-                      }}
-                    /> : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
-                  : <button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in</button>}
-                {!discussionLoadError && !commentsLoading && threads.length > 0 && (
-                  <div className="comments-toolbar">
-                    <label htmlFor="comment-sort">Sort by:</label>
-                    <select
-                      id="comment-sort"
-                      onChange={event => setCommentSort(event.target.value)}
-                      value={commentSort}
-                    >
-                      <option value="trending">Trending</option>
-                      <option value="top">Top Voted</option>
-                      <option value="recent">Recent</option>
-                    </select>
-                  </div>
-                )}
-                {!discussionLoadError && (commentsLoading
-                  ? <p className="comments-status">Loading…</p>
-                  : threads.length === 0
-                    ? <p className="comments-status">No comments.</p>
-                    : <div className="comment-list">
-                      {sortedThreads.map(comment => (
-                        <CommentThread
-                          currentProfile={profile}
-                          key={comment.id}
-                          comment={comment}
-                          isModerator={isModerator}
-                          currentUserId={currentUserId}
-                          pendingVoteId={pendingVote}
-                          deletingCommentId={deletingCommentId}
-                          editingCommentId={editingCommentId}
-                          editingCommentText={editingCommentText}
-                          submittingEdit={submittingEdit}
-                          pendingPinId={pendingPinId}
-                          canPin={canPinComments}
-                          replyToId={replyTo?.id}
-                          replyText={replyText}
-                          replyAvatarUrl={session?.user.user_metadata?.avatar_url || session?.user.user_metadata?.picture}
-                          submittingReply={submittingComment}
-                          onReply={replyToComment}
-                          onReplyTextChange={setReplyText}
-                          onReplySubmit={event => submitComment(event, true)}
-                          onReplyCancel={() => {
-                            setReplyTo(null);
-                            setReplyText('');
-                          }}
-                          onVote={voteOnComment}
-                          onDelete={deleteComment}
-                          onEdit={editComment}
-                          onEditTextChange={setEditingCommentText}
-                          onEditSubmit={submitCommentEdit}
-                          onEditCancel={cancelCommentEdit}
-                          onTogglePin={toggleCommentPin}
-                          userInfoCache={userInfoCache}
-                        />
-                      ))}
-                    </div>)}
-              </div>
-            </section>}
-            {projectTab === 'documentation' && (
-              <section className="project-tab-message">
-                <h2>Documentation</h2>
-                <p>No documentation has been added for this program yet.</p>
-              </section>
-            )}
-            {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}
-            {projectTab === 'spin-offs' && (
-              <section className="project-spin-offs">
-                <div className="spin-offs-intro">
-                  <p>If you save a spin-off of this project, you will see it here (as well as in your My Projects list).</p>
-                  {session && <Link className="button-secondary" to={`/profile/${session.user.id}`}>Browse My Projects</Link>}
-                </div>
-                <div className="spin-offs-heading">
-                  <h2>All Spin-offs</h2>
-                  <span>Recent</span>
-                </div>
-                {!hasSpinOffData && <p className="state-message">Loading spin-offs…</p>}
-                {hasSpinOffData && spinOffData.error && (
-                  <p className="state-message state-error" role="alert">{spinOffData.error}</p>
-                )}
-                {hasSpinOffData && !spinOffData.error && spinOffData.projects.length === 0 && (
-                  <p className="state-message">No spin-offs yet.</p>
-                )}
-                {hasSpinOffData && !spinOffData.error && spinOffData.projects.length > 0 && (
-                  <div className="project-grid">
-                    {spinOffData.projects.map(spinOff => {
-                      const author = getProfile(spinOff.profiles);
-                      return (
-                        <article className="project-card" key={spinOff.id}>
-                          <Link className="project-card-preview" to={`/project/${spinOff.id}`} aria-label={spinOff.title}>
-                            {spinOff.thumbnail && <img src={spinOff.thumbnail} alt="" loading="lazy" />}
-                          </Link>
-                          <div className="project-card-details">
-                            <h3><Link to={`/project/${spinOff.id}`}>{spinOff.title}</Link></h3>
-                            <Link className="project-card-author" to={`/profile/${spinOff.author_id}`}>
-                              {author?.username || 'Member'}
-                            </Link>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            )}
-          </div>
-        </section>
-      )}
+      <ProjectLowerSection
+        isNew={false}
+        isPublished={project.is_published}
+        identity={{ project, currentUserId, session, profile }}
+        starring={{ toggleStar, starSaving, starred }}
+        voting={{ voted, voteUpProject }}
+        flagging={{ setFlagFormIsOpen }}
+        tabs={{ projectTab, setProjectTab }}
+        discussion={{
+          discussionTabs,
+          discussionSectionRef,
+          discussionTab,
+          setDiscussionTab,
+          discussionError,
+          moderatorError,
+          discussionLoadError,
+          commentsLoading,
+          canStartHelpRequest,
+          startDiscussionSignIn,
+          commentSort,
+          setCommentSort,
+          threads,
+          sortedThreads,
+          commentText,
+          setCommentText,
+          submittingComment,
+          submitComment,
+          replyTo,
+          setReplyTo,
+          replyText,
+          setReplyText,
+          replyToComment,
+          setDiscussionActionError,
+          isModerator,
+          pendingVote,
+          voteOnComment,
+          deletingCommentId,
+          deleteComment,
+          editingCommentId,
+          editingCommentText,
+          setEditingCommentText,
+          submittingEdit,
+          submitCommentEdit,
+          editComment,
+          cancelCommentEdit,
+          pendingPinId,
+          canPinComments,
+          toggleCommentPin,
+          userInfoCache,
+        }}
+        spinOffs={{ hasSpinOffData, spinOffData }}
+      />
       {flagFormIsOpen && <FlagForm program={{ ...project }} setFlagFormIsOpen={setFlagFormIsOpen} />}
     </main>
   );
