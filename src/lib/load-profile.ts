@@ -1,3 +1,4 @@
+import { contentId, contentPages, contentRequest, withCurrentVoteCounts } from './content-api';
 
 interface res {
 	success: boolean,
@@ -14,17 +15,21 @@ function getErrors (errors: Array<string>): res {
 }
 
 function getSubscribers (profileData, id, session, supabase) {
-	return supabase
-		.rpc('get_profile_subscription', { profile_id: id })
-		.then(( { data: subscription, error } ) => {
-			if (error) return Promise.reject(getErrors([error.message]));
-			if (subscription == null) return Promise.reject(getErrors(["Could not find subscriptions."]))
-
-			profileData.subscribers = subscription.subscriber_count;
-			profileData.subscribed = Boolean(subscription.is_subscribed);
+	return contentRequest(`/api/v2/profiles/${contentId(id)}/subscription`, { session })
+		.then(subscription => {
+			profileData.subscribers = subscription.subscriberCount;
+			profileData.subscribed = Boolean(subscription.viewerSubscribed);
 
 			return profileData;
 		})
+}
+
+function getProfileContent (profileData, id, session) {
+	return contentRequest(`/api/v2/profiles/${contentId(id)}/content`, { session })
+		.then(content => {
+			if (content.hasContent) profileData.bio = content.bio;
+			return profileData;
+		});
 }
 
 function getProjects (profileData, id, session, supabase) {
@@ -39,11 +44,11 @@ function getProjects (profileData, id, session, supabase) {
 	query = query.order('created_at', { ascending: false });
 
 	return query
-		.then(( { data: projectData, error: projectError } ) => {
+		.then(async ( { data: projectData, error: projectError } ) => {
 			if (projectError) return Promise.reject(getErrors([projectError.message]));
 			if (!projectData) return Promise.reject(getErrors(["Could not find projects."]))
 
-			profileData.projectData = projectData
+			profileData.projectData = await withCurrentVoteCounts(projectData)
 			
 			return profileData;
 		})
@@ -65,42 +70,29 @@ function getProfilePosts (profileData, id, supabase) {
 		})
 }
 
-function getStarredProjects (profileData, id, session, supabase) {
-	function returnEmptyStarred () {
+async function getStarredProjects (profileData, id, session, supabase) {
+	if (session?.user.id !== id) {
 		profileData.favoriteProjects = [];
 		return profileData;
 	}
-
-	if (session?.user.id !== id) {
-		return returnEmptyStarred();
+	const [legacy, fresh] = await Promise.all([
+		supabase.from('project_favorites').select('project_id').eq('user_id', id)
+			.order('created_at', { ascending: false }),
+		contentPages('/api/v2/me/favorites', session),
+	]);
+	if (legacy.error) throw getErrors([legacy.error.message]);
+	const ids = [...new Set([...(legacy.data ?? []).map(row => row.project_id),
+		...fresh.map(row => row.projectId)])];
+	if (ids.length === 0) {
+		profileData.favoriteProjects = [];
+		return profileData;
 	}
-
-	return supabase
-		.from("project_favorites")
-		.select("project_id")
-		.eq("user_id", id)
-		.order("created_at", { ascending: false })
-		.then(( { data: favoriteRows, error: favoriteError } ) => {
-			if (favoriteError) return Promise.reject(getErrors([favoriteError.message]));
-			if (favoriteRows == null) return Promise.reject(getErrors(["Could not load favorite projects."]));
-
-			const favoriteIds = (favoriteRows ?? []).map(row => row.project_id);
-			if (favoriteIds.length === 0) return returnEmptyStarred();
-
-			return supabase
-				.from('projects')
-				.select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
-				.in('id', favoriteIds)
-				.eq('is_published', true)
-				.then(( { data: favoriteProjects, error: favoriteProjectsError } ) => {
-					if (favoriteProjectsError) return Promise.reject(getErrors([favoriteProjectsError.message]));
-
-					profileData.favoriteProjects = favoriteProjects ?? [];
-
-					return profileData;
-				})
-			
-		})
+	const { data, error } = await supabase.from('projects')
+		.select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
+		.in('id', ids).eq('is_published', true);
+	if (error) throw getErrors([error.message]);
+	profileData.favoriteProjects = await withCurrentVoteCounts(data ?? []);
+	return profileData;
 }
 
 function getContributingProjects (profileData, id, session, supabase) {
@@ -130,10 +122,10 @@ function getContributingProjects (profileData, id, session, supabase) {
 				contributedQuery = contributedQuery.eq('is_published', true);
 			}
 
-			return contributedQuery.then(({ data: contributedProjects, error: contributedProjectsError }) => {
+			return contributedQuery.then(async ({ data: contributedProjects, error: contributedProjectsError }) => {
 				if (contributedProjectsError) return Promise.reject(getErrors([contributedProjectsError.message]));
 
-				profileData.contributingProjects = contributedProjects;
+				profileData.contributingProjects = await withCurrentVoteCounts(contributedProjects ?? []);
 				return profileData;
 			})
 		})
@@ -159,6 +151,7 @@ export default function loadProfile (id, session, supabase): Promise<any> {
 			return data;
 		})
 		.then(profileData => getSubscribers(profileData, id, session, supabase))
+		.then(profileData => getProfileContent(profileData, id, session))
 		.then(profileData => getProfilePosts(profileData, id, supabase))
 		.then(profileData => getProjects(profileData, id, session, supabase))
 		.then(profileData => getStarredProjects(profileData, id, session, supabase))

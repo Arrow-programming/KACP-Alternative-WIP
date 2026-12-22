@@ -78,7 +78,7 @@ export default function CommentThread({
         userInfoCache={userInfoCache}
         edit={{
           onEdit,
-          showEdit: comment.author_id === currentUserId,
+          showEdit: comment.source === 'v2' && comment.author_id === currentUserId,
           onEditSubmit,
           onEditTextChange,
           onEditCancel,
@@ -88,19 +88,20 @@ export default function CommentThread({
         }}
         delete={{
           onDelete,
-          showDelete: isModerator || comment.author_id === currentUserId,
+          showDelete: comment.source === 'v2' && (isModerator || comment.author_id === currentUserId),
           deletingCommentId
         }}
         pin={{
           onTogglePin,
-          showPin: canPin,
+          showPin: canPin && comment.source === 'v2',
           pendingPinId
         }}
         vote={{
           onVote,
           vote,
           pendingVoteId,
-          voteCount
+          voteCount,
+          readOnly: comment.source !== 'v2'
         }}
         reply={{
           onReply,
