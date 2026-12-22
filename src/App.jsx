@@ -90,7 +90,7 @@ function Nav() {
     supabase.rpc('is_project_moderator')
       .then(({ data, error: queryError }) => {
         if (!active) return;
-        setIsModerator(true);
+        setIsModerator(data === true);
       })
       .catch(checkError => {
         if (active) {
