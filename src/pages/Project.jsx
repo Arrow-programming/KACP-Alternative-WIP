@@ -462,6 +462,11 @@ export default function Project() {
     setDiscussionActionError('');
 
     try {
+      if (session.user.standing !== 'outstanding'){
+        console.warn("You're either suspended or banned. You can not post in the meantime.");
+        setCommentText('You\'re either suspended or banned. You can not post in the meantime.')
+        return;
+      }
       const { error: insertError } = await supabase.from('project_comments').insert({
         project_id: project.id,
         author_id: session.user.id,
@@ -1515,7 +1520,7 @@ export default function Project() {
           </div>
         </section>
       )}
-      {flagFormIsOpen && <FlagForm program={{ ...project }} setFlagFormIsOpen={setFlagFormIsOpen} />}
+      {flagFormIsOpen && <FlagForm target={{ ...project }} targetType="program" setFlagFormIsOpen={setFlagFormIsOpen} />}
     </main>
   );
 }

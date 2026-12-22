@@ -24,6 +24,9 @@
   --surface-hover: #eef5f0;
   --tab-idle-bg: rgba(9, 35, 40, .05);
   --shadow: rgba(34, 57, 91, .11);
+  --urgent: rgb(183, 0, 0);
+  --urgent-hover: rgb(217, 0, 0);
+  --urgent-pressed: rgb(151, 0, 0);
 
   --warning: #865900;
   --success: #267a45;

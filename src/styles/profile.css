@@ -355,3 +355,28 @@
   flex: 1;
   min-width: 0;
 }
+
+.report-user {
+  background-color: var(--urgent);
+  color: white;
+
+  padding: 0.5em 1em;
+
+  border-radius: var(--radius);
+  border: none;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+
+  margin-left: auto;
+  
+  font-weight: bold;
+}
+.report-user:hover {
+  background-color: var(--urgent-hover);
+}
+.report-user:active {
+  background-color: var(--urgent-pressed);
+}

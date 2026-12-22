@@ -1512,7 +1512,7 @@
 }
 
 .project-flag-button {
-  background-color: rgb(183, 0, 0);
+  background-color: var(--urgent);
   color: white;
 
 
@@ -1532,11 +1532,11 @@
 }
 
 .project-flag-button:hover {
-  background-color: rgb(217, 0, 0);
+  background-color: var(--urgent-hover);
 }
 
 .project-flag-button:active {
-  background-color: rgb(151, 0, 0);
+  background-color: var(--urgent-pressed);
 }
 
 .project-flag-button svg {
@@ -1548,6 +1548,8 @@
   position: fixed;
   top: 0;
   left: 0;
+
+  z-index: 500;
 
   width: 100vw;
   height: 100vh;
@@ -1614,6 +1616,7 @@
   margin: 1rem 0;
 
   border-radius: var(--radius);
+  border: 1px solid white;
 
   background-color: var(--dark-bg);
 
@@ -1625,7 +1628,9 @@
   opacity: 1;
   height: fit-content;
 }
-
+.flag-form select option {
+  color: white;
+}
 .flag-form select option:checked {
   background-color: var(--dark-primary);
   color: var(--dark-bg);

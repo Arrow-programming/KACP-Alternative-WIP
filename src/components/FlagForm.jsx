@@ -3,17 +3,17 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../lib/AuthContext'
 import { useNavigate } from 'react-router-dom'
 
-const reasons = {
-    "AI-Generated" : "The user created all or a majority of the program with artificial intelligence",
-    "Plagarism" : "The user copied all or a majority of the program from another user without proper credits",
-    "Offensive" : "The program targets and insults a specific group due to race, gender, sexual orientation, religion, etc.",
-    "Off-Topic" : "The program instigates unnecessary conflicts, or is too personal or unhelpful to be considered appropriate",
-    "Invasive" : "The program attempts to intefere with user information (e.g. delete projects, edit usernames, etc.)",
-    "Pleading" : "The author requests other users to vote up the program or has agreements with other users to exchange votes",
-    "Other" : ""
-};
+const FlagForm = ({ target, targetType, setFlagFormIsOpen }) => {
+    const reasons = {
+        "AI-Generated" : "The user created all or a majority of the program with artificial intelligence",
+        "Plagarism" : "The user copied all or a majority of the program from another user without proper credits",
+        "Offensive" : `The ${targetType} targets and insults a specific group due to race, gender, sexual orientation, religion, etc.`,
+        "Off-Topic" : `The ${targetType} instigates unnecessary conflicts, or is too personal or unhelpful to be considered appropriate`,
+        "Invasive" : `The ${targetType} attempts to intefere with user information (e.g. delete projects, edit usernames, etc.)`,
+        "Pleading" : "The user requests other users to vote up the program or has agreements with other users to exchange votes",
+        "Other" : ""
+    };
 
-const FlagForm = ({ program, setFlagFormIsOpen }) => {
     const [reason, setReason] = useState("AI-Generated");
     const [description, setDescription] = useState(reasons[reason]);
     const [notes, setNotes] = useState("");
@@ -38,28 +38,21 @@ const FlagForm = ({ program, setFlagFormIsOpen }) => {
                     reason: reason !== 'Other' ? reason : customReason,
                     notes,
                     status: "unresolved",
-                    target_type: "program",
-                    target_id: program.id,
+                    target_type: targetType,
+                    target_id: target.id,
                 }]);
             if (submitError){
                 console.error(submitError)
                 setError(submitError);
             } else {
-                console.log(data);
                 console.log("Successfully submitted report! Thank you!")
+                setFlagFormIsOpen(false);
             }
         } catch (err) {
             console.error(err);
             setError(err);
         }
     };
-
-    // keep for now
-    // const testFetch = async () => {
-    //     const { data, error } = await supabase.from('reports').select("*");
-    //     console.log("current reports:", { data, error });
-    // };
-    // testFetch();
 
     const updateReason = (newReason) => {
         setReason(newReason);
@@ -76,9 +69,9 @@ const FlagForm = ({ program, setFlagFormIsOpen }) => {
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
                 </div>
-                <h2>Flag "{program.title}"</h2>
+                <h2>Flag {target.title ?? target.username ?? "UNKNOWN TARGET"}</h2>
                 <p>
-                    If this project breaks the guidelines, 
+                    If this {targetType} broke the guidelines, 
                     please report down below
                 </p>
 
@@ -88,10 +81,12 @@ const FlagForm = ({ program, setFlagFormIsOpen }) => {
                         <option key={index}>{key}</option>
                     ))}
                 </select>
-                {description && <p class='reason-description'>{description}</p>}
+                {description && <p className='reason-description'>{description}</p>}
                 
                 {reason === "Other" && (
-                    <input placeholder='State your custom reason here (e.g underage user, harrassment, phishing...)'></input>
+                    <input placeholder='State your custom reason here (e.g underage user, harrassment, phishing...)'
+                        onChange={(e) => setCustomReason(e.target.value)}
+                        required={reason === "Other"}></input>
                 )}
 
                 <label htmlFor="notes">Provide additional details down below (optional):</label>
