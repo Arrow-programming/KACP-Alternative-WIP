@@ -16,10 +16,17 @@ class ProjectPermissions:
         self.key = publishable_key or os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
         if not self.base_url.startswith("https://") or not self.key:
             raise RuntimeError("Supabase permission lookup is not configured")
+        self.lookup_url = (os.environ.get("PUBLICATION_LOOKUP_URL", "").rstrip("/")
+                           if base_url is None else "")
+        if self.lookup_url and not self.lookup_url.startswith("http://127.0.0.1:"):
+            raise RuntimeError("Permission proxy must use loopback")
         self.opener = opener or urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
+    def _url(self, path):
+        return (self.lookup_url + "/v1/supabase" if self.lookup_url else self.base_url) + path
+
     def _rows(self, table, params, token):
-        url = f"{self.base_url}/rest/v1/{table}?{urllib.parse.urlencode(params)}"
+        url = self._url(f"/rest/v1/{table}?{urllib.parse.urlencode(params)}")
         request = urllib.request.Request(url, headers={
             "apikey": self.key,
             "Authorization": "Bearer " + (token or self.key),
@@ -98,7 +105,7 @@ class ProjectPermissions:
 
     def legacy_subscription_count(self, profile_id, token):
         request = urllib.request.Request(
-            f"{self.base_url}/rest/v1/rpc/get_profile_subscription",
+            self._url("/rest/v1/rpc/get_profile_subscription"),
             data=json.dumps({"profile_id": str(uuid.UUID(profile_id))}).encode(),
             method="POST", headers={
                 "apikey": self.key,
@@ -141,7 +148,7 @@ class ProjectPermissions:
 
     def moderator(self, user_id, token):
         request = urllib.request.Request(
-            f"{self.base_url}/rest/v1/rpc/is_project_moderator",
+            self._url("/rest/v1/rpc/is_project_moderator"),
             data=b"{}", method="POST", headers={
                 "apikey": self.key, "Authorization": "Bearer " + token,
                 "Content-Type": "application/json", "Accept": "application/json",
@@ -159,7 +166,7 @@ class ProjectPermissions:
 
     def accept_contributor(self, project_id, user_id, token):
         request = urllib.request.Request(
-            f"{self.base_url}/rest/v1/project_contributors",
+            self._url("/rest/v1/project_contributors"),
             data=json.dumps({"project_id": project_id, "user_id": user_id}).encode(),
             method="POST", headers={
                 "apikey": self.key, "Authorization": "Bearer " + token,

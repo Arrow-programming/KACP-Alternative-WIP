@@ -12,7 +12,7 @@ The V2 process serves production storage traffic. The website still uses compati
 - `v2_records.py`: adds V2 community and defined-content tables to a copy of V1's `index.sqlite`. Existing object rows remain in place; older Supabase social rows stay readable through the website fallback until backfill.
 - `v2_policy.py`: live operator settings, per-user overrides, method switches, and versioned content definitions in a separate `policy.sqlite`.
 - `v2_content.py`: bounded, operator-defined content records with fixed owner and project permission templates.
-- `publication_lookup.py`: read-only publication and project-owner lookup against Supabase. It runs as a separate private service.
+- `publication_lookup.py`: an isolated loopback helper for publication checks, constrained Supabase permission reads, and contributor acceptance. It runs as a separate private service with the outbound connection the API process lacks.
 - `seaweed_s3_compat.py`: image S3 compatibility gateway and legacy image delivery. It runs as a separate service.
 
 The proxy, systemd units, object backend, buckets, credentials, and runtime database are deployment dependencies. Image uploads use a separate signed-upload flow through `seaweed_s3_compat.py`; the V2 standby gateway and V2 API now enforce the same live policy for those writes.

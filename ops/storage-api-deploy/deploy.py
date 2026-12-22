@@ -23,11 +23,13 @@ import time
 
 SOURCE = Path(__file__).resolve().parents[2] / "services" / "storage-api"
 TARGET = Path("/opt/clovercode-v2-stage")
+LOOKUP_TARGET = Path("/opt/clovercode/publication_lookup.py")
 POLICY = Path("/var/lib/seaweedfs-clovercode-v2-stage/api/policy.sqlite")
 SERVICE = "clovercode-v2-api-stage.service"
+LOOKUP_SERVICE = "clovercode-publication-lookup.service"
 API_FILES = (
     "community.py", "bridge.py", "v2.py", "v2_code.py", "v2_content.py",
-    "v2_discovery.py",
+    "v2_discovery.py", "publication_lookup.py",
     "v2_images.py", "v2_permissions.py", "v2_policy.py", "v2_records.py",
     "v2_social.py", "v2_storage.py",
 )
@@ -128,6 +130,29 @@ def service(command):
     subprocess.run(["/usr/bin/systemctl", command, SERVICE], check=True, timeout=30)
 
 
+def lookup_service(command):
+    subprocess.run(["/usr/bin/systemctl", command, LOOKUP_SERVICE], check=True, timeout=30)
+
+
+def target_path(name):
+    return LOOKUP_TARGET if name == "publication_lookup.py" else TARGET / name
+
+
+def lookup_healthy():
+    import urllib.request
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    for _ in range(20):
+        try:
+            with opener.open("http://127.0.0.1:18749/healthz", timeout=2) as response:
+                if response.status == 200 and json.load(response).get("status") == "ok":
+                    lookup_service("is-active")
+                    return True
+        except (OSError, ValueError, subprocess.CalledProcessError):
+            pass
+        time.sleep(0.2)
+    return False
+
+
 def healthy():
     import urllib.request
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -215,14 +240,18 @@ def serve():
     with lock_path.open("w") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         service("is-active")
-        original = {name: (TARGET / name).read_bytes() if (TARGET / name).is_file() else None
+        original = {name: target_path(name).read_bytes() if target_path(name).is_file() else None
                     for name in files}
         changed = []
         try:
             for name, content in files.items():
                 if original[name] != content:
-                    write_atomic(TARGET / name, content)
+                    write_atomic(target_path(name), content)
                     changed.append(name)
+            if "publication_lookup.py" in changed:
+                lookup_service("restart")
+                if not lookup_healthy():
+                    raise RuntimeError("Permission lookup health check failed after restart")
             service("restart")
             if not healthy() or not discovery_ready():
                 raise RuntimeError("API readiness check failed after restart")
@@ -234,9 +263,13 @@ def serve():
         except Exception:
             for name in changed:
                 if original[name] is None:
-                    (TARGET / name).unlink(missing_ok=True)
+                    target_path(name).unlink(missing_ok=True)
                 else:
-                    write_atomic(TARGET / name, original[name])
+                    write_atomic(target_path(name), original[name])
+            if "publication_lookup.py" in changed:
+                lookup_service("restart")
+                if not lookup_healthy():
+                    raise RuntimeError("Permission lookup rollback failed health check")
             service("restart")
             if not healthy():
                 raise RuntimeError("API rollback also failed health check")

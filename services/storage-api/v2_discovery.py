@@ -30,6 +30,10 @@ class PublicCatalog:
         self.key = publishable_key or os.environ.get("SUPABASE_PUBLISHABLE_KEY", "")
         if not self.base_url.startswith("https://") or not self.key:
             raise RuntimeError("Public project catalog is not configured")
+        self.lookup_url = (os.environ.get("PUBLICATION_LOOKUP_URL", "").rstrip("/")
+                           if base_url is None else "")
+        if self.lookup_url and not self.lookup_url.startswith("http://127.0.0.1:"):
+            raise RuntimeError("Catalog proxy must use loopback")
         self.opener = opener or urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def all_published(self):
@@ -40,7 +44,7 @@ class PublicCatalog:
                 "limit": str(FETCH_SIZE), "offset": str(len(projects)),
             })
             request = urllib.request.Request(
-                f"{self.base_url}/rest/v1/projects?{query}",
+                f"{self.lookup_url + '/v1/supabase' if self.lookup_url else self.base_url}/rest/v1/projects?{query}",
                 headers={"apikey": self.key, "Authorization": "Bearer " + self.key,
                          "Accept": "application/json"},
             )
