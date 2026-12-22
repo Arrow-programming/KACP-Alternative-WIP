@@ -2,6 +2,8 @@
 
 This guide describes the V2 API contract. The base URL is `https://storage.clovercode.org`. All paths below are relative to that URL. A route is available only after the storage operator deploys its implementation.
 
+After a merge to `main`, GitHub Actions publishes the [OpenAPI description](https://clovercode.org/contracts/storage-api/openapi-v2.json), [behavioral contract](https://clovercode.org/contracts/storage-api/contract.md), and [this guide](https://clovercode.org/docs/clovercode-api-v2.md) as static files. Publication does not change the running API.
+
 The deployed website still uses V1-compatible project code routes. V2 image and community routes are documented here for the planned frontend migration. Existing Supabase social data is not automatically copied into V2 record tables.
 
 ## Authentication and request conventions
