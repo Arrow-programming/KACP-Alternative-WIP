@@ -465,14 +465,24 @@ export default function Workspace({ type, data }) {
                 <option value="warn">Warn</option>
                 <option value="error">Error</option>
               </select>
-              <button
-                type="button"
-                className="discrete-btn close-console-btn"
-                aria-label="Close console"
-                onClick={() => setConsoleOpen(false)}
-              >
-                ✕
-              </button>
+              <div>
+                <button
+                  type="button"
+                  className="discrete-btn clear-console-btn"
+                  aria-label="Clear console"
+                  onClick={() => setConsoleEntries([])}
+                >
+                  ⟳
+                </button>
+                <button
+                  type="button"
+                  className="discrete-btn close-console-btn"
+                  aria-label="Close console"
+                  onClick={() => setConsoleOpen(false)}
+                >
+                  ✕
+                </button>
+              </div>
             </div>
             <div className="preview-console-output">
               {consoleEntries.filter(entry => consoleFilter === 'all' || entry.level === consoleFilter).map((entry, index) => (

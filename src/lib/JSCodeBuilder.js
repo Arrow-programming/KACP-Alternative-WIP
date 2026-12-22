@@ -1,20 +1,6 @@
 import { JSHINT } from "jshint";
 import { P5_GLOBALS, PJS_GLOBALS } from "./jshintGlobals";
 
-/**
- * Represents an error thrown by JS in the editor.
- */
-class UserJSHintErrorList extends Error {
-    /**
-     * @param {[number, number, string][]} errors 
-     */
-    constructor(errors) {
-        super("One or more jshint error(s) occured.");
-        this.name = "UserJSError";
-        this.errors = errors;
-    }
-}
-
 const p5MethodNames = [
     "setup",
     "draw",
@@ -138,6 +124,56 @@ function escapeHtml(text) {
 }
 
 /**
+ * Wraps code and imports in a full html document.
+ * @param {string} title
+ * @param {string} imports 
+ * @param {string} code 
+ */
+function wrapHtml(title, imports, code) {
+    return `
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>${escapeHtml(title)}</title>
+
+        <style>
+            html {
+                width: 100%;
+                height: 100%;
+            }
+
+            body {
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                height: 100%;
+                overflow: hidden;
+                width: 100vw;
+                height: 100vh;
+            }
+
+            .sketch {
+                display: block;
+                transform-origin: top left;
+            }
+        </style>
+    </head>
+    <body>
+        <!-- load graphics library -->
+        ${imports}
+        
+        <script>window.runUserCode = () => {};</script>
+
+        <script>
+            ${code}
+        </script>
+    </body>
+</html>`;
+}
+
+/**
  * Parses user code, determines what needs to be imported, and returns both code and imports wrapped
  * in an html document. Also returns any jshint or directive errors.
  * @param {number} width The configured canvas width.
@@ -189,7 +225,6 @@ export default function buildJs(width, height, title, baseCode) {
         }
     }
 
-
     // user code gets wrapped in a try-catch block, so strip that off it if it's there
     let trimmedLines = baseCode.split("\n");
     if (trimmedLines[0] === "try {") {
@@ -208,23 +243,30 @@ export default function buildJs(width, height, title, baseCode) {
         globals = P5_GLOBALS;
     }
 
-    // only check user code without the try/catch
     JSHINT(trimmedLines, JSHINT_OPTIONS, globals);
-    // console.log(JSHINT.data());
     // throw a single error with every failed check
     const jshintErrors = JSHINT.data().errors;
-    if (jshintErrors != undefined && errors.length > 0) {
+    if (jshintErrors != undefined && jshintErrors.length > 0) {
         for (const error of jshintErrors) {
             // errors.push([error.line, error.character, error.reason]);
             errors.push(`${error.line}:${error.character} | ${error.reason}`);
         }
-        
-        console.error(`jshint checks failed:\n${errorMessages.map(e => e[2]).join("\n")}`);
+    }
+
+    if (errors.length > 0) {
+        console.log(errors.map(e => e.toString()).join(","));
+        return wrapHtml(title,
+            `<script type="text/javascript" src="${baseURL}/baseJSInjector.js"></script>`, `
+            window.runUserCode = () => {
+                const errors = [${errors.map(e => `"${e}"`).join(",")}];
+                console.error(\`found syntax errors:\\n\${errors.join("\\n")}\`);
+            };
+        `);
     }
 
     // if the jshint checks pass, inject loop protection
-    // i should really use a proper AST parser for this, but regex should work unless you do some
-    // really weird stuff
+    // i should really use a proper AST parser for this, but regex should work unless you do
+    // some really weird stuff
     if (loopProtector) {
         const allLines = baseCode.split("\n");
         const forRegex = /for \(.*\)\s*{/gm;
@@ -256,7 +298,6 @@ export default function buildJs(width, height, title, baseCode) {
     let imports = `<script type="text/javascript" src="${baseURL}/baseJSInjector.js"></script>`;
     /** @type {string} */
     let codeWithBackend;
-
     if (useLegacyRenderer) {
         console.log("[JS Editor] Using legacy (PJS) rendering");
 
@@ -266,7 +307,7 @@ export default function buildJs(width, height, title, baseCode) {
         codeWithBackend = `
         window.runUserCode = () => {
             const Program = () => {
-             ${baseCode}
+            ${baseCode}
             };
             runPJS(Program);
         };`;
@@ -309,64 +350,21 @@ export default function buildJs(width, height, title, baseCode) {
                 console.error(\`\${e.message}\n\${trimErrorStack(e)}\`);
             }
         };`
-    }
 
-    // console.log(codeWithBackend);
+        // console.log(codeWithBackend);
 
-    if (fontNames.length > 0) {
-        const linkArg = `family=${fontNames.map((n) => n.split(' ').join('+')).join('&family=')}`;
+        if (fontNames.length > 0) {
+            const linkArg = `family=${fontNames.map((n) => n.split(' ').join('+')).join('&family=')}`;
 
-        imports += `
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?${linkArg}&display=swap" rel="stylesheet">`;
+            imports += `
+            <link rel="preconnect" href="https://fonts.googleapis.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+            <link href="https://fonts.googleapis.com/css2?${linkArg}&display=swap" rel="stylesheet">`;
+        }
     }
 
     const safeCode = codeWithBackend.replace(/<\/script/gi, '<\\/script');
-    const wrapped = `
-<!DOCTYPE html>
-<html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>${escapeHtml(title)}</title>
-
-        <style>
-            html {
-                width: 100%;
-                height: 100%;
-            }
-
-            body {
-                margin: 0;
-                padding: 0;
-                width: 100%;
-                height: 100%;
-                overflow: hidden;
-                width: 100vw;
-                height: 100vh;
-            }
-
-            .sketch {
-                display: block;
-                transform-origin: top left;
-            }
-        </style>
-    </head>
-    <body>
-        <!-- load graphics library -->
-        ${imports}
-        
-        <script>window.runUserCode = () => {};</script>
-
-        <script>
-            ${safeCode}
-        </script>
-    </body>
-</html>
-    `;
-
-    return wrapped;
+    return wrapHtml(title, imports, safeCode);
 }
 
 /**

@@ -864,6 +864,12 @@
   background: var(--surface);
 }
 
+.clear-console-btn {
+  margin-right: 8px;
+  padding: 3px 6px;
+  background: var(--surface);
+}
+
 .preview-console-filter {
   min-height: 28px;
   padding: 4px 24px 4px 8px;
