@@ -46,6 +46,7 @@ function setup(project, insertError = null) {
   const calls = [];
   const navigate = (...args) => calls.push(['navigate', ...args]);
   const supabase = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: '22222222-2222-4222-8222-222222222222' }, access_token: 'token' } }, error: null }) },
     from(table) {
       assert.equal(table, 'projects');
       const query = {
