@@ -32,7 +32,38 @@
             })()
         </script>
     </head>
+    <script type="module">
+        import { supabase } from '/src/lib/supabase.js'
 
+        supabase.auth.getSession().then(async ({ data }) => {
+            if (!data.session) return
+
+            const { data: profile } = await supabase.from('profiles')
+                .select('username')
+                .eq('id', data.session.user.id)
+                .maybeSingle()
+
+            const label = document.createElement('span')
+            label.textContent = `You're logged in as: ${profile?.username || data.session.user.email}`
+
+            const button = document.createElement('button')
+            button.className = 'btn primary'
+            button.style.whiteSpace = 'nowrap'
+            button.textContent = 'Browse Projects'
+            button.onclick = () => location.href = './app/#/'
+
+            const logout = document.createElement('button')
+            logout.className = 'btn secondary'
+            logout.textContent = 'Log out'
+            logout.style.whiteSpace = 'nowrap'
+            logout.onclick = async () => {
+                await supabase.auth.signOut()
+                location.reload()
+            }
+
+            document.querySelector('.hero .buttons').replaceChildren(label, button, logout)
+        })
+    </script>
     <body>
         <nav>
             <button class="material-symbols-rounded" onclick="location.href='./app/#/login'">account_circle</button>
