@@ -458,9 +458,16 @@ export default function Project() {
     setDiscussionActionError('');
 
     try {
-      if (session.user.standing !== 'outstanding'){
-        console.warn("You're either suspended or banned. You can not post in the meantime.");
-        setCommentText('You\'re either suspended or banned. You can not post in the meantime.')
+      if (!profile || profile.userId !== session.user.id) {
+        setDiscussionActionError('Could not verify your account status. Please try again.');
+        return;
+      }
+      if (profile.error) {
+        setDiscussionActionError(`Could not verify your account status: ${profile.error}`);
+        return;
+      }
+      if (profile.standing !== 'outstanding') {
+        setDiscussionActionError('Your account is suspended or banned and cannot post right now.');
         return;
       }
       const { error: insertError } = await supabase.from('project_comments').insert({
