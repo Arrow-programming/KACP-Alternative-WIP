@@ -258,15 +258,17 @@ export default function Notifications() {
                 const comment = notification.comment;
                 const action = notification.notification_type === 'contributor_invite'
                   ? 'invited you to collaborate on'
-                  : notification.notification_type === 'mention'
-                  ? 'mentioned you in a discussion on'
-                  : notification.notification_type === 'reply'
-                    ? 'replied in a discussion on'
-                    : comment?.category === 'questions'
-                      ? 'asked a question on'
-                      : comment?.category === 'help'
-                        ? 'posted a help request on'
-                        : 'commented on';
+                  : notification.notification_type === 'new_program'
+                    ? 'published'
+                    : notification.notification_type === 'mention'
+                      ? 'mentioned you in a discussion on'
+                      : notification.notification_type === 'reply'
+                        ? 'replied in a discussion on'
+                        : comment?.category === 'questions'
+                          ? 'asked a question on'
+                          : comment?.category === 'help'
+                            ? 'posted a help request on'
+                            : 'commented on';
                 return (
                   <li className={`notification-item${notification.read_at ? '' : ' is-unread'}`} key={notification.id}>
                     <button className="notification-open" onClick={() => void openNotification(notification)}>
