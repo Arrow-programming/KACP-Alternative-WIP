@@ -619,6 +619,11 @@
 
 .post-actions .button-primary:hover {
   background: var(--primary-hover);
+  border-color: var(--muted);
+  background: var(--surface-hover);
+  box-shadow: 0 2px 5px var(--shadow);
+  transform: translateY(-1px);
+  filter: brightness(130%);
 }
 
 .post-cancel {
