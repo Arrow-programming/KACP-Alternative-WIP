@@ -22,6 +22,44 @@ function addToHead(source, content) {
   return `<!doctype html><html><head>${content}</head><body>${source}</body></html>`;
 }
 
+function requestThumbnail(target) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const finish = (error, data) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      window.removeEventListener('message', onMessage);
+      if (error) reject(error);
+      else resolve(data);
+    };
+    const onMessage = event => {
+      if (event.source !== target) return;
+      if (!event.data || typeof event.data !== 'object') return;
+      const message = event.data;
+      if (message.requestId !== requestId) return;
+      if (message.type === 'kacl:thumbnail-error') {
+        finish(new Error(typeof message.message === 'string' ? message.message : 'Thumbnail capture failed.'));
+      } else if (message.type === 'kacl:thumbnail') {
+        if (typeof message.data !== 'string' ||
+          message.data.length > MAX_THUMBNAIL_LENGTH ||
+          !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(message.data)) {
+          finish(new Error('The captured thumbnail is invalid or too large.'));
+        } else {
+          finish(undefined, message.data);
+        }
+      }
+    };
+    const timeout = window.setTimeout(() => {
+      finish(new Error('Thumbnail capture timed out. Please try saving again.'));
+    }, 15000);
+
+    window.addEventListener('message', onMessage);
+    target.postMessage({ type: 'kacl:capture-thumbnail', requestId }, '*');
+  });
+}
+
 const SandboxPreview = forwardRef(function SandboxPreview(
   {
     html,
@@ -122,6 +160,9 @@ window.addEventListener('message', async event => {
     const context = thumbnail.getContext('2d');
     if (!context) throw new Error('Could not create a thumbnail image.');
 
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, thumbnail.width, thumbnail.height);
+
     const drawContained = source => {
       const scale = Math.min(thumbnail.width / source.width, thumbnail.height / source.height);
       const drawWidth = source.width * scale;
@@ -191,8 +232,19 @@ window.addEventListener('message', async event => {
 });
 </script>`;
 
+  // WebGL clears its canvas after each frame unless told to keep it, which gives blank snapshots
+  const keepWebglScript = `<script>
+(() => {
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, options) {
+    return getContext.call(this, type, /webgl/.test(type) ? { ...options, preserveDrawingBuffer: true } : options);
+  };
+})();
+</script>`;
+  const headScripts = captureEnabled ? `${storageScript}${keepWebglScript}${captureScript}` : storageScript;
+
   const isSingleFile = format === 'single';
-  const doc = isSingleFile ? addToHead(source, storageScript) : `<!doctype html><html><head>${storageScript}<style>${css}</style></head>
+  const doc = isSingleFile ? addToHead(source, headScripts) : `<!doctype html><html><head>${headScripts}<style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`;
   const [previewDoc, setPreviewDoc] = useState(doc);
 
@@ -282,6 +334,13 @@ window.addEventListener('message', async event => {
     },
     async captureThumbnail() {
       if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.');
+      // Snapshot what is on screen right now. This only works for canvas programs,
+      // so anything else falls through to a fresh copy that html2canvas can read.
+      try {
+        return await requestThumbnail(previewFrameRef.current?.contentWindow);
+      } catch {
+        // Fall through
+      }
       const { default: html2canvasSource } = await import('html2canvas/dist/html2canvas.min.js?raw');
       const safeHtml2canvasSource = html2canvasSource.replace(/<\/script/gi, '<\\/script');
       const base = `${window.location.origin}${import.meta.env.BASE_URL}`;
@@ -323,41 +382,7 @@ window.addEventListener('message', async event => {
         // Let draw loops, timers and images run before taking the snapshot
         await new Promise(resolve => window.setTimeout(resolve, CAPTURE_SETTLE_MS));
 
-        return await new Promise((resolve, reject) => {
-          let settled = false;
-          const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-          const finish = (error, data) => {
-            if (settled) return;
-            settled = true;
-            window.clearTimeout(timeout);
-            window.removeEventListener('message', onMessage);
-            if (error) reject(error);
-            else resolve(data);
-          };
-          const onMessage = event => {
-            if (event.source !== target) return;
-            if (!event.data || typeof event.data !== 'object') return;
-            const message = event.data;
-            if (message.requestId !== requestId) return;
-            if (message.type === 'kacl:thumbnail-error') {
-              finish(new Error(typeof message.message === 'string' ? message.message : 'Thumbnail capture failed.'));
-            } else if (message.type === 'kacl:thumbnail') {
-              if (typeof message.data !== 'string' ||
-                message.data.length > MAX_THUMBNAIL_LENGTH ||
-                !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(message.data)) {
-                finish(new Error('The captured thumbnail is invalid or too large.'));
-              } else {
-                finish(undefined, message.data);
-              }
-            }
-          };
-          const timeout = window.setTimeout(() => {
-            finish(new Error('Thumbnail capture timed out. Please try saving again.'));
-          }, 15000);
-
-          window.addEventListener('message', onMessage);
-          target.postMessage({ type: 'kacl:capture-thumbnail', requestId }, '*');
-        });
+        return await requestThumbnail(target);
       } finally {
         captureFrame.remove();
       }
