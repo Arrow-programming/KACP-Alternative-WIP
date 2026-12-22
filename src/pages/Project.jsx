@@ -144,6 +144,7 @@ export default function Project() {
   const [collabSaving, setCollabSaving] = useState(false);
   const [collabError, setCollabError] = useState('');
   const [collabStatus, setCollabStatus] = useState('');
+  const [userInfoCache, setUserInfoCache] = useState({}); // Cache for storing user info on discussions
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -1244,6 +1245,7 @@ export default function Project() {
                     ? <Comment
                       profile={profile}
                       comment={{ author_id: session.user.id }}
+                      userInfoCache={userInfoCache}
                       isForm
                       form={{
                         formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
@@ -1312,6 +1314,7 @@ export default function Project() {
                           onEditSubmit={submitCommentEdit}
                           onEditCancel={cancelCommentEdit}
                           onTogglePin={toggleCommentPin}
+                          userInfoCache={userInfoCache}
                         />
                       ))}
                     </div>)}
