@@ -4,6 +4,7 @@ import MentionTextarea from './MentionTextarea';
 import RoleBadges from './RoleBadges';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
+import { supabase } from "../lib/supabase";
 
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
@@ -73,6 +74,7 @@ function parseFormatting(text) {
 export default function Comment({
   currentProfile,
   profile,
+  userInfoCache,
   comment,
   isForm,
   form: { formPrompt, formAriaLabel, formId, formPlaceholder, onSubmit, onCancel, onTextChange, text, submitting } = {},
@@ -83,16 +85,95 @@ export default function Comment({
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
   const [pinMenuOpen, setPinMenuOpen] = useState(false);
+  
+  // Updating `updateTrigger` forces the author info to update.
+  // Technically we could update the userInfoCache, but that would
+  // rerender the entire discussion forums, which is super undesirable.
+  const [updateTrigger, setUpdateTrigger] = useState(0);
+  const forceUpdate = () => setUpdateTrigger(val => val + 1);
+
+  function loadData() {
+    if (!(comment.author_id in userInfoCache)) {
+      userInfoCache[comment.author_id] = null;
+      Promise.all([
+        supabase.from('profiles')
+          .select('id,username,bio,project_moderators(role)')
+          .eq('id', comment.author_id)
+          .maybeSingle(),
+        supabase.rpc('get_profile_subscription', { profile_id: comment.author_id })
+      ]).then(([generalInfo, subInfo]) => {
+        if (generalInfo.error || subInfo.error) {
+          userInfoCache[comment.author_id] = { error: true };
+          forceUpdate();
+          return;
+        }
+        userInfoCache[comment.author_id] = {
+          username: generalInfo.data.username,
+          bio: generalInfo.data.bio,
+          isSubscribed: subInfo.data.is_subscribed,
+          subscriberCount: subInfo.data.subscriber_count,
+        };
+        forceUpdate();
+      }).catch(() => {
+        userInfoCache[comment.author_id] = { error: true };
+        forceUpdate();
+      });
+    }
+  }
+
+  function reloadData() {
+    delete userInfoCache[comment.author_id];
+    forceUpdate();
+    loadData();
+  }
 
   return (
     <div className="comment">
-      <ProfileAvatar
-        avatarUrl={profile?.avatar_url}
-        size="comment"
-        isLink
-        profileId={comment.author_id}
+      <div className="comment-author-info-wrapper">
+        <div className="comment-author-info">
+          { void updateTrigger /* This is why updateTrigger forces an update */ }
+          {userInfoCache[comment.author_id] ? (
+            userInfoCache[comment.author_id].error ? (
+              <>
+                <div className="comment-author-info-text">
+                  <span className="discussion-error">There was an error loading profile data.</span><br />
+                  <button className="button-primary" onClick={reloadData}>Try again</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <ProfileAvatar
+                  avatarUrl={profile?.avatar_url}
+                  size="medium"
+                  isLink
+                  profileId={comment.author_id}
+                />
+                <div className="comment-author-info-text">
+                  <Link to={`/profile/${comment.author_id}`}>
+                    {userInfoCache[comment.author_id].username}
+                    <RoleBadges roles={profile?.project_moderators} />
+                  </Link>
+                  <p>{userInfoCache[comment.author_id].bio}</p>
+                  <strong>{userInfoCache[comment.author_id].subscriberCount} {
+                    userInfoCache[comment.author_id].subscriberCount === 1 ? "Subscriber" : "Subscribers"
+                  }</strong>
+                </div>
+              </>
+            )
+          ) : (<div className="comment-author-info-text">Loading info...</div>)}
+        </div>
+      </div>
+      <div
+        onMouseEnter={loadData}
         className="comment-avatar"
-      />
+      >
+        <ProfileAvatar
+          avatarUrl={profile?.avatar_url}
+          size="comment"
+          isLink
+          profileId={comment.author_id}
+        />
+      </div>
       <div className="comment-contents">
         <header className="comment-header">
           {!isForm && (

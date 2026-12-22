@@ -145,12 +145,17 @@
   object-fit: cover;
 }
 
+.profile-avatar-medium {
+  width: 72px;
+  height: 72px;
+}
+
 .profile-avatar-large {
   width: 104px;
   height: 104px;
 }
 
-.profile-avatar-large svg {
+.profile-avatar-medium svg, .profile-avatar-large svg {
   width: 78%;
   height: 78%;
   stroke-width: 2;
