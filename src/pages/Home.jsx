@@ -231,6 +231,8 @@ export default function Home() {
                 value={range}
                 onChange={event => {
                   setRange(event.target.value);
+                  setRangeStart('');
+                  setRangeEnd('');
                   setPage(1);
                 }}
               >
