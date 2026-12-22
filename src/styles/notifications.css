@@ -46,10 +46,11 @@
   height: 34px;
   align-items: center;
   justify-content: center;
-  padding: 0;
+  padding: 0px ;
   border: 0;
   background: transparent;
   color: var(--ink);
+  border-radius: 100px;
 }
 
 .notifications-back svg {
@@ -60,6 +61,10 @@
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+  margin-left: -2px;
+}
+.notifications-back:hover {
+  background: var(--surface-hover);
 }
 
 .notifications-mark-all {
@@ -70,6 +75,11 @@
   font: inherit;
   font-size: 13px;
   font-weight: 600;
+  padding: 10px 14px;
+  border-radius: 100px;
+}
+.notifications-mark-all:hover {
+  background: var(--surface-hover);
 }
 
 .notification-list {
@@ -92,6 +102,11 @@
 .notification-item.is-unread {
   background: var(--surface-hover);
 }
+.notification-item:hover {
+  background: var(--surface-hover);
+  transition: background 0.1s ease-in-out;
+}
+
 
 .notification-open {
   display: flex;

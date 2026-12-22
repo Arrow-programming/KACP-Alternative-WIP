@@ -66,6 +66,11 @@
   color: var(--muted);
 }
 
+/*
+.program-search-input:hover {
+  border-color: var(--muted);
+}*/
+
 .program-search-scope select,
 .advanced-filter-toggle,
 .program-filter-field select,
@@ -90,6 +95,7 @@
   background-size: 16px;
   cursor: pointer;
 }
+
 
 .program-search-scope select {
   min-width: 104px;
