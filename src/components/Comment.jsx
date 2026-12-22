@@ -89,7 +89,7 @@ export default function Comment({
   edit: { onEdit, showEdit, onEditSubmit, onEditTextChange, onEditCancel, submittingEdit, editingCommentId, editingCommentText } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
   pin: { onTogglePin, showPin, pendingPinId } = {},
-  vote: { onVote, vote, pendingVoteId, voteCount, readOnly } = {},
+  vote: { onVote, vote, pendingVoteId, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
   const [pinMenuOpen, setPinMenuOpen] = useState(false);
@@ -260,7 +260,7 @@ export default function Comment({
                 className={`comment-vote${vote === 1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
                 aria-label="Upvote"
                 aria-pressed={vote === 1}
-                disabled={readOnly || pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
+                disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
                 onClick={() => onVote(comment, 1)}
               >
                 {/* upvote */}
@@ -268,10 +268,10 @@ export default function Comment({
               </button>
               <span className="comment-vote-total">{voteCount}</span>
               <button
-                className={`comment-vote${vote === -1 ? ' is-selected' : ''}`}
+                className={`comment-vote${vote === -1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
                 aria-label="Downvote"
                 aria-pressed={vote === -1}
-                disabled={readOnly || pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
+                disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
                 onClick={() => onVote(comment, -1)}
               >
                 {/* downvote */}

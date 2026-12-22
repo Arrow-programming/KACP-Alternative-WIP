@@ -100,8 +100,7 @@ export default function CommentThread({
           onVote,
           vote,
           pendingVoteId,
-          voteCount,
-          readOnly: comment.source !== 'v2'
+          voteCount
         }}
         reply={{
           onReply,

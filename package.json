@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
-    "test:storage": "node --test --test-concurrency=1 tests/mod-center-render.test.mjs tests/notification-compat.test.mjs tests/project-storage.test.mjs tests/supabase-write-path.test.mjs tests/v2-api-boundary.test.mjs",
+    "test:storage": "node --test --test-concurrency=1 tests/comment-votes.test.mjs tests/mod-center-render.test.mjs tests/notification-compat.test.mjs tests/project-storage.test.mjs tests/supabase-write-path.test.mjs tests/v2-api-boundary.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

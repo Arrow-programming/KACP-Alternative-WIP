@@ -5,6 +5,7 @@ import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
+import { saveCommentVote } from '../lib/comment-votes';
 import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
 import { saveProjectSettings } from '../lib/projectSettings';
 import { useProfileStatus } from '../App';
@@ -493,18 +494,8 @@ export default function Project() {
 
     setPendingVote(comment.id);
     setDiscussionActionError('');
-    const currentVote = comment.project_comment_votes?.[0]?.value;
-
     try {
-      if (comment.author_id === session?.user.id) {
-        console.error("You cannot upvote or downvote your own comment");
-        return;
-      }
-      if (comment.source !== 'v2') throw new Error('Older comments are temporarily read-only.');
-      await contentRequest(`/api/v2/comments/${contentId(comment.id)}/vote`, {
-        method: currentVote === value ? 'DELETE' : 'PUT',
-        session, ...(currentVote === value ? {} : { body: { value } }),
-      });
+      await saveCommentVote(comment, value, session, supabase, contentRequest);
       setDiscussionRefresh(version => version + 1);
     } catch (voteError) {
       setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError));
