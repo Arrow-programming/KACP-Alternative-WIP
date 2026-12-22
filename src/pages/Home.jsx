@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RoleBadges from '../components/RoleBadges';
+import SearchOpener from '../components/Home/SearchOpener';
 import { supabase } from '../lib/supabase';
 
 const PAGE_SIZE = 12;
@@ -8,25 +9,73 @@ const PAGE_SIZE = 12;
 // Contest programs are the ones whose title starts with this prefix
 const CONTEST_PREFIX = 'contest:';
 
+const sortTabs = [
+  {id: "hot", label: "Hot"},
+  {id: "recent", label: "Recent"},
+  {id: "votes", label: "Votes"}
+]
+
 // Escape characters that are special inside a LIKE pattern
 function escapeLike(text) {
   return text.replace(/[\\%_]/g, '\\$&');
 }
 
+function isDate(str) {
+  return (/^\d{4}-\d{2}-\d{2}$/.test(str));
+}
+
+function isPjsCode(code) {
+  if (code?.format === 'multifile') return false;
+  return code?.format === 'pjs'
+    || (code?.format === 'single' && typeof code.source === 'string'
+      && (/processing\.js/.test(code.source) || /runPJS\(Program\)/.test(code.source)));
+}
+
 // Searching, filtering, sorting and paging all happen in the database, so the
 // site can show every published program instead of only the first batch.
-function fetchProjectsPage({ page, term, searchType, category, sort }) {
+function fetchProjectsPage({ page, term, searchType, category, sort, projectType, range, rangeStart, rangeEnd }) {
   const byAuthor = searchType === 'author' && term !== '';
   let query = supabase.from('projects')
     .select(
-      `id,title,created_at,vote_count,tags,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
+      `id,title,created_at,language,vote_count,code,tags,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
       { count: 'exact' }
     )
     .eq('is_published', true);
-
+  
   if (category === 'contests') query = query.ilike('title', `${CONTEST_PREFIX}%`);
   if (category === 'regular') query = query.not('title', 'ilike', `${CONTEST_PREFIX}%`);
 
+  if (range !== 'none') {
+    if (range === 'date') {
+      if (isDate(rangeStart)) {
+        const minDate = new Date(rangeStart).toISOString();
+        query = query.gte('created_at', minDate);
+      }
+      if (isDate(rangeEnd)) {
+        const maxDate = new Date(rangeEnd).toISOString();
+        query = query.lte('created_at', maxDate);
+      }
+    } else if (range === 'age') {
+      const millis = {
+        'minute' : 60 * 1000,
+        'hour' : 3600 * 1000,
+        'day' : 24 * 3600 * 1000,
+        'week' : 7 * 24 * 3600 * 1000,
+        'month' : 30 * 24 * 3600 * 1000,
+        'year' : 365 * 24 * 3600 * 1000
+      }[rangeStart] ?? (60 * 1000)
+      const deltaTime = Date.now() - millis,
+            isoString = new Date(deltaTime).toISOString()
+      query = query.gte('created_at', isoString);
+    } else if (range === 'votes') {
+      if (rangeStart) {
+        query = query.gte('vote_count', +rangeStart);
+      }
+      if (rangeEnd) {
+        query = query.lte('vote_count', +rangeEnd);
+      }
+    }
+  }
   if (term) {
     const pattern = `%${escapeLike(term)}%`;
 
@@ -39,6 +88,16 @@ function fetchProjectsPage({ page, term, searchType, category, sort }) {
       break
       case 'tag':
         query = query.ilike('tags', pattern)
+      break
+    }
+
+    if (projectType !== 'all') {
+      //query = query.eq('language', projectType);
+    }
+
+    switch (projectType) {
+      case 'PJS':
+        query = query.ilike('language', );
       break
     }
   }
@@ -72,7 +131,91 @@ export default function Home() {
   const [term, setTerm] = useState(''); // search text after a short typing pause
   const [searchType, setSearchType] = useState('project');
   const [category, setCategory] = useState('all');
+  const [toggled, setToggled] = useState(true);
+  const [projectType, setProjectType] = useState('all');
+  const [range, setRange] = useState('none');
+  const [rangeStart, setRangeStart] = useState('');
+  const [rangeEnd, setRangeEnd] = useState('');
   const latestRequest = useRef(0);
+
+  function DateRange({rangeStart, rangeEnd}) {
+    return (<>
+      <div className='range-element'>Start</div>
+      <input 
+        className='range-element'
+        type="date" 
+        value={rangeStart} 
+        min="2026-12-16"
+        max={rangeEnd}
+        onChange={event => {
+          setRangeStart(event.target.value);
+          setPage(1);
+        }}
+      />
+      <div className='range-element'>End</div>
+      <input 
+        className='range-element'
+        type="date" 
+        value={rangeEnd} 
+        min={rangeStart}
+        onChange={event => {
+          setRangeEnd(event.target.value);
+          setPage(1);
+        }}
+      />
+    </>);
+  }
+  function AgeRange({rangeStart, rangeEnd}) {
+    return (<select
+      className='range-element'
+      aria-label="Filter for age"
+      value={rangeStart}
+      onChange={event => {
+        setRangeStart(event.target.value);
+        setRangeEnd("Some Age");
+        setPage(1);
+      }}
+    >
+      <option value='minute'>Last Minute</option>
+      <option value='hour'>Last Hour</option>
+      <option value='day'>Last Day</option>
+      <option value='week'>Last Week</option>
+      <option value='month'>Last Month</option>
+      <option value='year'>Last Year</option>
+    </select>);
+  }
+  function VotesRange({rangeStart, rangeEnd}) {
+    return (<>
+      <input
+        className='range-element'
+        type="number"
+        placeholder="Vote min"
+        min="0"
+        max={rangeEnd}
+        aria-label="Vote range"
+        value={rangeStart}
+        onChange={event => {
+          setRangeStart(event.target.value);
+          setPage(1)
+        }}
+      />
+      <input
+        className='range-element'
+        type="number"
+        placeholder="Vote max"
+        min={rangeStart}
+        max="1000000"
+        aria-label="Vote range"
+        value={rangeEnd}
+        onChange={event => {
+          setRangeEnd(event.target.value);
+          setPage(1)
+        }}
+      />
+    </>);
+  }
+
+
 
   // Wait for a pause in typing so we don't query on every keystroke
   useEffect(() => {
@@ -82,7 +225,7 @@ export default function Home() {
 
   useEffect(() => {
     const requestId = ++latestRequest.current;
-    const filters = { page, term, searchType, category, sort };
+    const filters = { page, term, searchType, category, sort, projectType, range, rangeStart, rangeEnd };
 
     fetchProjectsPage(filters).then(async result => {
       // If the "hot" SQL hasn't been run yet, fall back to newest-first instead of breaking the page
@@ -92,6 +235,7 @@ export default function Home() {
       if (requestId !== latestRequest.current) return; // a newer request replaced this one
 
       const { data, count, error: queryError } = result;
+
       if (queryError) {
         // Asked for a page past the end (rows were removed): go back to page 1
         if (queryError.code === 'PGRST103' && page > 1) {
@@ -108,7 +252,7 @@ export default function Home() {
       }
       setLoading(false);
     });
-  }, [page, term, searchType, category, sort]);
+  }, [page, term, searchType, category, sort, projectType, range, rangeStart, rangeEnd]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
@@ -117,13 +261,119 @@ export default function Home() {
   return (
     <main className="home-page">
         <section className="project-list-section">
-          <div className="section-heading">
-            Test
-          </div>
+          {toggled && <div>
+            <div className="filter-search ">
+              <span className='title'>Search & Filter</span>
+              <input
+                type="search"
+                placeholder={"Search query"}
+                aria-label="Search programs"
+                value={search}
+                onChange={event => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+              />
+              <div><span className='material-symbols-outlined'><span className="material-symbols-outlined">subdirectory_arrow_right</span></span>Attribute</div>
+              <select
+                aria-label="Search type"
+                value={searchType}
+                onChange={event => {
+                  setSearchType(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="project">Title</option>
+                <option value="author">Author</option>
+                <option value="tag">Tag</option>
+              </select>
+              <div><span className='material-symbols-outlined'>category</span>Category</div>
+              <select
+                aria-label="Filter category"
+                value={category}
+                onChange={event => {
+                  setCategory(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">All Programs</option>
+                <option value="regular">Non-Contest</option>
+                <option value="contests">Contests</option>
+              </select>
+              <div><span className='material-symbols-outlined'>description</span>Type</div>
+              <select
+                aria-label="Filter type"
+                value={projectType}
+                onChange={event => {
+                  setProjectType(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="all">All</option>
+                <option value="pjs">ProcessingJS</option>
+                <option value="p5js">p5.js</option>
+                <option value="html">HTML</option>
+                <option value="glsl">GLSL</option>
+              </select>
+              <div><span className='material-symbols-outlined'>sort</span>Sort</div>
+              <select
+                aria-label="Sort programs"
+                value={sort}
+                onChange={event => {
+                  setSort(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="hot">Hot</option>
+                <option value="recent">Recent</option>
+                <option value="votes">Votes</option>
+                <option value="oldest">Oldest</option>
+                <option value="title">A–Z</option>
+              </select>
+              <div><span className='material-symbols-outlined'>date_range</span>Range</div>
+              <select
+                aria-label="Range"
+                value={range}
+                onChange={event => {
+                  setRange(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="none">None</option>
+                <option value="date">Date</option>
+                <option value="age">Age</option>
+                <option value="votes">Votes</option>
+                <option value="length">Length</option>
+              </select>
+                {range === 'date' && <DateRange rangeStart={rangeStart} rangeEnd={rangeEnd} />}
+                {range === 'age' && <AgeRange rangeStart={rangeStart} rangeEnd={rangeEnd} />}
+                {range === 'votes' && <VotesRange rangeStart={rangeStart} rangeEnd={rangeEnd} />}
+            </div>
+          </div>}
+          <div>
           <div className="section-heading">
             <h1>Programs</h1>
             <div className="project-controls">
-              <input
+              <SearchOpener isToggled={toggled} setToggled={setToggled} />
+              <div className="home-page-main-tabs" role="tablist" aria-label="Project sort">
+              {sortTabs.map(tab => (
+                <button
+                  className={`home-page-main-tab${sort === tab.id ? ' is-active' : ''}`}
+                  id={`home-page-tab-${tab.id}`}
+                  key={tab.id}
+                  onClick={() => {
+                    setSort(tab.id);
+                    setPage(1);
+                  }}
+                  role="tab"
+                  aria-selected={sort === tab.id}
+                  aria-controls="home-page-tab-content"
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+              {/* <input
                 type="search"
                 placeholder={"Search " + searchType + "s"}
                 aria-label="Search programs"
@@ -170,7 +420,7 @@ export default function Home() {
                 <option value="votes">Votes</option>
                 <option value="oldest">Oldest</option>
                 <option value="title">A–Z</option>
-              </select>
+              </select> */}
             </div>
 
           </div>
@@ -258,6 +508,7 @@ export default function Home() {
               </button>
             </nav>
           )}
+          </div>
         </section>
     </main>
   );
