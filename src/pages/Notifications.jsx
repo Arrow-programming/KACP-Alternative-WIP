@@ -124,7 +124,7 @@ export default function Notifications() {
 
   async function openNotification(notification) {
     if (notification.notification_type === 'contributor_invite') {
-      navigate(`/project/${notification.project_id}`);
+      window.open(`/project/${notification.project_id}`, "_blank", "noopener,noreferrer");
       return;
     }
 
@@ -145,7 +145,7 @@ export default function Notifications() {
         setError(`Couldn’t mark notification as read: ${updateError instanceof Error ? updateError.message : String(updateError)}`);
       }
     }
-    navigate(`/project/${notification.project_id}`);
+    window.open(`/project/${notification.project_id}`, "_blank", "noopener,noreferrer");
   }
 
   async function respondToInvite(notification, accept) {
