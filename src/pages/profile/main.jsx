@@ -38,6 +38,7 @@ export default function Profile() {
       
       setLoading(false);
       setLoadedId(id);
+      setError('');
       setProfile(profileData);
       setProjects(profileData.projectData ?? []);
       setSubscribers(profileData.subscribers ?? 0);
@@ -49,7 +50,7 @@ export default function Profile() {
 
       if (!active) return;
 
-      setError(e.errors.join(" "));
+      setError(Array.isArray(e?.errors) ? e.errors.join(' ') : e instanceof Error ? e.message : 'Could not load profile.');
       setLoading(false);
       setLoadedId(id);
     })

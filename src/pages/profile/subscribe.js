@@ -19,7 +19,7 @@ export default async function handleSubscribe (session, profile, supabase, setSu
 		setSubscribers(result.subscriberCount)
 		setSubscribed(result.viewerSubscribed)
 	} catch (e) {
-		console.log(e);
-		alert('Failed to subscribe.')
+		console.error('Subscription failed:', e);
+		alert(`Failed to subscribe: ${e instanceof Error ? e.message : 'Please try again.'}`)
 	}
 }
