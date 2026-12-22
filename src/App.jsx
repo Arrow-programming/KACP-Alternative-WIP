@@ -15,6 +15,7 @@ import Project from './pages/Project';
 import Profile from './pages/Profile';
 import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
+import NotFound from './pages/NotFound';
 import DarkModeBtn from './components/DarkModeButton';
 
 export function useProfileStatus(userId) {
@@ -357,6 +358,7 @@ function AppContent() {
         <Route path="/profile/edit" element={<EditProfile />} />
         <Route path="/profile/:id" element={<Profile />} />
         <Route path="/subscriptions/:id" element={<Subscriptions />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
       {isNotificationsOpen && (
         <Routes location={location}>
