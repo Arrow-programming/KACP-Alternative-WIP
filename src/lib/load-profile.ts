@@ -49,6 +49,22 @@ function getProjects (profileData, id, session, supabase) {
 		})
 }
 
+function getProfilePosts (profileData, id, supabase) {
+	return supabase
+		.from('profile_posts')
+		.select('id,author_id,body,created_at')
+		.eq('author_id', id)
+		.order('created_at', { ascending: false })
+		.order('id', { ascending: false })
+		.range(0, 9)
+		.then(({ data: profilePosts, error: profilePostsError }) => {
+			if (profilePostsError) return Promise.reject(getErrors([profilePostsError.message]));
+			profileData.profilePosts = profilePosts ?? [];
+			profileData.profilePostsHasMore = profilePosts?.length === 10;
+			return profileData;
+		})
+}
+
 function getStarredProjects (profileData, id, session, supabase) {
 	function returnEmptyStarred () {
 		profileData.favoriteProjects = [];
@@ -143,6 +159,7 @@ export default function loadProfile (id, session, supabase): Promise<any> {
 			return data;
 		})
 		.then(profileData => getSubscribers(profileData, id, session, supabase))
+		.then(profileData => getProfilePosts(profileData, id, supabase))
 		.then(profileData => getProjects(profileData, id, session, supabase))
 		.then(profileData => getStarredProjects(profileData, id, session, supabase))
 		.then(profileData => getContributingProjects(profileData, id, session, supabase))
