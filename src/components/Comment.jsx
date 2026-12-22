@@ -29,46 +29,53 @@ function formatTimeAgo(value) {
   return 'just now';
 }
 
+function PinIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16">
+      <path d="M5 2h6v1l-1 1v3l2 2v1H9v4l-1 1-1-1v-4H4V9l2-2V4L5 3V2Z" />
+    </svg>
+  );
+}
 //Wrap the text between two symbols and this parses it for formatting.
 //Does not support nested formatting, but does support escaping with a backslash.
 function parseFormatting(text) {
   //All the different text formatting symbols and their corresponding HTML tags.
-    let delineations = {
-      '*': 'strong',
-      '_': 'em',
-      '`': 'code',
-      '~': 's',
-      '|': 'span'
+  let delineations = {
+    '*': 'strong',
+    '_': 'em',
+    '`': 'code',
+    '~': 's',
+    '|': 'span'
+  }
+
+  //Split string into fragments with tags.
+  let fragments = [];
+  let lastIndex = 0;
+
+  for(let index = 0; index < text.length; index++) {
+    let char = text[index];
+    //If we have a backslash, remove it, and then ignore following character.
+    if(char === '\\'){
+      text = text.slice(0, index) + text.slice(index + 1);
+      continue;  
     }
+    if(delineations[char]) {
+      fragments.push(text.substring(lastIndex, index));
+      lastIndex = index;
 
-    //Split string into fragments with tags.
-    let fragments = [];
-    let lastIndex = 0;
-
-    for(let index = 0; index < text.length; index++) {
-      let char = text[index];
-      //If we have a backslash, remove it, and then ignore following character.
-      if(char === '\\'){
-        text = text.slice(0, index) + text.slice(index + 1);
-        continue;  
-      }
-      if(delineations[char]) {
-        fragments.push(text.substring(lastIndex, index));
-        lastIndex = index;
-
-        //Find where the next instance of the char is.
-        let endIndex = text.indexOf(char, index + 1);
-        if(endIndex !== -1) {
-          let innerText = text.substring(index + 1, endIndex);
-          let TagName = delineations[char];
-          fragments.push( <TagName key = {index} className = {`${char==='|' ? 'spoiler' : ''}`}>{innerText}</TagName> );
-          index = endIndex;
-          lastIndex = index + 1;
-        }
+      //Find where the next instance of the char is.
+      let endIndex = text.indexOf(char, index + 1);
+      if(endIndex !== -1) {
+        let innerText = text.substring(index + 1, endIndex);
+        let TagName = delineations[char];
+        fragments.push( <TagName key = {index} className = {`${char==='|' ? 'spoiler' : ''}`}>{innerText}</TagName> );
+        index = endIndex;
+        lastIndex = index + 1;
       }
     }
-    fragments.push(text.substring(lastIndex, text.length));
-    return fragments;
+  }
+  fragments.push(text.substring(lastIndex, text.length));
+  return fragments;
 }
 
 export default function Comment({
@@ -184,7 +191,12 @@ export default function Comment({
                 {profile?.username || 'Member'}
                 <RoleBadges roles={profile?.project_moderators} />
               </Link>
-              {comment.is_pinned && <span className="comment-pinned">📌 Pinned by creator</span>}
+              {comment.is_pinned && (
+                <span className="comment-pinned">
+                  <PinIcon />
+                  Pinned by creator
+                </span>
+              )}
               <time dateTime={comment.created_at}>{formatTimeAgo(comment.created_at)}</time>
             </div>
           )}
@@ -233,6 +245,7 @@ export default function Comment({
                           onTogglePin(comment);
                         }}
                       >
+                        <PinIcon />
                         {pendingPinId === comment?.id
                           ? 'Saving…'
                           : comment.is_pinned ? 'Unpin Comment' : 'Pin Comment'}

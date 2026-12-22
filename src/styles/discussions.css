@@ -64,12 +64,23 @@
 }
 
 .comment-pinned {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 3px 8px;
   border-radius: 999px;
-  background: rgba(53, 109, 255, .12);
-  color: #356dff;
+  background: color-mix(in srgb, var(--primary) 18%, var(--surface));
+  color: var(--primary);
   font-size: 11px;
   font-weight: 700;
+}
+
+.comment-pinned svg,
+.comment-more-options svg {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  fill: currentColor;
 }
 
 .comment-more-menu {
@@ -109,7 +120,10 @@
 }
 
 .comment-more-options button {
+  display: flex;
   width: 100%;
+  align-items: center;
+  gap: 8px;
   padding: 8px 10px;
   border: 0;
   border-radius: 4px;
