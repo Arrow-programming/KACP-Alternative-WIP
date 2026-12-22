@@ -1,7 +1,7 @@
 const FlagButton = ({ onClick }) => {
     return (
         <button 
-            className='project-flag-button'
+            className='button-secondary project-flag-button'
             onClick={onClick}
         >
             <svg

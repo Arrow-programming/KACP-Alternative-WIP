@@ -145,15 +145,18 @@ function Nav() {
         <nav className="site-nav" aria-label="Main navigation">
           
           <Link to="/">Browse</Link>
-          <button
-            className="nav-create"
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={newMenuOpen}
-            onClick={() => setNewMenuOpen(true)}
-          >
-            New
-          </button>
+          {session && (
+            <button
+              className="nav-create"
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={newMenuOpen}
+              onClick={() => setNewMenuOpen(true)}
+            >
+              New
+            </button>
+          )}
+
           {session && <details className="nav-account" ref={accountMenuRef}>
                 <summary
                   aria-label="Open account menu"
@@ -336,20 +339,22 @@ function AppContent() {
   return (
     <>
       <Nav />
-      <Routes location={backgroundLocation || location}>
-        <Route path="/" element={<Home />} />
-        <Route path="/new/html" element={<Editor />} />
-        <Route path="/login" element={<AuthPage />} />
-        <Route path="/register" element={<AuthPage />} />
-        <Route path="/new/js" element={<EditorJS key="p5" />} />
-        <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
-        <Route path="/new/shader" element={<EditorShader/>} />
-        <Route path="/project/:id" element={<Project />} />
-        <Route path="/profile/edit" element={<EditProfile />} />
-        <Route path="/profile/:id" element={<Profile />} />
-        <Route path="/subscriptions/:id" element={<Subscriptions />} />
-        <Route path="/mod-center" element={<ModCenter />} />
-      </Routes>
+      <div className="page-content">
+        <Routes location={backgroundLocation || location}>
+          <Route path="/" element={<Home />} />
+          <Route path="/new/html" element={<Editor />} />
+          <Route path="/login" element={<AuthPage />} />
+          <Route path="/register" element={<AuthPage />} />
+          <Route path="/new/js" element={<EditorJS key="p5" />} />
+          <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
+          <Route path="/new/shader" element={<EditorShader/>} />
+          <Route path="/project/:id" element={<Project />} />
+          <Route path="/profile/edit" element={<EditProfile />} />
+          <Route path="/profile/:id" element={<Profile />} />
+          <Route path="/subscriptions/:id" element={<Subscriptions />} />
+          <Route path="/mod-center" element={<ModCenter />} />
+        </Routes>
+      </div>
       {isNotificationsOpen && (
         <Routes location={location}>
           <Route path="/notifications" element={<Notifications />} />

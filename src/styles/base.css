@@ -88,12 +88,45 @@ body {
     #f4f8f5;
 }
 
-button,
-a {
+/* Arrow's custom links */
+.link {
+    display: inline-block;
+    position: relative;
+    color: #50D890;
+    text-decoration: none;
+    transition: all 400ms ease;
+}
+.link::before {
+    content: "";
+    position: absolute;
+    width: 100%;
+    height: 2px;
+    bottom: 0;
+    left: 0;
+    background-color: #50D890;
+    visibility: hidden;
+    transform: scaleX(0);
+    transition: all 0.3s ease-in-out 0s;
+    cursor: pointer;
+}
+.link:hover::before {
+    visibility: visible;
+    transform: scaleX(1);
+}
+.link:hover {
+    color: #4F98CA;
+}
+
+/* Selection color i.e. color of highlights */
+::selection {
+    background: rgba(139, 187, 146, .3);
+}
+
+button {
   font: inherit;
 }
 
-a {
+button {
   color: default;
   text-decoration: none;
 }
@@ -471,4 +504,8 @@ button {
     height: 1em;
     background: none;
     border-radius: 5px;
+}
+
+.page-content {
+  min-height: calc(100vh - 72px);
 }
