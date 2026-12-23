@@ -24,50 +24,50 @@ import HamburgerMenu from './components/HamburgerMenu';
 import logo from './assets/logo.png';
 
 export function useProfileStatus(userId) {
-    const [profileStatus, setProfileStatus] = useState(null);
-    const { profileRevision } = useAuth();
+  const [profileStatus, setProfileStatus] = useState(null);
+  const { profileRevision } = useAuth();
 
-    useEffect(() => {
-        let active = true;
-        if (!userId) return () => { active = false; };
+  useEffect(() => {
+    let active = true;
+    if (!userId) return () => { active = false; };
 
-        supabase.from('profiles')
-            .select('id,username,bio,avatar_url,standing,project_moderators(role)')
-            .eq('id', userId)
-            .maybeSingle()
-            .then(({ data, error }) => {
-                if (active) {
-                    setProfileStatus({
-                        userId: data?.id ?? userId,
-                        username: data?.username ?? '',
-                        bio: data?.bio ?? '',
-                        avatarUrl: data?.avatar_url ?? '',
-                        avatar_url: data?.avatar_url ?? '',
-                        standing: data?.standing ?? null,
-                        project_moderators: data?.project_moderators ?? [],
-                        error: error?.message ?? ''
-                    });
-                }
-            })
-            .catch(error => {
-                if (active) {
-                    setProfileStatus({
-                        userId,
-                        username: '',
-                        bio: '',
-                        avatarUrl: '',
-                        avatar_url: '',
-                        standing: null,
-                        project_moderators: [],
-                        error: error instanceof Error ? error.message : String(error)
-                    });
-                }
-            });
+    supabase.from('profiles')
+      .select('id,username,bio,avatar_url,standing,project_moderators(role)')
+      .eq('id', userId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (active) {
+          setProfileStatus({
+            userId: data?.id ?? userId,
+            username: data?.username ?? '',
+            bio: data?.bio ?? '',
+            avatarUrl: data?.avatar_url ?? '',
+            avatar_url: data?.avatar_url ?? '',
+            standing: data?.standing ?? null,
+            project_moderators: data?.project_moderators ?? [],
+            error: error?.message ?? ''
+          });
+        }
+      })
+      .catch(error => {
+        if (active) {
+          setProfileStatus({
+            userId,
+            username: '',
+            bio: '',
+            avatarUrl: '',
+            avatar_url: '',
+            standing: null,
+            project_moderators: [],
+            error: error instanceof Error ? error.message : String(error)
+          });
+        }
+      });
 
-        return () => { active = false; };
-    }, [userId, profileRevision]);
+    return () => { active = false; };
+  }, [userId, profileRevision]);
 
-    return profileStatus?.userId === userId ? profileStatus : null;
+  return profileStatus?.userId === userId ? profileStatus : null;
 }
 
 
@@ -81,12 +81,12 @@ function Nav() {
   const accountMenuRef = useRef(null);
   const notificationBackground = location.pathname === '/notifications'
     ? location.state?.backgroundLocation ??
-      { ...location, pathname: '/', search: '', hash: '', state: null }
+    { ...location, pathname: '/', search: '', hash: '', state: null }
     : location;
   const profileStatus = useProfileStatus(userId);
   const communityUsername = profileStatus?.username
     ? `${profileStatus.username[0].toUpperCase()}${profileStatus.username.slice(1)}`
-    : 'Account';
+    : 'Loading...';
   const [unreadStatus, setUnreadStatus] = useState({ userId: null, count: 0, error: '' });
   const unreadCount = unreadStatus.userId === userId ? unreadStatus.count : 0;
   const notificationError = unreadStatus.userId === userId ? unreadStatus.error : '';
@@ -179,7 +179,7 @@ function Nav() {
         <nav id="primary-nav"
           className={`site-nav${mobileMenuOpen ? ' is-open' : ''}`}
           aria-label="Main navigation">
-          
+
           {isModerator && <NavLink to='/mod-center'>Mod Center</NavLink>}
           <NavLink to="/docs">Documentation</NavLink>
           <NavLink to="/" end>Browse Projects</NavLink>
@@ -196,83 +196,83 @@ function Nav() {
           )}
 
           {session && <details className="nav-account" ref={accountMenuRef}>
-                <summary
-                  aria-label="Account menu"
-                  title={profileStatus?.error || undefined}
-                >
-                  <ProfileAvatar
-                    avatarUrl={profileStatus?.avatarUrl}
-                    size="small"
-                  />
-                  <span className="nav-account-name">{communityUsername}</span>
-                  {userId && unreadCount > 0 && <span className="nav-unread-dot" aria-hidden="true" />}
-                  <svg className="nav-account-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></svg>
-                </summary>
-                <div className="nav-account-menu">
-                  <Link
-                    aria-label={notificationError
-                      ? `Notifications (unread count unavailable: ${notificationError})`
-                      : `Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
-                    className="nav-account-notifications"
-                    to="/notifications"
-                    state={{ backgroundLocation: notificationBackground }}
-                    onClick={event => { event.currentTarget.closest('details').open = false; }}
-                  >
-                    <svg className="nav-account-menu-icon" aria-hidden="true" viewBox="0 0 20 20">
-                      <path d="M15.5 8a5.5 5.5 0 0 0-11 0c0 6-2 6-2 7.5h15C17.5 14 15.5 14 15.5 8ZM8 18h4" />
-                    </svg>
-                    <span className="nav-account-link-copy">
-                      <strong>Notifications</strong>
-                      <small>{notificationError
-                        ? 'Unread count unavailable'
-                        : unreadCount
-                          ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
-                          : 'No new notifications'}</small>
-                    </span>
-                    {notificationError && <span className="notification-count" title={notificationError}>!</span>}
-                    {userId && unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
-                    <svg className="nav-account-menu-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5" /></svg>
-                  </Link>
-                  <Link
-                    className="nav-account-menu-item"
-                    to={`/profile/${session.user.id}`}
-                    onClick={event => { event.currentTarget.closest('details').open = false; }}
-                  >
-                    <svg className="nav-account-menu-icon" aria-hidden="true" viewBox="0 0 20 20">
-                      <circle cx="10" cy="6.5" r="3.2" />
-                      <path d="M3.5 17a6.5 6.5 0 0 1 13 0" />
-                    </svg>
-                    <span>Profile</span>
-                  </Link>
-                  <Link
-                    className="nav-account-menu-item"
-                    to="/profile/edit"
-                    onClick={event => { event.currentTarget.closest('details').open = false; }}
-                  >
-                    <svg className="nav-account-menu-icon" aria-hidden="true" viewBox="0 0 20 20">
-                      <path d="M8.2 2.5h3.6l.5 2a6 6 0 0 1 1.3.8l1.9-.7 1.8 3.1-1.5 1.4a6 6 0 0 1 0 1.7l1.5 1.4-1.8 3.1-1.9-.7a6 6 0 0 1-1.3.8l-.5 2H8.2l-.5-2a6 6 0 0 1-1.3-.8l-1.9.7-1.8-3.1 1.5-1.4a6 6 0 0 1 0-1.7L2.7 7.7l1.8-3.1 1.9.7a6 6 0 0 1 1.3-.8l.5-2Z" />
-                      <circle cx="10" cy="10" r="2.1" />
-                    </svg>
-                    <span>Settings</span>
-                  </Link>
-                  <div className="nav-account-menu-divider" />
-                  <button
-                    className="nav-account-menu-item nav-account-signout"
-                    type="button"
-                    onClick={event => {
-                      event.currentTarget.closest('details').open = false;
-                      signOut();
-                    }}
-                  >
-                    <svg className="nav-account-menu-icon" aria-hidden="true" viewBox="0 0 20 20">
-                      <path d="M8 3H4.5A1.5 1.5 0 0 0 3 4.5v11A1.5 1.5 0 0 0 4.5 17H8M11 6l4 4-4 4m4-4H7" />
-                    </svg>
-                    <span>Sign out</span>
-                  </button>
-                </div>
-              </details>
+            <summary
+              aria-label="Account menu"
+              title={profileStatus?.error || undefined}
+            >
+              {profileStatus?.avatarUrl && <ProfileAvatar
+                avatarUrl={profileStatus?.avatarUrl}
+                size="small"
+              />}
+              <span className="nav-account-name">{communityUsername}</span>
+              {userId && unreadCount > 0 && <span className="nav-unread-dot" aria-hidden="true" />}
+              <svg className="nav-account-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m3 6 5 5 5-5" /></svg>
+            </summary>
+            <div className="nav-account-menu">
+              <Link
+                aria-label={notificationError
+                  ? `Notifications (unread count unavailable: ${notificationError})`
+                  : `Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
+                className="nav-account-notifications"
+                to="/notifications"
+                state={{ backgroundLocation: notificationBackground }}
+                onClick={event => { event.currentTarget.closest('details').open = false; }}
+              >
+                <svg className="nav-account-menu-icon" aria-hidden="true" viewBox="0 0 20 20">
+                  <path d="M15.5 8a5.5 5.5 0 0 0-11 0c0 6-2 6-2 7.5h15C17.5 14 15.5 14 15.5 8ZM8 18h4" />
+                </svg>
+                <span className="nav-account-link-copy">
+                  <strong>Notifications</strong>
+                  <small>{notificationError
+                    ? 'Unread count unavailable'
+                    : unreadCount
+                      ? `${unreadCount} unread notification${unreadCount === 1 ? '' : 's'}`
+                      : 'No new notifications'}</small>
+                </span>
+                {notificationError && <span className="notification-count" title={notificationError}>!</span>}
+                {userId && unreadCount > 0 && <span className="notification-count">{unreadCount}</span>}
+                <svg className="nav-account-menu-chevron" aria-hidden="true" viewBox="0 0 16 16"><path d="m5 3 5 5-5 5" /></svg>
+              </Link>
+              <Link
+                className="nav-account-menu-item"
+                to={`/profile/${session.user.id}`}
+                onClick={event => { event.currentTarget.closest('details').open = false; }}
+              >
+                <svg className="nav-account-menu-icon" aria-hidden="true" viewBox="0 0 20 20">
+                  <circle cx="10" cy="6.5" r="3.2" />
+                  <path d="M3.5 17a6.5 6.5 0 0 1 13 0" />
+                </svg>
+                <span>Profile</span>
+              </Link>
+              <Link
+                className="nav-account-menu-item"
+                to="/profile/edit"
+                onClick={event => { event.currentTarget.closest('details').open = false; }}
+              >
+                <svg className="nav-account-menu-icon" aria-hidden="true" viewBox="0 0 20 20">
+                  <path d="M8.2 2.5h3.6l.5 2a6 6 0 0 1 1.3.8l1.9-.7 1.8 3.1-1.5 1.4a6 6 0 0 1 0 1.7l1.5 1.4-1.8 3.1-1.9-.7a6 6 0 0 1-1.3.8l-.5 2H8.2l-.5-2a6 6 0 0 1-1.3-.8l-1.9.7-1.8-3.1 1.5-1.4a6 6 0 0 1 0-1.7L2.7 7.7l1.8-3.1 1.9.7a6 6 0 0 1 1.3-.8l.5-2Z" />
+                  <circle cx="10" cy="10" r="2.1" />
+                </svg>
+                <span>Settings</span>
+              </Link>
+              <div className="nav-account-menu-divider" />
+              <button
+                className="nav-account-menu-item nav-account-signout"
+                type="button"
+                onClick={event => {
+                  event.currentTarget.closest('details').open = false;
+                  signOut();
+                }}
+              >
+                <svg className="nav-account-menu-icon" aria-hidden="true" viewBox="0 0 20 20">
+                  <path d="M8 3H4.5A1.5 1.5 0 0 0 3 4.5v11A1.5 1.5 0 0 0 4.5 17H8M11 6l4 4-4 4m4-4H7" />
+                </svg>
+                <span>Sign out</span>
+              </button>
+            </div>
+          </details>
           }
-          { !session && <Link to="/login">Login</Link>}
+          {!session && <Link to="/login">Login</Link>}
           <DarkModeBtn />
         </nav>
         <HamburgerMenu
