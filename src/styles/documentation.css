@@ -67,6 +67,10 @@
   overflow-wrap: anywhere;
 }
 
+.docs-header .button-secondary {
+  text-decoration: none;
+}
+
 .docs-eyebrow {
   color: var(--muted);
   font-size: 13px;
