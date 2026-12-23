@@ -109,7 +109,7 @@ function ContributorsBar({ project }) {
 	);
 }
 
-export default function ({ project }) {
+export default function Heading({ project, documentation }) {
 
 	return (
 		<section className="project-heading">
@@ -119,8 +119,16 @@ export default function ({ project }) {
 				
 				<Title project={project} />
 
-				<AuthorBar project={project} />
-				<ContributorsBar project={project} />
+				{documentation ? (
+					<div className="docs-editor-information">
+						<p className="docs-eyebrow">ProcessingJS · {documentation.categoryTitle}</p>
+						<p><code>{documentation.signature}</code></p>
+						<p>{documentation.description}</p>
+						{documentation.note && <p className="docs-callout">{documentation.note}</p>}
+						<p className="docs-note">Edit the code below to experiment. The preview runs automatically.
+							{' '}Save creates your own program; it does not change this reference example.</p>
+					</div>
+				) : <><AuthorBar project={project} /><ContributorsBar project={project} /></>}
 			  
 			</div>
 		</section>

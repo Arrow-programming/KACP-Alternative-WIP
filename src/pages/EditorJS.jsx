@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
 import { useProfileStatus } from '../App';
@@ -35,15 +36,23 @@ function draw() {
 }`;
 
 export default function EditorJS({ renderer = 'p5' }) {
+  const { state, key } = useLocation();
+  const example = renderer === 'pjs' && typeof state?.documentationExample?.source === 'string'
+    ? state.documentationExample : null;
+  return <EditorJSDraft key={key} renderer={renderer} example={example} />;
+}
+
+function EditorJSDraft({ renderer, example }) {
   const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
   const [projectTab, setProjectTab] = useState('documentation');
+  const [documentationSection, setDocumentationSection] = useState();
 
   // `draft` is what the editor changes (title, saved code...). Who the author is comes
   // from the session, so it is layered on top here rather than copied into state.
   const [draft, setProject] = useState(() => ({
-    title: "New Project",
-    code: renderer === 'pjs' ? samplePJS : sampleP5,
+    title: example?.title || "New Project",
+    code: example?.source ?? (renderer === 'pjs' ? samplePJS : sampleP5),
     is_published: false,
     newly_made: true,
     type: "js",
@@ -59,8 +68,10 @@ export default function EditorJS({ renderer = 'p5' }) {
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false} />
+      <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false}
+        onDocumentationSectionChange={setDocumentationSection} />
       <ProjectLowerSection
+        documentationSection={documentationSection}
         isNew={true}
         isPublished={false}
         identity={{

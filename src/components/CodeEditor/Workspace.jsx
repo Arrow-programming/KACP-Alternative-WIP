@@ -9,6 +9,7 @@ import {glsl as glslLang} from 'codemirror-lang-glsl';
 import FullscreenButton from './Buttons/FullscreenButton';
 import { getFileExtension } from '../../lib/projectFiles';
 import useEditorTheme from '../../lib/useEditorTheme';
+import { editorValueTools } from '../../lib/editorValueToolsExtension';
 
 // Picks the CodeMirror language support for a file. Unknown types (txt, md, csv, ...)
 // fall back to plain text instead of being mis-highlighted.
@@ -213,7 +214,7 @@ export default function Workspace({ type, data }) {
   // Memoised so CodeMirror isn't reconfigured with a fresh array on every keystroke.
   const activeName = activeFile?.name;
   const editorExtensions = useMemo(
-    () => getExtensionsForFile(activeName, isJsMode),
+    () => [...getExtensionsForFile(activeName, isJsMode), editorValueTools],
     [activeName, isJsMode],
   );
 
