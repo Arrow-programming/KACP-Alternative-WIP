@@ -102,7 +102,6 @@
     flex-direction : column;
     flex-wrap : no-wrap;
     box-sizing : border-box;
-    width : 100vw;
   }
   
   .comment-thread {

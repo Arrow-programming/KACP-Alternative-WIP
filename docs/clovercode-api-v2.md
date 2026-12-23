@@ -99,6 +99,7 @@ All write routes in this section require a bearer token. `POST` routes also requ
 | Method | Path | Request or result |
 | --- | --- | --- |
 | `GET` | `/api/v2/projects/{projectId}/comments?category=&limit=&cursor=` | Page of comments; categories: `questions`, `help`, `tips`, `thanks`, or read-only `tips_thanks` union |
+| `GET` | `/api/v2/comments/{commentId}` | Fetch one V2 comment by ID without a project ID. Public on published projects; on unpublished projects, only the owner or a contributor can read it with a bearer token. Missing, deleted, or inaccessible comments return `404`. Legacy Supabase comments still use Supabase reads. |
 | `POST` | `/api/v2/projects/{projectId}/comments` | `{ "body": "...", "category": "questions", "parentId": null }`; `parentId` may be omitted |
 | `PATCH` | `/api/v2/comments/{commentId}` | `{ "body": "..." }`; author only |
 | `DELETE` | `/api/v2/comments/{commentId}` | `204`; author or moderator |
