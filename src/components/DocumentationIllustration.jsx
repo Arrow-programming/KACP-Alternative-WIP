@@ -119,12 +119,6 @@ const icons = {
       ))}
     </>
   ),
-  background: (
-    <>
-      <rect x="9" y="12" width="62" height="52" rx="6" fill="currentColor" />
-      <path d="m18 52 13-15 12 10 10-19 10 24" fill="none" stroke="var(--docs-icon-fill)" />
-    </>
-  ),
   fill: (
     <>
       <path d="M13 35 34 14 55 35 34 56Z" fill="var(--surface)" stroke="none" />
@@ -328,7 +322,7 @@ const fallbackIcon = (
 
 export default function DocumentationIllustration({ entry }) {
   const symbol = symbols[entry.id];
-  let drawing = icons[entry.id];
+  let drawing = icons[entry.id === 'background' ? 'fill' : entry.id];
 
   if (!drawing && symbol) {
     drawing = <SymbolIcon symbol={symbol} />;
