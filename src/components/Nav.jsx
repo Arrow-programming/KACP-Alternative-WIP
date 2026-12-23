@@ -57,6 +57,7 @@ export default function Nav() {
       <Link className="brand" to="/">KACL</Link>
       <nav className="site-nav" aria-label="Main navigation">
         <Link to="/">Browse</Link>
+        <Link to="/contests">Contests</Link>
         <Link className="nav-create" to="/new">New</Link>
         {session
           ? <details className="nav-account">

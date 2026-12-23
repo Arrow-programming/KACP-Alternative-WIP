@@ -17,6 +17,8 @@ import Notifications from './pages/Notifications';
 import ModCenter from './pages/ModCenter'
 import DarkModeBtn from './components/DarkModeButton';
 import HamburgerMenu from './components/HamburgerMenu';
+import Contests from './pages/Contests';
+import CreateContest from './pages/CreateContest';
 
 export function useProfileStatus(userId) {
     const [profileStatus, setProfileStatus] = useState(null);
@@ -171,6 +173,7 @@ function Nav() {
           
           {isModerator && <Link to='/mod-center'>Mod Center</Link>}
           <Link to="/">Browse</Link>
+          <Link to="/contests">Contests</Link>
           {session && (
             <button
               className="nav-create"
@@ -394,6 +397,8 @@ function AppContent() {
       <div className="page-content">
         <Routes location={backgroundLocation || location}>
           <Route path="/" element={<Home />} />
+          <Route path="/contests" element={<Contests />} />
+          <Route path="/contests/new" element={<CreateContest />} />
           <Route path="/new/html" element={<Editor />} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/register" element={<AuthPage />} />
