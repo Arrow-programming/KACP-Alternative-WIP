@@ -167,9 +167,54 @@ const ModCenter = () => {
     const [category, setCategory] = useState('program');
     const [loading, setLoading] = useState(true);
 
+    
+    const fetchTarget = async (targetType, targetId) => {
+        try {
+            let data = [];
+            switch (targetType) {
+                case 'program': {
+                    const { data: programData, error: fetchProgramError } = await supabase.from('projects')
+                        .select('*')
+                        .eq('id', targetId);
+
+                    if (fetchProgramError) {
+                        console.error(fetchProgramError)
+                        return [];
+                    }
+                    data = programData?.[0];
+                }
+                break;
+                case 'user': {
+                    const { data: userData, error: fetchUserError } = await supabase.from('profiles')
+                        .select('*')
+                        .eq('id', targetId);
+                    if (fetchUserError) {
+                        console.error(fetchUserError)
+                        return [];
+                    }
+                    data = userData?.[0];
+                }
+                break;
+                case 'post': {
+                    const postData = await contentRequest(`/api/v2/comments/${targetId}`, {
+                        method: 'GET'
+                    });
+                    data = postData;
+                }
+                break;
+            }
+            
+            return data;
+        } catch (err) {
+            console.error(err)
+        }
+    };
+
     useEffect(() => {
-        setCurPage(0);
-        setInputPage(0);
+        (() => {
+            setCurPage(0);
+            setInputPage(0);
+        })();
     }, [category]);
     useEffect(() => {
         let active = true;
@@ -225,45 +270,6 @@ const ModCenter = () => {
         void fetchReports();
         return () => { active = false; };
     }, [curPage, category, session]);
-
-    const fetchTarget = async (targetType, targetId) => {
-        try {
-            let data = [];
-            let fetchError = "";
-            switch (targetType) {
-                case 'program':
-                    const { data: programData, error: fetchProgramError } = await supabase.from('projects')
-                        .select('*')
-                        .eq('id', targetId);
-
-                    if (fetchProgramError) {
-                        console.error(fetchProgramError)
-                        return [];
-                    }
-                    data = programData?.[0];
-                    break;
-                case 'user':
-                    const { data: userData, error: fetchUserError } = await supabase.from('profiles')
-                        .select('*')
-                        .eq('id', targetId);
-                    if (fetchUserError) {
-                        console.error(fetchUserError)
-                        return [];
-                    }
-                    data = userData?.[0];
-                    break;
-                case 'post':
-                    const postData = await contentRequest(`/api/v2/comments/${targetId}`, {
-                        method: 'GET'
-                    });
-                    data = postData;
-                    break;
-            }
-            return data;
-        } catch (err) {
-            console.error(err)
-        }
-    };
 
     const LoadingScreen = <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "30vh" }}>
         <h1 style={{ color: "var(--muted)" }}>Loading...</h1>
