@@ -1,3 +1,7 @@
+/**
+ * Music that programs can play.
+ * @module lib/programMusic
+ */
 import durations from '../assets/Music/durations.json' with { type: 'json' };
 
 let modules = {};

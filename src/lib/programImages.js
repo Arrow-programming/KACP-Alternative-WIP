@@ -1,3 +1,7 @@
+/**
+ * Images that programs can load with getImage.
+ * @module lib/programImages
+ */
 let modules = {};
 try {
   modules = import.meta.glob(

@@ -1,3 +1,7 @@
+/**
+ * Console forwarding for the sandboxed preview. `consoleBridgeScript` is injected into the preview page; it sends output to the editor and runs typed commands inside the sandbox.
+ * @module lib/consoleBridge
+ */
 // Runs inside the sandboxed preview and forwards console output to the editor.
 export const consoleBridgeScript = `<script>
 (() => {

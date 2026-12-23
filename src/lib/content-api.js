@@ -1,3 +1,7 @@
+/**
+ * Client for the v2 content API.
+ * @module lib/content-api
+ */
 import { countUnreadNotificationSources } from './notification-compat';
 
 export const CONTENT_BASE = (
@@ -5,6 +9,14 @@ export const CONTENT_BASE = (
   || (import.meta.env?.DEV ? '/__project-storage' : 'https://storage.clovercode.org')
 ).replace(/\/$/, '');
 
+/**
+ * Calls the API and parses the JSON reply. For anything other than GET, the token comes
+ * from a fresh Supabase session and the passed `session` is ignored.
+ * @param {string} path
+ * @param {Object} [options] `method`, `body`, `session` and `signal`.
+ * @returns {Promise<?Object>} Null for a 204 reply.
+ * @throws {Error} If signed out when writing, or the request fails.
+ */
 export async function contentRequest(path, { method = 'GET', body, session, signal } = {}) {
   let token = session?.access_token;
   if (method !== 'GET') {
@@ -27,8 +39,19 @@ export async function contentRequest(path, { method = 'GET', body, session, sign
   return response.status === 204 ? null : response.json();
 }
 
+/**
+ * URL-encodes an ID.
+ * @param {string} value
+ * @returns {string}
+ */
 export const contentId = value => encodeURIComponent(value);
 
+/**
+ * Adds v2 votes to each project's `vote_count`, in batches of 100.
+ * @param {Object[]} projects
+ * @param {Object} [options] `signal`.
+ * @returns {Promise<Object[]>}
+ */
 export async function withCurrentVoteCounts(projects, { signal } = {}) {
   const ids = [...new Set(projects.filter(project => project.is_published !== false)
     .map(project => project.id))];
@@ -43,6 +66,12 @@ export async function withCurrentVoteCounts(projects, { signal } = {}) {
     vote_count: (project.vote_count ?? 0) + (additions[project.id] ?? 0) }));
 }
 
+/**
+ * Unread notifications across both stores.
+ * @param {string} userId
+ * @param {Object} session
+ * @returns {Promise<number>}
+ */
 export async function allUnreadCount(userId, session) {
   const { supabase } = await import('./supabase');
   return countUnreadNotificationSources(
@@ -52,6 +81,13 @@ export async function allUnreadCount(userId, session) {
   );
 }
 
+/**
+ * Follows `nextCursor` until every page is loaded.
+ * @param {string} path
+ * @param {Object} session
+ * @param {Object} [options] `signal`.
+ * @returns {Promise<Array>} All items.
+ */
 export async function contentPages(path, session, { signal } = {}) {
   const items = [];
   let cursor = null;

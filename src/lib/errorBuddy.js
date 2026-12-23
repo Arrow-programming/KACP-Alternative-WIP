@@ -1,3 +1,7 @@
+/**
+ * Beginner-friendly error tips.
+ * @module lib/errorBuddy
+ */
 /*
  * Parts adapted from BabyHint in Khan Academy's live-editor.
  * Copyright (c) 2014 Khan Academy. MIT License:
@@ -28,6 +32,12 @@ noFill noLoop noStroke noise point pop push quad radians random rect rectMode ro
 square stroke strokeWeight text textAlign textFont textSize translate triangle vertex width Math document window`
   .split(/\s+/);
 
+/**
+ * Edit distance between two words.
+ * @param {string} a
+ * @param {string} b
+ * @returns {number}
+ */
 function distance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i += 1) {
@@ -40,6 +50,12 @@ function distance(a, b) {
   return row[b.length];
 }
 
+/**
+ * Closest declared or built-in name to a misspelled one.
+ * @param {string} name
+ * @param {string} source
+ * @returns {string|undefined}
+ */
 function suggest(name, source) {
   const declared = Array.from(source.matchAll(/\b(?:var|let|const|function)\s+([A-Za-z_$][\w$]*)/g), m => m[1]);
   const names = [...declared, ...KNOWN_NAMES].filter(other => other !== name);
@@ -72,6 +88,11 @@ const KEYWORDS = 'break case catch class const continue default else false final
 const PAIRS = { ')': '(', ']': '[', '}': '{' };
 
 // Blanks out comments and text in quotes, keeping every position and line break.
+/**
+ * Blanks comments and string contents, keeping positions and line breaks.
+ * @param {string} source
+ * @returns {string}
+ */
 function strip(source) {
   return source.replace(/\/\/.*|\/\*[\s\S]*?\*\/|(["'`])(?:\\[\s\S]|(?!\1)[^\\])*\1/g, (match, quote) => {
     const blank = text => text.replace(/[^\n]/g, ' ');
@@ -79,11 +100,23 @@ function strip(source) {
   });
 }
 
+/**
+ * Attaches the line and column of a position to a message.
+ * @param {string} code
+ * @param {number} index
+ * @param {string} message
+ * @returns {Object}
+ */
 function at(code, index, message) {
   const before = code.slice(0, index).split('\n');
   return { message, line: before.length, column: before.at(-1).length + 1 };
 }
 
+/**
+ * Finds the first unmatched bracket.
+ * @param {string} code Stripped code.
+ * @returns {?Object} A tip.
+ */
 function checkBrackets(code) {
   const open = [];
   for (let i = 0; i < code.length; i += 1) {
@@ -103,6 +136,12 @@ function checkBrackets(code) {
 }
 
 // Splits the values of the call whose "(" is at start. Null if it never closes.
+/**
+ * Splits a call's arguments.
+ * @param {string} code
+ * @param {number} start Index of the opening parenthesis.
+ * @returns {?string[]} Null if the call never closes.
+ */
 function readArgs(code, start) {
   const args = [''];
   let depth = 0;
@@ -120,6 +159,11 @@ function readArgs(code, start) {
   return null;
 }
 
+/**
+ * Checks argument counts and missing commas for known functions.
+ * @param {string} code
+ * @returns {?Object} A tip.
+ */
 function checkCalls(code) {
   // Collected once: searching the whole program for every call was very slow.
   const own = new Set(Array.from(code.matchAll(/\b(?:function|let|const|var)\s+([\w$]+)/g), m => m[1]));
@@ -154,6 +198,11 @@ const PATTERNS = [
   [/\bfor\s*\([^;()]*,[^;()]*,[^;()]*\)/, () => 'The parts of a for loop are separated by semicolons, not commas.'],
 ];
 
+/**
+ * Matches common beginner mistakes.
+ * @param {string} code
+ * @returns {?Object} A tip.
+ */
 function checkPatterns(code) {
   for (const [pattern, write] of PATTERNS) {
     const match = pattern.exec(code);
@@ -162,6 +211,11 @@ function checkPatterns(code) {
   return null;
 }
 
+/**
+ * Finds misspelled JavaScript keywords.
+ * @param {string} code
+ * @returns {?Object} A tip.
+ */
 function checkKeywords(code) {
   for (const match of code.matchAll(/(?<![.\w$])[a-z]{3,}(?![\w$])/g)) {
     const word = match[0];
@@ -175,6 +229,11 @@ function checkKeywords(code) {
 }
 
 // A word sitting by itself, usually typed by accident.
+/**
+ * Finds a word left alone on a line.
+ * @param {string} code
+ * @returns {?Object} A tip including the `word`.
+ */
 function checkStray(code) {
   const pattern = /(^|[;{}])([ \t]*)(?!(?:break|continue|return|debugger|else|do|try|finally)\b)([A-Za-z_$][\w$]*)[ \t]*(?:;|(?=\}))?[ \t]*$/gm;
   for (const match of code.matchAll(pattern)) {
@@ -189,6 +248,12 @@ function checkStray(code) {
 }
 
 // Where a runtime error happened: the browser's line, or the first use of the name it mentions.
+/**
+ * Estimates where a runtime error happened.
+ * @param {string} code
+ * @param {Object} error
+ * @returns {Object} `line` and `column`, or empty.
+ */
 function locate(code, error) {
   if (error.line) return { line: error.line, column: 1 };
   const name = /([A-Za-z_$][\w$]*) is not (?:defined|a function)/.exec(error.text)?.[1];
@@ -236,7 +301,13 @@ const RUNTIME_TIPS = [
   [/Unexpected (token|end of input|identifier)|SyntaxError/, () => 'Something is typed wrong. Look for a missing bracket, comma or quote.'],
 ];
 
-/** Returns the single most useful tip, or null when nothing is wrong. */
+/**
+ * Returns the single most useful tip, or null when nothing is wrong.
+ * @param {Object[]} lintErrors JSHint errors.
+ * @param {Object[]} consoleLines
+ * @param {string} [source] The program's code.
+ * @returns {?Object} `message`, and sometimes `line`, `column` and `detail`.
+ */
 export function getBuddyTip(lintErrors, consoleLines, source = '') {
   // Syntax problems come first because they stop the whole program.
   const lint = lintErrors.find(error => error.code?.startsWith('E'));

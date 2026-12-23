@@ -1,6 +1,20 @@
+/**
+ * Saving project settings.
+ * @module lib/projectSettings
+ */
 import { getCanvasDimension } from './canvasDimensions';
 import { putProjectCode, storedCodeMetadata } from './project-storage';
 
+/**
+ * Saves title, visibility, tags and canvas size. Code is uploaded only if the size changed
+ * or the project has not yet moved to Spektor. Only the author's row is updated.
+ * @param {Object} client Supabase client.
+ * @param {Object} project
+ * @param {Object} session
+ * @param {Object} settings `title`, `is_published`, `canvas_width`, `canvas_height` and optional `tags`.
+ * @returns {Promise<Object>} The saved fields.
+ * @throws {Error} If the upload or update fails.
+ */
 export async function saveProjectSettings(client, project, session, settings) {
   const isStored = project.code_storage === 'spektor';
   const dimensionsChanged = getCanvasDimension(project.canvas_width ?? project.code?.canvasWidth) !== settings.canvas_width

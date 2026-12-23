@@ -1,3 +1,7 @@
+/**
+ * Folding between `// name {` and `// }` comment lines.
+ * @module lib/editorCommentFolding
+ */
 import { foldService, syntaxTree } from '@codemirror/language';
 
 const cachedRanges = new WeakMap();

@@ -1,3 +1,16 @@
+/**
+ * Data for the in-app ProcessingJS reference.
+ * @module lib/processingDocs
+ */
+/**
+ * Builds one reference entry.
+ * @param {string} id
+ * @param {string} signature
+ * @param {string} description
+ * @param {string} example Sketch code.
+ * @param {string} [note]
+ * @returns {Object}
+ */
 const entry = (id, signature, description, example, note = '') => ({ id, signature, description, example, note });
 
 export const processingCategories = [
@@ -144,10 +157,19 @@ export const processingEntries = processingCategories.flatMap(category =>
   category.entries.map(item => ({ ...item, categoryId: category.id, categoryTitle: category.title })),
 );
 
+/**
+ * @param {string} id
+ * @returns {Object|undefined} The matching entry.
+ */
 export function findProcessingEntry(id) {
   return processingEntries.find(item => item.id === id);
 }
 
+/**
+ * Keeps entries whose category, signature, description or note contains the search text.
+ * @param {string} search
+ * @returns {Object[]} Categories with at least one match.
+ */
 export function filterProcessingCategories(search) {
   const term = search.trim().toLowerCase();
   return processingCategories.map(category => ({
@@ -157,6 +179,11 @@ export function filterProcessingCategories(search) {
   })).filter(category => category.entries.length > 0);
 }
 
+/**
+ * Turns an entry's example into a runnable PJS sketch.
+ * @param {Object} item
+ * @returns {string}
+ */
 export function processingExampleSource(item) {
   const background = item.id === 'background' ? '' : 'background(240, 248, 245);\n';
   const textFill = /\btext\s*\(/.test(item.example) ? 'fill(30, 60, 45);\n' : '';

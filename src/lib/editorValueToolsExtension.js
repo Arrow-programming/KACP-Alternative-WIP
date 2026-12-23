@@ -1,3 +1,7 @@
+/**
+ * Popup pickers for numbers, colors, images, sounds and music.
+ * @module lib/editorValueToolsExtension
+ */
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { isolateHistory } from '@codemirror/commands';
 import { programImages } from './programImages';
@@ -6,7 +10,13 @@ import { programMusic } from './programMusic';
 import { rgbHex, hexRgb, rgbHsv, hsvRgb, scrubNumber, valueToolTarget } from './editorValueTools';
 import '../styles/editor-value-tools.css';
 
+/**
+ * CodeMirror view plugin that shows the popup next to the cursor.
+ */
 class ValueTools {
+  /**
+   * @param {Object} view CodeMirror EditorView.
+   */
   constructor(view) {
     this.view = view;
     this.dom = null;
@@ -31,12 +41,19 @@ class ValueTools {
     window.addEventListener('resize', this.closeOnScroll);
   }
 
+  /**
+   * Refreshes after cursor or text changes, except changes the tool made itself.
+   * @param {Object} update
+   */
   update(update) {
     if (this.editing) return;
     if (update.docChanged) this.close();
     if (update.selectionSet || update.docChanged) this.refresh();
   }
 
+  /**
+   * Removes the popup and stops any preview, drag or eyedropper.
+   */
   close() {
     this.soundPreview?.pause();
     this.soundPreview = null;
@@ -48,6 +65,11 @@ class ValueTools {
     this.target = null;
   }
 
+  /**
+   * Writes a new value into the code. Does nothing when read only.
+   * @param {string} text
+   * @param {boolean} [first] Starts a new undo step.
+   */
   replace(text, first = false) {
     if (!this.target || this.view.state.readOnly || !this.view.state.facet(EditorView.editable)) return;
     const { from, to } = this.target;
@@ -65,6 +87,9 @@ class ValueTools {
     }
   }
 
+  /**
+   * Builds the popup that matches the value at the cursor.
+   */
   refresh() {
     if (this.view.state.readOnly || !this.view.state.facet(EditorView.editable)) return this.close();
     const target = valueToolTarget(this.view.state);
@@ -397,6 +422,9 @@ class ValueTools {
     });
   }
 
+  /**
+   * Removes event listeners.
+   */
   destroy() {
     this.close();
     document.removeEventListener('pointerdown', this.closeOutside);

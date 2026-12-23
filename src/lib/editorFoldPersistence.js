@@ -1,6 +1,15 @@
+/**
+ * Remembers folded code.
+ * @module lib/editorFoldPersistence
+ */
 import { foldEffect, foldedRanges } from '@codemirror/language';
 import { ViewPlugin } from '@codemirror/view';
 
+/**
+ * Short fingerprint of a document, used to discard folds after the text changes.
+ * @param {Object} doc CodeMirror text.
+ * @returns {string}
+ */
 function documentKey(doc) {
   let hash = 0;
   const text = doc.toString();
@@ -10,6 +19,12 @@ function documentKey(doc) {
   return `${doc.length}:${hash}`;
 }
 
+/**
+ * CodeMirror extension that saves folds in localStorage for each project file.
+ * @param {string} projectId Without one, nothing is saved.
+ * @param {string} fileName
+ * @returns {Object|Array} An extension.
+ */
 export function editorFoldPersistence(projectId, fileName) {
   if (!projectId) return [];
   const key = `clover:editor-folds:${JSON.stringify([projectId, fileName])}`;

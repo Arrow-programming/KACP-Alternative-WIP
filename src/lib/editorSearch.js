@@ -1,3 +1,7 @@
+/**
+ * The editor's find and replace panel.
+ * @module lib/editorSearch
+ */
 import { Prec } from '@codemirror/state';
 import { keymap, runScopeHandlers } from '@codemirror/view';
 import { editorControlIcon } from './editorControlIcon';
@@ -6,7 +10,13 @@ import {
   replaceAll, replaceNext, search, searchKeymap, SearchQuery, setSearchQuery,
 } from '@codemirror/search';
 
+/**
+ * Custom CodeMirror search panel.
+ */
 class EditorSearchPanel {
+  /**
+   * @param {Object} view CodeMirror EditorView.
+   */
   constructor(view) {
     this.view = view;
     this.top = true;
@@ -89,6 +99,13 @@ class EditorSearchPanel {
     this.sync();
   }
 
+  /**
+   * Creates an accessible panel button.
+   * @param {string} label
+   * @param {string|Node} text
+   * @param {Function} action
+   * @returns {HTMLButtonElement}
+   */
   button(label, text, action) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -99,6 +116,9 @@ class EditorSearchPanel {
     return button;
   }
 
+  /**
+   * Sends the typed search and replace text to CodeMirror.
+   */
   commit() {
     const query = getSearchQuery(this.view.state);
     this.view.dispatch({ effects: setSearchQuery.of(new SearchQuery({
@@ -106,6 +126,9 @@ class EditorSearchPanel {
     })) });
   }
 
+  /**
+   * Refreshes inputs, toggles and the match count (capped at 1000).
+   */
   sync() {
     const query = getSearchQuery(this.view.state);
     if (this.input.value !== query.search) this.input.value = query.search;
@@ -132,11 +155,17 @@ class EditorSearchPanel {
     this.message.classList.toggle('is-error', invalid);
   }
 
+  /**
+   * Focuses the search box when the panel opens.
+   */
   mount() {
     this.input.focus();
     this.input.select();
   }
 
+  /**
+   * @param {Object} update CodeMirror view update.
+   */
   update(update) {
     if (update.docChanged || update.selectionSet || update.transactions.some(transaction => transaction.effects.some(effect => effect.is(setSearchQuery)))) {
       this.sync();

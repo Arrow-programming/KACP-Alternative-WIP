@@ -1,3 +1,7 @@
+/**
+ * Sound effects that programs can play.
+ * @module lib/programSounds
+ */
 import durations from '../assets/Sounds/durations.json' with { type: 'json' };
 
 let modules = {};
