@@ -50,6 +50,14 @@ SOFTWARE.
 	}
 	// Caches assets to load before the program starts for preloading
 	const assets = (function() {
+		// Self-contained Clover artwork for the documentation example. A data URL
+		// also works inside opaque-origin preview frames and canvas screenshots.
+		const documentationStar = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+			'<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 160 160">' +
+			'<path d="m80 12 20 41 46 7-33 32 8 46-41-22-41 22 8-46-33-32 46-7Z" fill="#f5c95b" stroke="#b98229" stroke-width="5" stroke-linejoin="round"/>' +
+			'<circle cx="64" cy="76" r="5" fill="#4b573a"/><circle cx="96" cy="76" r="5" fill="#4b573a"/>' +
+			'<path d="M66 94q14 14 28 0" fill="none" stroke="#4b573a" stroke-width="4" stroke-linecap="round"/></svg>'
+		);
 		let cache = {};
 		let imageURLs = [],
 			soundURLs = [];
@@ -107,6 +115,10 @@ SOFTWARE.
 				soundURLs.push(url);
 			},
 			getImageURL: source => {
+				if (Object.prototype.hasOwnProperty.call(window.__cloverImages || {}, source)) {
+					return window.__cloverImages[source];
+				}
+				if (source === 'cute/Star' || source === 'cute/Star.png') return documentationStar;
 				if (window.location.href.includes("kasandbox.org"))
 					source = "https://cdn.kastatic.org/third_party/javascript-khansrc/live-editor/build/images/" + source + ".png";
 				else if (!source.startsWith(assetRoot + 'images'))

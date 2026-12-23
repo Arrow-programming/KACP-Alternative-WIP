@@ -1,3 +1,5 @@
+import { programImageSources } from './programImages.js';
+
 function parseDirectives(baseCode) {
     const directives = [];
     const lines = String(baseCode ?? '').split('\n');
@@ -135,6 +137,7 @@ export default function buildJs(width, height, title, baseCode) {
     // pjs code requires different imports, a premade canvas element, and some backend wrapping
     if (useLegacyRenderer) {
         imports = `<canvas class="sketch" width="${width}" height="${height}"></canvas>
+                          <script>window.__cloverImages = ${JSON.stringify(programImageSources).replace(/</g, '\\u003c')};</script>
                          <script type="text/javascript" src="${baseURL}/processing.js"></script>
                          <script type="text/javascript" src="${baseURL}/exporter.js"></script>`;
         codeWithBackend = `const Program = () => {

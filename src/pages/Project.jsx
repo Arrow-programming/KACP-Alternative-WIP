@@ -92,6 +92,7 @@ export default function Project() {
   const [error, setError] = useState('');
   const [discussionTab, setDiscussionTab] = useState('tips_thanks');
   const [projectTab, setProjectTab] = useState('documentation');
+  const [documentationSection, setDocumentationSection] = useState();
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' });
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
   const [commentSort, setCommentSort] = useState('recent');
@@ -1104,6 +1105,7 @@ export default function Project() {
       )}
 
       <CodeEditor
+        onDocumentationSectionChange={setDocumentationSection}
         project={project}
         setProject={setProject}
         currentUserId={currentUserId}
@@ -1113,6 +1115,7 @@ export default function Project() {
       />
 
       <ProjectLowerSection
+        documentationSection={documentationSection}
         isNew={false}
         isPublished={project.is_published}
         identity={{ project, currentUserId, session, profile }}

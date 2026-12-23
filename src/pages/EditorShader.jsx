@@ -9,6 +9,7 @@ export default function EditorShader() {
   const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
   const [projectTab, setProjectTab] = useState('documentation');
+  const [documentationSection, setDocumentationSection] = useState();
   const [draft, setProject] = useState(() => ({
     title: 'New Shader',
     code: {
@@ -33,12 +34,14 @@ export default function EditorShader() {
   return (
     <main className="project-page">
       <CodeEditor
+        onDocumentationSectionChange={setDocumentationSection}
         project={project}
         setProject={setProject}
         currentUserId={userId}
         openHelpRequests={false}
       />
       <ProjectLowerSection
+        documentationSection={documentationSection}
         isNew={true}
         isPublished={false}
         identity={{

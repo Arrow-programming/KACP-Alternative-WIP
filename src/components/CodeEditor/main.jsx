@@ -22,6 +22,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { uploadDataUrl } from '../../lib/storage';
 import { getCanvasDimension } from '../../lib/canvasDimensions';
+import { getDocumentationSection } from '../../lib/documentationSections';
 
 // Components
 import Heading from './Heading';
@@ -92,7 +93,7 @@ function draw() {
   text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
 }`;
 
-export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab }) {
+export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab, documentation, onDocumentationSectionChange }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const isShaderMode = project?.type === 'shader' || project?.code?.kind === 'shader';
@@ -127,6 +128,13 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const [shaderPaused, setShaderPaused] = useState(false);
 
   const jsRenderer = projectType === 'js' ? getJsRenderer(editedSource) : 'p5';
+  const documentationSection = getDocumentationSection(project, {
+    renderer: projectType === 'js' ? jsRenderer : undefined,
+    activeFileName,
+  });
+  useEffect(() => {
+    onDocumentationSectionChange?.(documentationSection);
+  }, [documentationSection, onDocumentationSectionChange]);
   const shaderFiles = useMemo(
     () => isShaderMode
       ? files.filter(file => file.name.toLowerCase().endsWith('.glsl')).map(file => file.name)
@@ -367,7 +375,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   return (
     <div>
-      <Heading project={project} />
+      <Heading project={project} documentation={documentation} />
       <Workspace
         type={projectType}
         data={{

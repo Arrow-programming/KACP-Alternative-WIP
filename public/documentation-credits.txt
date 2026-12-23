@@ -1,0 +1,16 @@
+Clover documentation — credits and license
+
+The organization of the ProcessingJS reference was inspired by the Khan Academy
+ProcessingJS reference supplied for this project, identified as CC BY-NC-SA 2.0.
+Explanations and example programs were written for Clover.
+
+Source: Khan Academy, Intro to JS: Drawing & Animation / ProcessingJS documentation
+https://www.khanacademy.org/computing/computer-programming/programming
+
+License for the source reference: Creative Commons Attribution-NonCommercial-
+ShareAlike 2.0
+https://creativecommons.org/licenses/by-nc-sa/2.0/
+
+Changes: reorganized reference entries, rewritten descriptions, and new editable
+example programs integrated with the Clover editor. The source-reference credit
+does not imply endorsement. Clover is not affiliated with Khan Academy or Processing.
