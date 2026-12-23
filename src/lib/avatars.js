@@ -85,6 +85,10 @@ export const avatarPresets = [
   ...beautiflyPresets,
 ]
 
+/**
+ * Every preset avatar as a selectable option. `value` is the preset ID prefixed with `image:`.
+ * @type {Object[]}
+ */
 export const avatarOptions = avatarPresets.map(({ id, label, color }) => ({
   id,
   label,

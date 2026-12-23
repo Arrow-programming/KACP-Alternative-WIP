@@ -25,6 +25,10 @@ const descriptions = {
   'piano/forget-me-not': 'Forget Me Not — Kistol · nostalgic soft piano loop',
 };
 
+/**
+ * Music tracks sorted by name. Each has `name`, `label`, `group`, `src` and `duration`.
+ * @type {Object[]}
+ */
 export const programMusic = Object.entries(modules).map(([path, src]) => {
   const name = path.split('/Music/')[1].replace(/\.(ogg|mp3)$/, '');
   return { name, label: descriptions[name] ?? name, group: name.split('/')[0], src, duration: durations[name] ?? 0 };

@@ -16,6 +16,11 @@ import { DEFAULT_AVATAR_VALUE } from '../lib/avatars'
 const defaultAvatar = DEFAULT_AVATAR_VALUE;
 
 const avatarColors = ['Blue', 'Red', 'Green', 'Purple', 'Yellow', 'Orange'];
+/**
+ * Finds the color suffix of an avatar ID.
+ * @param {string} id Avatar preset ID.
+ * @returns {string|undefined}
+ */
 const colorOf = id => avatarColors.find(c => id.endsWith(c));
 
 const avatarGroups = (() => {
@@ -45,6 +50,10 @@ const evolutionFamilies = [
   { base: 'beautifly', label: 'Beautifly', ids: ['catterflee', 'podapillar', 'beautifly'] },
 ];
 
+/**
+ * Evolution lines as avatar groups, with variants kept in stage order.
+ * @type {Object[]}
+ */
 const evolutionGroups = evolutionFamilies.map(family => ({
   base: family.base,
   label: family.label,
@@ -55,6 +64,10 @@ const evolutionGroups = evolutionFamilies.map(family => ({
     .map(option => ({ ...option, caption: option.label })),
 }));
 
+/**
+ * Color groups followed by evolution groups, without empty ones.
+ * @type {Object[]}
+ */
 const allGroups = [...avatarGroups, ...evolutionGroups].filter(g => g.variants.length > 0);
 /**
  * Votes and distinct repliers for the user's well-voted comments.

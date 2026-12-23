@@ -12,6 +12,10 @@ try {
   // import.meta.glob isn't available outside vite
 }
 
+/**
+ * Images that programs can load, sorted by name. Each has `name`, `label`, `group` and `src`.
+ * @type {Object[]}
+ */
 export const programImages = Object.entries(modules).map(([path, src]) => {
   const filename = path.split('/').pop().replace(/\.[^.]+$/, '');
   const id = filename[0].toLowerCase() + filename.slice(1);

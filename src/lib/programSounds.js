@@ -47,6 +47,10 @@ const descriptions = {
   'ui/error': 'Menu error reject failure interface',
 };
 
+/**
+ * Sound effects sorted by name. Each has `name`, `label`, `group`, `src` and `duration`.
+ * @type {Object[]}
+ */
 export const programSounds = Object.entries(modules).map(([path, src]) => {
   const name = path.split('/Sounds/')[1].replace(/\.wav$/, '');
   return { name, label: descriptions[name] ?? name, group: name.split('/')[0], src, duration: durations[name] ?? 0 };

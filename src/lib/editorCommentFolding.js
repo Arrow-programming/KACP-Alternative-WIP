@@ -6,6 +6,11 @@ import { foldService, syntaxTree } from '@codemirror/language';
 
 const cachedRanges = new WeakMap();
 
+/**
+ * CodeMirror fold service for regions that open with a whole-line `// name {` comment
+ * and close with `// }`. Regions can be nested. Ranges are cached per document.
+ * @type {Object}
+ */
 export const editorCommentFolding = foldService.of((state, lineStart) => {
   const tree = syntaxTree(state);
   let cached = cachedRanges.get(state.doc);

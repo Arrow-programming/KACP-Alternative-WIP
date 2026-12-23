@@ -153,6 +153,10 @@ export const processingCategories = [
   },
 ];
 
+/**
+ * Entries from all categories in one list, each with `categoryId` and `categoryTitle`.
+ * @type {Object[]}
+ */
 export const processingEntries = processingCategories.flatMap(category =>
   category.entries.map(item => ({ ...item, categoryId: category.id, categoryTitle: category.title })),
 );
