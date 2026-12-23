@@ -8,15 +8,16 @@ import Home from './pages/Home';
 import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
 import EditorPY from './pages/EditorPY';
-import AuthPage from './pages/auth-pages/AuthPage';
+import AuthPage from './pages/AuthPage';
 import EditorShader from './pages/EditorShader';
 import Subscriptions from './pages/Subscriptions';
 import Project from './pages/Project';
-import Profile from './pages/Profile';
+import Profile from './pages/profile/main';
 import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
 import ModCenter from './pages/ModCenter'
 import DarkModeBtn from './components/DarkModeButton';
+import HamburgerMenu from './components/HamburgerMenu';
 
 export function useProfileStatus(userId) {
   const [profileStatus, setProfileStatus] = useState(null);
@@ -82,6 +83,7 @@ function Nav() {
   const [unreadStatus, setUnreadStatus] = useState({ userId: null, count: 0, error: '' });
   const unreadCount = unreadStatus.userId === userId ? unreadStatus.count : 0;
   const notificationError = unreadStatus.userId === userId ? unreadStatus.error : '';
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -143,18 +145,23 @@ function Nav() {
     <>
       <header className="site-header">
         <Link className="brand" to="/">CloverCode</Link>
-        <nav className="site-nav" aria-label="Main navigation">
+        <nav id="primary-nav"
+          className={`site-nav${mobileMenuOpen ? ' is-open' : ''}`}
+          aria-label="Main navigation">
 
           <Link to="/">Browse</Link>
-          <button
-            className="nav-create"
-            type="button"
-            aria-haspopup="dialog"
-            aria-expanded={newMenuOpen}
-            onClick={() => setNewMenuOpen(true)}
-          >
-            New
-          </button>
+          {session && (
+            <button
+              className="nav-create"
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={newMenuOpen}
+              onClick={() => setNewMenuOpen(true)}
+            >
+              New
+            </button>
+          )}
+
           {session && <details className="nav-account" ref={accountMenuRef}>
             <summary
               aria-label="Open account menu"
@@ -204,6 +211,10 @@ function Nav() {
           {!session && <Link to="/login">Login</Link>}
           <DarkModeBtn />
         </nav>
+        <HamburgerMenu
+          isOpen={mobileMenuOpen}
+          onClick={() => setMobileMenuOpen(open => !open)}
+        />
       </header>
 
       {newMenuOpen && (
@@ -347,26 +358,30 @@ function AppContent() {
   return (
     <>
       <Nav />
-      <Routes location={backgroundLocation || location}>
-        <Route path="/" element={<Home />} />
-        <Route path="/new/html" element={<Editor />} />
-        <Route path="/login" element={<AuthPage />} />
-        <Route path="/register" element={<AuthPage />} />
-        <Route path="/new/js" element={<EditorJS key="p5" />} />
-        <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
-        <Route path="/new/shader" element={<EditorShader />} />
-        <Route path="/project/:id" element={<Project />} />
-        <Route path="/profile/edit" element={<EditProfile />} />
-        <Route path="/profile/:id" element={<Profile />} />
-        <Route path="/subscriptions/:id" element={<Subscriptions />} />
-        <Route path="/new/py" element={<EditorPY />} />
-        <Route path="/mod-center" element={<ModCenter />} />
-      </Routes>
-      {isNotificationsOpen && (
-        <Routes location={location}>
-          <Route path="/notifications" element={<Notifications />} />
+      <div className="page-content">
+        <Routes location={backgroundLocation || location}>
+          <Route path="/" element={<Home />} />
+          <Route path="/new/html" element={<Editor />} />
+          <Route path="/login" element={<AuthPage />} />
+          <Route path="/register" element={<AuthPage />} />
+          <Route path="/new/js" element={<EditorJS key="p5" />} />
+          <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
+          <Route path="/new/shader" element={<EditorShader />} />
+          <Route path="/new/py" element={<EditorPY />} />
+          <Route path="/project/:id" element={<Project />} />
+          <Route path="/profile/edit" element={<EditProfile />} />
+          <Route path="/profile/:id" element={<Profile />} />
+          <Route path="/subscriptions/:id" element={<Subscriptions />} />
+          <Route path="/mod-center" element={<ModCenter />} />
         </Routes>
-      )}
+      </div>
+      {
+        isNotificationsOpen && (
+          <Routes location={location}>
+            <Route path="/notifications" element={<Notifications />} />
+          </Routes>
+        )
+      }
       <Footer />
     </>
   );

@@ -43,8 +43,6 @@ export default function Subscriptions() {
   const { session, loading: authLoading } = useAuth()
   const userId = session?.user.id
   const [subscriptions, setSubscriptions] = useState([])
-  // setSubscribers is kept for the backend hookup stubbed out in the effect below
-  // eslint-disable-next-line no-unused-vars
   const [subscribers, setSubscribers] = useState([])
   const [subPageTab, setSubPageTab] = useState('subscriptions')
   const [loadedFor, setLoadedFor] = useState(null) // which user the loaded list belongs to
@@ -64,8 +62,27 @@ export default function Subscriptions() {
     setSubscriptions(previous => previous.filter(sub => sub.id !== profileId))
   }
 
+    useEffect(() => {
+      if (!userId || userId !== id) return
+      let active = true
+
+      supabase.from('profile_subscriptions')
+        .select('created_at,profile:profiles!profile_subscriptions_subscriber_id_fkey(id,username,avatar_url)')
+        .eq('profile_id', userId)
+        .order('created_at', { ascending: false })
+        .then(({ data, error: queryError }) => {
+          if (!active) return
+          if (queryError) {
+            setError(queryError.message)
+          } else {
+            setSubscribers((data ?? []).map(row => row.profile).filter(Boolean))
+          }
+        })
+
+      return () => { active = false }
+    }, [id, userId])
+
   useEffect(() => {
-    // Subscriptions are private: only the owner can open this page
     if (!userId || userId !== id) return
     let active = true
 
@@ -76,6 +93,7 @@ export default function Subscriptions() {
       .then(({ data, error: queryError }) => {
         if (!active) return
         if (queryError) {
+          setSubscriptions([])
           setError(queryError.message)
         } else {
           setError('')
@@ -85,14 +103,12 @@ export default function Subscriptions() {
         }
         setLoadedFor(userId)
       })
-
-    return () => { active = false }
-  }, [id, userId])
-
-  useEffect(() => {
-    if (!userId || userId !== id) return
-    // eslint-disable-next-line no-unused-vars
-    let active = true
+      .catch(loadError => {
+        if (!active) return
+        setSubscriptions([])
+        setError(loadError instanceof Error ? loadError.message : 'Could not load subscriptions.')
+        setLoadedFor(userId)
+      })
 
     // Arrow or someone else with access to the backend will have to implement this
     // THIS SHOULD GET THE SUBSCRIBERS THAT THE USER THAT IS VIEWING THIS HAS

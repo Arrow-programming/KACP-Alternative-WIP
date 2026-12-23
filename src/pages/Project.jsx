@@ -1,34 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import CommentThread from '../components/CommentThread';
-import Comment from '../components/Comment';
 import CodeEditor from '../components/CodeEditor/main';
 import { signIn, useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
 import { saveProjectSettings } from '../lib/projectSettings';
-import Guidelines from '../components/Guidelines';
 import { useProfileStatus } from '../App';
-import FlagButton from '../components/FlagButton'
 import FlagForm from '../components/FlagForm'
+import ProfileAvatar from '../components/ProfileAvatar';
+import ProjectLowerSection from './project-editor/ProjectLowerSection';
 import {
   getCanvasDimension,
   isValidCanvasDimension,
   MIN_CANVAS_DIMENSION,
   MAX_CANVAS_DIMENSION,
 } from '../lib/canvasDimensions';
+import handleSubscribe from './profile/subscribe';
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
   { id: 'questions', label: 'Questions' },
   { id: 'tips_thanks', label: 'Comments' },
-];
-
-const projectTabs = [
-  { id: 'about', label: 'About' },
-  { id: 'documentation', label: 'Documentation' },
-  { id: 'spin-offs', label: 'Spin-offs' },
-  { id: 'guidelines', label: 'Guidelines' },
 ];
 
 function getProfile(profiles) {
@@ -52,6 +44,21 @@ function buildThreads(comments) {
     else root.replies.push(comment);
   }
 
+  function containsPinned(comment) {
+    return comment.is_pinned || comment.replies.some(containsPinned);
+  }
+
+  function sortReplies(comment) {
+    comment.replies.sort((left, right) => {
+      const leftPinned = containsPinned(left);
+      const rightPinned = containsPinned(right);
+      if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
+      return new Date(left.created_at).getTime() - new Date(right.created_at).getTime();
+    });
+    comment.replies.forEach(sortReplies);
+  }
+
+  roots.forEach(sortReplies);
   return roots;
 }
 
@@ -72,18 +79,6 @@ function isProjectRecord(value) {
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
 }
 
-// Declared at module level so it keeps its identity between renders of <Project />.
-function VoteUpButton({ isAuthor, voted, voteCount, onVote }) {
-  const label = isAuthor
-    ? `Votes • ${voteCount}`
-    : `${voted ? 'Voted Up!' : 'Vote Up'} • ${voteCount}`;
-  return (
-    <button className="button-primary" disabled={voted || isAuthor} onClick={onVote}>
-      {label}
-    </button>
-  );
-}
-
 export default function Project() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -92,7 +87,7 @@ export default function Project() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [discussionTab, setDiscussionTab] = useState('tips_thanks');
-  const [projectTab, setProjectTab] = useState('about');
+  const [projectTab, setProjectTab] = useState('documentation');
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' });
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
   const [commentSort, setCommentSort] = useState('recent');
@@ -108,6 +103,7 @@ export default function Project() {
   const [editingCommentId, setEditingCommentId] = useState('');
   const [editingCommentText, setEditingCommentText] = useState('');
   const [submittingEdit, setSubmittingEdit] = useState(false);
+  const [pendingPinId, setPendingPinId] = useState('');
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
@@ -121,10 +117,13 @@ export default function Project() {
   const [collabOpen, setCollabOpen] = useState(false);
   const [contributorUsername, setContributorUsername] = useState('');
   const [contributorSuggestions, setContributorSuggestions] = useState([]);
+  const [contributorSuggestionIndex, setContributorSuggestionIndex] = useState(0);
+  const [contributorLookupError, setContributorLookupError] = useState('');
   const [contributors, setContributors] = useState([]);
   const [collabSaving, setCollabSaving] = useState(false);
   const [collabError, setCollabError] = useState('');
   const [collabStatus, setCollabStatus] = useState('');
+  const [userInfoCache] = useState({}); // Cache for storing user info on discussions
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -135,6 +134,9 @@ export default function Project() {
   const [starSaving, setStarSaving] = useState(false);
   const voted = Boolean(currentUserId && projectId && votedProjectId === projectId);
   const starred = Boolean(currentUserId && projectId && starredProjectId === projectId);
+  const [subscribedAuthorId, setSubscribedAuthorId] = useState(null);
+  const authorId = project?.author_id;
+  const subscribed = Boolean(currentUserId && authorId && subscribedAuthorId === authorId);
   const canDiscuss = Boolean(project?.is_published);
   const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId);
   const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`;
@@ -146,6 +148,8 @@ export default function Project() {
   const discussionError = discussionActionError || discussionLoadError;
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator);
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : '';
+  const isProjectOwner = Boolean(currentUserId && project?.author_id === currentUserId);
+  const canPinComments = isProjectOwner;
 
   const profile = useProfileStatus(session?.user?.id);
 
@@ -164,7 +168,6 @@ export default function Project() {
   useEffect(() => {
     const query = contributorUsername.trim().replace(/^@/, '');
     if (!collabOpen || query.length === 0) {
-      setContributorSuggestions([]);
       return;
     }
 
@@ -179,9 +182,22 @@ export default function Project() {
           .order('username')
           .limit(8);
 
-        if (active) setContributorSuggestions(error ? [] : data ?? []);
+        if (active) {
+          const unavailableIds = new Set([
+            project.author_id,
+            ...contributors.map(contributor => contributor.id),
+          ]);
+          setContributorSuggestions(error
+            ? []
+            : (data ?? []).filter(profile => !unavailableIds.has(profile.id)));
+          setContributorLookupError(error?.message ?? '');
+          setContributorSuggestionIndex(0);
+        }
       } catch {
-        if (active) setContributorSuggestions([]);
+        if (active) {
+          setContributorSuggestions([]);
+          setContributorLookupError('Could not load username suggestions.');
+        }
       }
     }, 120);
 
@@ -189,7 +205,7 @@ export default function Project() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [collabOpen, contributorUsername]);
+  }, [collabOpen, contributorUsername, contributors, project?.author_id]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -206,6 +222,8 @@ export default function Project() {
         .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
         .eq('id', id)
         .maybeSingle();
+
+      if (data.is_published) setProjectTab("discussion");
 
       if (!active) return;
       if (queryError) {
@@ -277,7 +295,7 @@ export default function Project() {
     let active = true;
 
     let query = supabase.from('project_comments')
-      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
+      .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,is_pinned,pinned_at,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')
       .eq('project_id', projectId);
     query = discussionTab === 'tips_thanks'
       ? query.in('category', ['tips', 'thanks'])
@@ -353,6 +371,17 @@ export default function Project() {
       });
     return () => { active = false; };
   }, [projectId, currentUserId]);
+  useEffect(() => {
+    if (!authorId || !currentUserId) return;
+    let active = true;
+
+    supabase.rpc('get_profile_subscription', { profile_id: authorId })
+      .then(({ data }) => {
+        if (active) setSubscribedAuthorId(data?.is_subscribed ? authorId : null);
+      });
+
+    return () => { active = false; };
+  }, [authorId, currentUserId]);
 
   async function startDiscussionSignIn() {
     try {
@@ -560,6 +589,29 @@ export default function Project() {
     }
   }
 
+  async function toggleCommentPin(comment) {
+    if (!canPinComments) return;
+
+    setPendingPinId(comment.id);
+    setDiscussionActionError('');
+    try {
+      const { error: pinError } = await supabase.rpc('set_project_comment_pin', {
+        p_comment_id: comment.id,
+        p_is_pinned: !comment.is_pinned,
+      });
+
+      if (pinError) {
+        setDiscussionActionError(pinError.message);
+      } else {
+        setDiscussionRefresh(version => version + 1);
+      }
+    } catch (pinError) {
+      setDiscussionActionError(pinError instanceof Error ? pinError.message : String(pinError));
+    } finally {
+      setPendingPinId('');
+    }
+  }
+
   function replyToComment(comment) {
     if (!session) {
       void startDiscussionSignIn();
@@ -619,7 +671,34 @@ export default function Project() {
   }
 
   function closeCollab() {
-    if (!collabSaving) setCollabOpen(false);
+    if (!collabSaving) {
+      setCollabOpen(false);
+      setContributorSuggestions([]);
+      setContributorLookupError('');
+    }
+  }
+
+  function chooseContributor(profile) {
+    setContributorUsername(`@${profile.username}`);
+    setContributorSuggestions([]);
+  }
+
+  function handleContributorKeyDown(event) {
+    if (!contributorSuggestions.length) return;
+
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      setContributorSuggestionIndex(index => (index + 1) % contributorSuggestions.length);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      setContributorSuggestionIndex(index =>
+        (index + contributorSuggestions.length - 1) % contributorSuggestions.length);
+    } else if (event.key === 'Enter' || event.key === 'Tab') {
+      event.preventDefault();
+      chooseContributor(contributorSuggestions[contributorSuggestionIndex]);
+    } else if (event.key === 'Escape') {
+      setContributorSuggestions([]);
+    }
   }
 
   async function addContributor(event) {
@@ -676,7 +755,8 @@ export default function Project() {
 
   async function removeContributor(profileId) {
     if (!session) return;
-    if (profileId !== currentUserId) return;
+    const isOwner = currentUserId === project.author_id;
+    if (!isOwner && profileId !== currentUserId) return;
     setCollabSaving(true);
     setCollabError('');
 
@@ -697,6 +777,8 @@ export default function Project() {
       } : current);
       if (profileId === currentUserId) {
         setCollabStatus('You are no longer a contributor to this project.');
+      } else {
+        setCollabStatus('Contributor removed.');
       }
     }
     setCollabSaving(false);
@@ -719,12 +801,14 @@ export default function Project() {
       return;
     }
 
+    if (!settingPublished && projectTab === "discussion") setProjectTab("documentation");
+
     const title = settingTitle.trim() || project.title;
     const canvasWidth = Number(settingCanvasWidth);
     const canvasHeight = Number(settingCanvasHeight);
     setSettingSaving(true);
     setSettingError('');
-    console.log(settingTag);
+    
     try {
       const savedSettings = await saveProjectSettings(supabase, project, session, {
         title,
@@ -785,7 +869,13 @@ export default function Project() {
   }
 
   const threads = buildThreads(comments);
+  const containsPinnedComment = comment => (
+    comment.is_pinned || comment.replies.some(containsPinnedComment)
+  );
   const sortedThreads = [...threads].sort((left, right) => {
+    const leftPinned = containsPinnedComment(left);
+    const rightPinned = containsPinnedComment(right);
+    if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
     const leftTime = new Date(left.created_at).getTime();
     const rightTime = new Date(right.created_at).getTime();
     if (commentSort === 'top') {
@@ -857,7 +947,12 @@ export default function Project() {
                         id="project-collab-username"
                         type="text"
                         value={contributorUsername}
-                        onChange={event => setContributorUsername(event.target.value)}
+                        onChange={event => {
+                          setContributorUsername(event.target.value);
+                          setContributorSuggestions([]);
+                          setContributorLookupError('');
+                        }}
+                        onKeyDown={handleContributorKeyDown}
                         placeholder="@username"
                         autoComplete="off"
                         disabled={collabSaving}
@@ -866,21 +961,26 @@ export default function Project() {
                         {collabSaving ? 'Adding…' : 'Add'}
                       </button>
                     </div>
+                    {contributorLookupError && (
+                      <p className="project-settings-error" role="alert">
+                        Couldn’t load username suggestions: {contributorLookupError}
+                      </p>
+                    )}
                     {contributorSuggestions.length > 0 && (
                       <div className="project-collab-suggestions" role="listbox" aria-label="Username suggestions">
-                        {contributorSuggestions.map(profile => (
+                        {contributorSuggestions.map((profile, index) => (
                           <button
-                            className="project-collab-suggestion"
+                            aria-selected={index === contributorSuggestionIndex}
+                            className={`project-collab-suggestion${index === contributorSuggestionIndex ? ' is-active' : ''}`}
                             type="button"
                             role="option"
                             key={profile.id}
                             onMouseDown={event => event.preventDefault()}
-                            onClick={() => {
-                              setContributorUsername(profile.username);
-                              setContributorSuggestions([]);
-                            }}
+                            onMouseEnter={() => setContributorSuggestionIndex(index)}
+                            onClick={() => chooseContributor(profile)}
                           >
-                            @{profile.username}
+                            <ProfileAvatar avatarUrl={profile.avatar_url} size="small" />
+                            <span>@{profile.username}</span>
                           </button>
                         ))}
                       </div>
@@ -898,15 +998,15 @@ export default function Project() {
                 ) : contributors.map(contributor => (
                   <div className="project-collab-person" key={contributor.id}>
                     <span>@{contributor.username || 'member'}</span>
-                    {contributor.id === currentUserId && (
+                    {(currentUserId === project.author_id || contributor.id === currentUserId) && (
                       <button
                         className="discrete-btn project-collab-remove"
                         type="button"
                         onClick={() => removeContributor(contributor.id)}
                         disabled={collabSaving}
-                        aria-label="Leave this project"
+                        aria-label={currentUserId === project.author_id ? `Remove @${contributor.username || 'member'} as a contributor` : 'Leave this project'}
                       >
-                        Leave
+                        {currentUserId === project.author_id ? 'Remove' : 'Leave'}
                       </button>
                     )}
                   </div>
@@ -1071,345 +1171,59 @@ export default function Project() {
         openCollab={openCollab}
       />
 
-      {project.is_published && (
-        <section className="project-lower-section">
-          <div className="project-visitor-actions">
-            <button
-              type="button"
-              className="button-secondary project-star-button"
-              onClick={toggleStar}
-              disabled={starSaving}
-              aria-pressed={starred}
-              aria-label={starred ? 'Remove this program from starred programs' : 'Star this program'}
-            >
-              <svg className="project-star-icon" aria-hidden="true" viewBox="0 0 24 24">
-                <path d="M12 2.8l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 17.02l-5.56 2.9 1.06-6.2L3 9.33l6.22-.9L12 2.8z" />
-              </svg>
-              {starred ? 'Starred' : 'Star'}
-            </button>
-            <VoteUpButton
-              isAuthor={currentUserId === project.author_id}
-              voted={voted}
-              voteCount={project.vote_count ?? 0}
-              onVote={voteUpProject}
-            />
-            <FlagButton onClick={() => setFlagFormIsOpen(true)} />
-          </div>
-          <div className="project-main-tabs" role="tablist" aria-label="Program information">
-            {projectTabs.map(tab => (
-              <button
-                className={`project-main-tab${projectTab === tab.id ? ' is-active' : ''}`}
-                id={`project-tab-${tab.id}`}
-                key={tab.id}
-                onClick={() => setProjectTab(tab.id)}
-                role="tab"
-                aria-selected={projectTab === tab.id}
-                aria-controls="project-tab-content"
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-          <div id="project-tab-content" role="tabpanel" aria-labelledby={`project-tab-${projectTab}`}>
-            {projectTab === 'about' && <section className="discussion-section" ref={discussionSectionRef}>
-              <div className="discussion-tabs" role="tablist" aria-label="Project discussions">
-                {discussionTabs.map(tab => (
-                  <button
-                    className={`discussion-tab${discussionTab === tab.id ? ' is-active' : ''}`}
-                    id={`discussion-tab-${tab.id}`}
-                    key={tab.id}
-                    onClick={() => {
-                      setDiscussionTab(tab.id);
-                      setCommentSort('recent');
-                      setReplyTo(null);
-                      setCommentText('');
-                      setReplyText('');
-                      setDiscussionActionError('');
-                    }}
-                    role="tab"
-                    aria-selected={discussionTab === tab.id}
-                    aria-controls="discussion-content"
-                  >
-                    {tab.label}
-                  </button>
-                ))}
-              </div>
-              <div className="discussion-content" id="discussion-content" role="tabpanel" aria-labelledby={`discussion-tab-${discussionTab}`}>
-                {discussionError && <p className="discussion-error" role="alert">{discussionError}</p>}
-                {moderatorError && <p className="discussion-error" role="alert">Moderator check failed: {moderatorError}</p>}
-                {session
-                  ? (discussionTab !== 'help' || canStartHelpRequest)
-                    ? <Comment
-                      profile={profile}
-                      comment={{ author_id: session.user.id }}
-                      isForm
-                      form={{
-                        formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
-                          discussionTab === 'help' ? 'Request help' : 'Add a comment'),
-                        formAriaLabel: discussionTab === 'questions' ? 'Ask a question' : (
-                          discussionTab === 'help' ? 'Request help' : 'Write a comment'),
-                        formId: "project-comment-input",
-                        formPlaceholder: discussionTab === 'questions' ? 'Ask a question…' : (
-                          discussionTab === 'help' ? 'Describe what you need help with…' : 'Write a comment…'),
-                        onSubmit: submitComment,
-                        onCancel: null,
-                        onTextChange: setCommentText,
-                        text: commentText,
-                        submitting: submittingComment
-                      }}
-                    /> : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
-                  : <button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in</button>}
-                {!discussionLoadError && !commentsLoading && threads.length > 0 && (
-                  <div className="comments-toolbar">
-                    <label htmlFor="comment-sort">Sort by:</label>
-                    <select
-                      id="comment-sort"
-                      onChange={event => setCommentSort(event.target.value)}
-                      value={commentSort}
-                    >
-                      <option value="trending">Trending</option>
-                      <option value="top">Top Voted</option>
-                      <option value="recent">Recent</option>
-                    </select>
-                  </div>
-                )}
-                {!discussionLoadError && (commentsLoading
-                  ? <p className="comments-status">Loading…</p>
-                  : threads.length === 0
-                    ? <p className="comments-status">No comments.</p>
-                    : <div className="comment-list">
-                      {sortedThreads.map(comment => (
-                        <CommentThread
-                          currentProfile={profile}
-                          key={comment.id}
-                          comment={comment}
-                          isModerator={isModerator}
-                          currentUserId={currentUserId}
-                          pendingVoteId={pendingVote}
-                          deletingCommentId={deletingCommentId}
-                          editingCommentId={editingCommentId}
-                          editingCommentText={editingCommentText}
-                          submittingEdit={submittingEdit}
-                          replyToId={replyTo?.id}
-                          replyText={replyText}
-                          replyAvatarUrl={session?.user.user_metadata?.avatar_url || session?.user.user_metadata?.picture}
-                          submittingReply={submittingComment}
-                          onReply={replyToComment}
-                          onReplyTextChange={setReplyText}
-                          onReplySubmit={event => submitComment(event, true)}
-                          onReplyCancel={() => {
-                            setReplyTo(null);
-                            setReplyText('');
-                          }}
-                          onVote={voteOnComment}
-                          onDelete={deleteComment}
-                          onEdit={editComment}
-                          onEditTextChange={setEditingCommentText}
-                          onEditSubmit={submitCommentEdit}
-                          onEditCancel={cancelCommentEdit}
-                        />
-                      ))}
-                    </div>)}
-              </div>
-            </section>}
-            {projectTab === 'documentation' && (
-              <section className="project-tab-message">
-                <h2>Documentation</h2>
-                <p>No documentation has been added for this program yet.</p>
-              </section>
-            )}
-            {projectTab === 'guidelines' && (
-              <section className="project-tab-message">
-                <h1>Guidelines</h1>
-                <h2 id="1gc">1. General Conduct</h2>
-
-                <h3 id="1gc-respectful">Treat other users respectfully.</h3>
-                <p>
-                  CloverCode is a place where everyone is welcome, regardless of their background. Treat everyone respectfully.
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> use discriminatory or offensive language.</li>
-                  <li>Do <strong>not</strong> attack a person because of their race, ethnicity, biological sex, gender identity, sexual orientation, religion, disability, or any other personal characteristic.</li>
-                </ul>
-
-                <h3 id="1gc-constructive">Phrase your criticism constructively.</h3>
-                <p>
-                  Everyone on CloverCode is learning. On a project, feel free to say something you like about it and offer suggestions, but do <strong>not</strong> be rude or condescending.
-                </p>
-                <ul>
-                  <li>For example, instead of: "There are so many things wrong with your project: ..."</li>
-                  <li>Try this: "Great work! [something you appreciate] I have a few suggestions though: ..."</li>
-                </ul>
-
-                <h3 id="1gc-appropriate">Keep all language appropriate for all ages.</h3>
-                <p>
-                  Do <strong>not</strong> use profanity, vulgar language, or racial slurs. Censor swearing is also not allowed. This applies to all content on CloverCode, including but not limited to:
-                </p>
-                <ul>
-                  <li>Usernames</li>
-                  <li>Project titles</li>
-                  <li>Program content</li>
-                  <li>Comments</li>
-                  <li>Forum posts</li>
-                </ul>
-
-                <h3 id="1gc-private">Keep personal information private.</h3>
-                <p>
-                  Avoid sharing or requesting:
-                </p>
-                <ul>
-                  <li>Real names</li>
-                  <li>Phone numbers</li>
-                  <li>Addresses</li>
-                  <li>Hometowns</li>
-                  <li>Any other details that may reveal details about you outside of CloverCode.</li>
-                </ul>
-
-                <h3 id="1gc-divisive">Stay away from divisive and inflammatory topics.</h3>
-                <p>
-                  Debating politics, religion, or other inflammatory topics only serves to divide the community, disrespecting its purpose which is to provide a welcoming environment for all programmers to flourish. As such:
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> post projects, discussions, or any other content that may create heated debates about inflammatory topics.</li>
-                  <li>If you encounter an inflammatory post, do <strong>not</strong> engage with it; simply flag it and move on.</li>
-                </ul>
-                <p>Religious expression is allowed on CloverCode; just remember to be respectful about it.</p>
-
-                <h2 id="2dg">2. Discussion Guidelines</h2>
-
-                <h3 id="2dg-respectful">Keep all discussions respectful.</h3>
-                <p>All discussions must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).</p>
-
-                <h3 id="2dg-low-quality">Do not post low-quality discussions.</h3>
-                <p>
-                  This includes:
-                </p>
-                <ul>
-                  <li>Repeated posts (spamming)</li>
-                  <li>Vote soliciting</li>
-                  <li>Rude, offensive, or inappropriate language (see <a href="#1gc-appropriate">1. General Conduct § Keep all language appropriate for all ages</a>)</li>
-                  <li>Irrelevant comments</li>
-                  <li>Follow-for-follow or follow-on-request</li>
-                  <li>Content that violates the AI Content guidelines (see <a href="#5ai">5. AI Content</a>)</li>
-                </ul>
-
-                <h3 id="2dg-advertising">Advertising</h3>
-                <p>
-                  Advertising is only permitted where it is explicitly allowed.
-                </p>
-                <ul>
-                  <li>Do <strong>not</strong> post unsolicited advertisements on projects, profiles, or in forums.</li>
-                  <li>You may advertise on a project or profile if its creator explicitly permits it.</li>
-                  <li>The Show and Tell forum is specifically intended for sharing and promoting your own projects and creations.</li>
-                </ul>
-                <p>
-                  When making a suggestion, you may link to an example project or tutorial if it is relevant to the discussion; this does not count as unsolicited advertising. Do not use these exceptions as an excuse to spam or repeatedly promote your content.
-                </p>
-
-                <h2 id="3pg">3. Project Guidelines</h2>
-
-                <h3 id="3pg-respectful">Keep all projects respectful.</h3>
-                <p>All projects must comply with the general conduct guidelines (see <a href="#1gc">1. General Conduct</a>).</p>
-
-                <h3 id="3pg-plagiarism">Do not post plagiarized content.</h3>
-                <p>
-                  Plagiarism is the act of misrepresenting someone else's work as your own. This includes:
-                </p>
-                <ul>
-                  <li>Copying code from another project without proper attribution</li>
-                  <li>Copying code from a community-made tutorial in this site without proper attribution</li>
-                  <li>Copying code from a third-party source without proper attribution or without accordance with its license</li>
-                  <li>Using AI-generated content without proper attribution (see <a href="#5ai">5. AI Content</a>)</li>
-                </ul>
-                <p>
-                  This site has a dedicated feature ("Spin-offs") for creating new projects based on existing ones. If you want to build on someone else's project, use the spin-off feature instead of copying their code.
-                </p>
-
-                <h3 id="3pg-copyright">Do not post content that violates copyright.</h3>
-                <p>
-                  Copyright infringement is the act of using someone else's copyrighted material without permission. Copyright violation can <strong>have legal consequences</strong>. This includes:
-                </p>
-                <ul>
-                  <li>Using images, music, or other media from another source without proper attribution or without accordance with its license</li>
-                  <li>Creating derivative works based on copyrighted material without proper attribution or without accordance with its license</li>
-                </ul>
-
-                <h2 id="4tg">4. Tutorial Guidelines</h2>
-                <p>Left blank for now. It is undecided whether this site will have tutorials as a native feature.</p>
-
-                <h2 id="5ai">5. AI Content</h2>
-                <p>
-                  AI is meant to be a tool. It's not supposed to code for you. Its purpose is to help users learn, understand, troubleshoot, and improve their work, not replace the effort that goes into creating it.
-                </p>
-                <p>
-                  <b>Things AI CAN do:</b>
-                </p>
-                <ul>
-                  <li>Explain code, functions, and programming concepts.</li>
-                  <li>Help users understand and fix errors in their code.</li>
-                  <li>Suggest improvements to existing code.</li>
-                  <li>Help brainstorm project ideas and features.</li>
-                  <li>Teach users new programming techniques.</li>
-                  <li>Help users understand unfamiliar code.</li>
-                  <li>Provide examples that users can learn from.</li>
-                  <li>Help users optimize code and improve performance.</li>
-                </ul>
-                <p>
-                  <b>Things AI SHOULDN'T do:</b>
-                </p>
-                <ul>
-                  <li>Generate entire projects for users to publish as their own work.</li>
-                  <li>Replace the user's effort in learning and understanding code.</li>
-                  <li>Complete assignments or challenges without user involvement.</li>
-                  <li>Generate mass quantities of low-effort content.</li>
-                  <li>Cheat in contests where other users are working hard for what they have</li>
-                  <li>Cheat in contests or competitions by using AI to do work that participants are expected to complete themselves.</li>
-                </ul>
-              </section>
-            )}
-            {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}
-            {projectTab === 'spin-offs' && (
-              <section className="project-spin-offs">
-                <div className="spin-offs-intro">
-                  <p>If you save a spin-off of this project, you will see it here (as well as in your My Projects list).</p>
-                  {session && <Link className="button-secondary" to={`/profile/${session.user.id}`}>Browse My Projects</Link>}
-                </div>
-                <div className="spin-offs-heading">
-                  <h2>All Spin-offs</h2>
-                  <span>Recent</span>
-                </div>
-                {!hasSpinOffData && <p className="state-message">Loading spin-offs…</p>}
-                {hasSpinOffData && spinOffData.error && (
-                  <p className="state-message state-error" role="alert">{spinOffData.error}</p>
-                )}
-                {hasSpinOffData && !spinOffData.error && spinOffData.projects.length === 0 && (
-                  <p className="state-message">No spin-offs yet.</p>
-                )}
-                {hasSpinOffData && !spinOffData.error && spinOffData.projects.length > 0 && (
-                  <div className="project-grid">
-                    {spinOffData.projects.map(spinOff => {
-                      const author = getProfile(spinOff.profiles);
-                      return (
-                        <article className="project-card" key={spinOff.id}>
-                          <Link className="project-card-preview" to={`/project/${spinOff.id}`} aria-label={spinOff.title}>
-                            {spinOff.thumbnail && <img src={spinOff.thumbnail} alt="" loading="lazy" />}
-                          </Link>
-                          <div className="project-card-details">
-                            <h3><Link to={`/project/${spinOff.id}`}>{spinOff.title}</Link></h3>
-                            <Link className="project-card-author" to={`/profile/${spinOff.author_id}`}>
-                              {author?.username || 'Member'}
-                            </Link>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            )}
-          </div>
-        </section>
-      )}
+      <ProjectLowerSection
+        isNew={false}
+        isPublished={project.is_published}
+        identity={{ project, currentUserId, session, profile }}
+        starring={{ toggleStar, starSaving, starred }}
+        voting={{ voted, voteUpProject }}
+        flagging={{ setFlagFormIsOpen }}
+        subscribing={{ subscribed, handleSubscribe, setSubscribedAuthorId }}
+        tabs={{ projectTab, setProjectTab }}
+        discussion={{
+          discussionTabs,
+          discussionSectionRef,
+          discussionTab,
+          setDiscussionTab,
+          discussionError,
+          moderatorError,
+          discussionLoadError,
+          commentsLoading,
+          canStartHelpRequest,
+          startDiscussionSignIn,
+          commentSort,
+          setCommentSort,
+          threads,
+          sortedThreads,
+          commentText,
+          setCommentText,
+          submittingComment,
+          submitComment,
+          replyTo,
+          setReplyTo,
+          replyText,
+          setReplyText,
+          replyToComment,
+          setDiscussionActionError,
+          isModerator,
+          pendingVote,
+          voteOnComment,
+          deletingCommentId,
+          deleteComment,
+          editingCommentId,
+          editingCommentText,
+          setEditingCommentText,
+          submittingEdit,
+          submitCommentEdit,
+          editComment,
+          cancelCommentEdit,
+          pendingPinId,
+          canPinComments,
+          toggleCommentPin,
+          userInfoCache,
+        }}
+        spinOffs={{ hasSpinOffData, spinOffData }}
+      />
       {flagFormIsOpen && <FlagForm program={{ ...project }} setFlagFormIsOpen={setFlagFormIsOpen} />}
     </main>
   );

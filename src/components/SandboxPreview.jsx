@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const MAX_THUMBNAIL_LENGTH = 300_000;
 const MAX_PROGRAM_STORAGE_LENGTH = 32_000;
@@ -35,11 +35,12 @@ const SandboxPreview = forwardRef(function SandboxPreview(
     viewportHeight = 480,
     projectId,
     viewerId,
+    shaderBufferOptions,
+    shaderPaused = false,
   },
   ref,
 ) {
   const previewFrameRef = useRef(null);
-  const [fullscreenFallback, setFullscreenFallback] = useState(false);
   const storageKey = projectId ? `clovercode:program-storage:${viewerId || 'guest'}:${projectId}` : null;
   const storageChannel = useMemo(() => `${storageKey}:${Date.now()}-${Math.random()}`, [storageKey]);
   const initialStorage = useMemo(() => {
@@ -193,18 +194,47 @@ window.addEventListener('message', async event => {
   const isSingleFile = format === 'single';
   const doc = isSingleFile ? addToHead(source, storageScript) : `<!doctype html><html><head>${storageScript}<style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`;
+  const [previewDoc, setPreviewDoc] = useState(doc);
+
+  useLayoutEffect(() => {
+    if (!shaderPaused) setPreviewDoc(doc);
+  }, [doc, shaderPaused]);
+
+  useEffect(() => {
+    const frame = previewFrameRef.current;
+    if (!frame) return undefined;
+    const syncShaderState = () => {
+      const target = frame.contentWindow;
+      if (!target) return;
+      target.postMessage({ type: 'kacl:shader-buffer-options', options: shaderBufferOptions }, '*');
+      target.postMessage({ type: 'kacl:shader-playback', paused: shaderPaused }, '*');
+    };
+    frame.addEventListener('load', syncShaderState);
+    syncShaderState();
+    return () => frame.removeEventListener('load', syncShaderState);
+  }, [doc, shaderBufferOptions, shaderPaused]);
 
   useImperativeHandle(ref, () => ({
-    async enterFullscreen() {
-      const frame = previewFrameRef.current;
-      if (!frame) return;
-      if (frame.requestFullscreen) {
-        try {
-          await frame.requestFullscreen();
-          return;
-        } catch { /* Use an in-page full screen view if the browser rejects it. */ }
+    openInNewPage() {
+      const base = `${window.location.origin}${import.meta.env.BASE_URL}`;
+      const documentWithBase = addToHead(previewDoc, `<base href="${base}">`);
+      let previewUrl;
+
+      if (typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        previewUrl = URL.createObjectURL(new Blob([documentWithBase], { type: 'text/html' }));
+      } else {
+        previewUrl = `data:text/html;charset=utf-8,${encodeURIComponent(documentWithBase)}`;
       }
-      setFullscreenFallback(true);
+
+      const opened = window.open(previewUrl, '_blank', 'noopener,noreferrer');
+      if (!opened) {
+        if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+        throw new Error('The browser blocked the preview page. Allow pop-ups and try again.');
+      }
+
+      if (previewUrl.startsWith('blob:')) {
+        window.setTimeout(() => URL.revokeObjectURL(previewUrl), 60_000);
+      }
     },
     isMessageFromPreview(source) {
       return source === previewFrameRef.current?.contentWindow;
@@ -244,6 +274,11 @@ window.addEventListener('message', async event => {
         window.addEventListener('message', onMessage);
         target.postMessage({ type: 'kacl:capture-shader', requestId, ...options }, '*');
       });
+    },
+    resetShader() {
+      const target = previewFrameRef.current?.contentWindow;
+      if (!target) throw new Error('Shader preview is unavailable.');
+      target.postMessage({ type: 'kacl:shader-reset' }, '*');
     },
     async captureThumbnail() {
       if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.');
@@ -327,33 +362,22 @@ window.addEventListener('message', async event => {
         captureFrame.remove();
       }
     },
-  }), [captureEnabled, captureScript, css, html, isSingleFile, js, source, storageScript, viewportHeight, viewportWidth]);
+  }), [captureEnabled, captureScript, css, html, isSingleFile, js, previewDoc, source, storageScript, viewportHeight, viewportWidth]);
 
-  return (<>
+  return (
     <iframe
       ref={previewFrameRef}
       title="Project preview"
       sandbox="allow-scripts"
-      srcDoc={doc}
+      srcDoc={previewDoc}
       style={{
-        width: fullscreenFallback ? '100vw' : scaleCanvasToFit ? '100%' : viewportWidth,
-        height: fullscreenFallback ? '100dvh' : scaleCanvasToFit ? '100%' : viewportHeight,
+        width: scaleCanvasToFit ? '100%' : viewportWidth,
+        height: scaleCanvasToFit ? '100%' : viewportHeight,
         border: 0,
         background: '#fff',
-        ...(fullscreenFallback ? { position: 'fixed', inset: 0, zIndex: 2147483646 } : {}),
       }}
     />
-    {fullscreenFallback && (
-      <button
-        type="button"
-        onClick={() => setFullscreenFallback(false)}
-        aria-label="Exit full screen preview"
-        style={{ position: 'fixed', top: 12, right: 12, zIndex: 2147483647 }}
-      >
-        Exit full screen
-      </button>
-    )}
-  </>);
+  );
 });
 
 export default SandboxPreview;

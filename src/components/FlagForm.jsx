@@ -51,6 +51,8 @@ const FlagForm = ({ program, setFlagFormIsOpen }) => {
         } catch (err) {
             console.error(err);
             setError(err);
+        } finally {
+            setFlagFormIsOpen(false);
         }
     };
 

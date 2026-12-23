@@ -35,6 +35,10 @@
     height: var(--preview-height, 340px);
   }
 
+  .project-controls {
+    justify-content: center;
+  }
+
   .project-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -153,6 +157,11 @@
     padding: 23px;
   }
 
+  .profile-updates {
+    grid-template-columns: 1fr;
+    padding: 20px;
+  }
+
   .profile-avatar-large {
     width: 78px;
     height: 78px;
@@ -184,9 +193,50 @@
   .editor-workspace {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .section-heading {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  #footer-flexbox {
+    flex-direction: column;
+    justify-content: center;
+    text-align: center;
+  }
 }
 
 @media (max-width: 520px) {
+
+  .site-nav {
+    display: none;
+  }
+
+  .hamburger-menu {
+    display: block;
+  }
+
+  .site-nav.is-open {
+    background: var(--surface);
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    justify-content: center;
+    padding: 2rem;
+    gap: 20px;
+  }
+
+  .site-nav.is-open .nav-account {
+    display: none;
+  }
+
+  .site-nav.is-open a {
+    background: var(--surface);
+  }
 
   .source-grid {
     grid-template-columns: 1fr;
@@ -234,12 +284,23 @@
     min-height: 220px;
     max-height: 320px;
   }
+
+  .filter-search-main {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    margin-bottom: 1.5rem;
+  }
+
+  .filter-search {
+    float: none;
+    width: 100%;
+    margin-right: 0;
+  }
 }
 
 @media (max-width: 420px) {
-  .site-nav {
-    gap: 10px;
-  }
 
   .nav-account summary {
     gap: 4px;
@@ -264,11 +325,6 @@
   .home-page,
   .project-page, .profile-page, .subscriptions-page {
     width: calc(100% - 24px);
-  }
-
-  .section-heading {
-    align-items: start;
-    flex-direction: column;
   }
 
   .site-header {

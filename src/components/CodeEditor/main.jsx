@@ -10,7 +10,13 @@ import {
   parseHtmlProjectFiles,
   sortFilesForTabs,
 } from '../../lib/projectFiles';
-import { getShaderPassStarter, SHADER_ASSETS } from '../../lib/shaderProject';
+import {
+  getShaderPassStarter,
+  getShaderProjectFiles,
+  getShaderRuntimeUrl,
+  DEFAULT_SHADER_BUFFER_OPTIONS,
+  SHADER_ASSETS,
+} from '../../lib/shaderProject';
 
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
@@ -122,6 +128,10 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const [previewVersion, setPreviewVersion] = useState(0);
   const [saveProjectError, setSaveProjectError] = useState('');
   const [saveProjectStatus, setSaveProjectStatus] = useState('');
+  const [shaderBufferOptions, setShaderBufferOptions] = useState(
+    () => project?.code?.shaderBufferOptions ?? {},
+  );
+  const [shaderPaused, setShaderPaused] = useState(false);
 
   const jsRenderer = projectType === 'js' ? getJsRenderer(editedSource) : 'p5';
   const shaderFiles = useMemo(
@@ -133,6 +143,20 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const hiddenFileNames = isShaderMode
     ? files.filter(file => !file.name.toLowerCase().endsWith('.glsl')).map(file => file.name)
     : [];
+  const shaderRuntimeUrl = useMemo(
+    () => getShaderRuntimeUrl(window.location.origin, import.meta.env.BASE_URL),
+    [],
+  );
+  const liveShaderProjectFiles = useMemo(
+    () => isShaderMode ? getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl) : files,
+    [files, isShaderMode, shaderFiles, shaderRuntimeUrl],
+  );
+  const savedShaderProjectFiles = useMemo(
+    () => isShaderMode
+      ? getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl, shaderBufferOptions)
+      : files,
+    [files, isShaderMode, shaderBufferOptions, shaderFiles, shaderRuntimeUrl],
+  );
 
   const safePreviewEntry = useMemo(() => {
     if (projectType !== 'html') return entryFile;
@@ -147,25 +171,10 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     source: projectType === 'js'
       ? buildJs(canvasWidth, canvasHeight, editorTitle, editedSource)
       : bundleProjectFiles(
-        isShaderMode
-          ? files.map(file => file.name.toLowerCase() === 'index.html'
-            ? {
-              ...file,
-              content: file.content.replace(
-                '/*SHADER_PASS_FILES*/',
-                JSON.stringify(shaderFiles).replace(/</g, '\\u003c'),
-              ).replace(
-                '/*SHADER_ASSETS*/',
-                JSON.stringify(Object.fromEntries(
-                  SHADER_ASSETS.map(asset => [asset.channel, asset.url]),
-                )).replace(/</g, '\\u003c'),
-              ),
-            }
-            : file)
-          : files,
+        isShaderMode ? liveShaderProjectFiles : files,
         safePreviewEntry,
       ),
-  }), [canvasHeight, canvasWidth, editedSource, editorTitle, files, isShaderMode, projectType, safePreviewEntry, shaderFiles]);
+  }), [canvasHeight, canvasWidth, editedSource, editorTitle, files, isShaderMode, liveShaderProjectFiles, projectType, safePreviewEntry]);
 
   // Keep local editor state in step with the `project` prop. This runs during render
   // (React's "adjusting state when a prop changes" pattern) instead of in an effect, so
@@ -189,6 +198,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   ) {
     const switchedProject = syncedProject.key !== projectKey;
     setSyncedProject({ key: projectKey, code: project?.code, type: projectType });
+    setShaderBufferOptions(project?.code?.shaderBufferOptions ?? {});
+    setShaderPaused(false);
 
     if (projectType === 'js') {
       setEditedSource(getJsSource(project?.code));
@@ -345,7 +356,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
 
       // Without these, saving an HTML project flattened every file into one bundled page.
-      editedFiles: projectType !== 'js' ? files : undefined,
+      editedFiles: projectType !== 'js' ? (isShaderMode ? savedShaderProjectFiles : files) : undefined,
+      shaderBufferOptions: isShaderMode ? shaderBufferOptions : undefined,
       entryFile,
 
       setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, navigate, setEditorTitle,
@@ -381,6 +393,11 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           fileNamePlaceholder: isShaderMode ? 'buffer-name.glsl' : undefined,
           editorLabel: isShaderMode ? 'GLSL ES 3' : undefined,
           shaderAssets: isShaderMode ? SHADER_ASSETS : [],
+          shaderBufferOptions,
+          setShaderBufferOptions,
+          shaderPaused,
+          setShaderPaused,
+          defaultShaderBufferOptions: DEFAULT_SHADER_BUFFER_OPTIONS,
           setActiveFileName,
           updateFileContent,
           addFile,

@@ -19,6 +19,22 @@
         .toLowerCase();
       return { name: baseName, file, channel: `channel_${identifier}` };
     });
+  const bufferIndexByChannel = new Map(
+    bufferPasses.map((pass, index) => [pass.channel, index]),
+  );
+  const bufferOptions = new Map();
+  const defaultBufferOptions = { filter: 'linear', mipmap: false, wrap: 'clamp' };
+  function normalizeBufferOptions(options) {
+    if (!options || typeof options !== 'object') options = {};
+    return {
+      filter: options.filter === 'nearest' ? 'nearest' : 'linear',
+      mipmap: options.mipmap === true,
+      wrap: ['repeat', 'mirror'].includes(options.wrap) ? options.wrap : 'clamp',
+    };
+  }
+  for (const pass of bufferPasses) {
+    bufferOptions.set(pass.file, normalizeBufferOptions(window.shaderBufferOptions?.[pass.file]));
+  }
   const allPasses = [...bufferPasses, { name: 'Image', file: 'image.glsl' }];
   let bufferTargets = bufferPasses.map(() => ({ read: null, write: null }));
   const vertexSource = `#version 300 es
@@ -30,7 +46,7 @@ void main() {
   gl_Position = vec4(aPosition, 0.0, 1.0);
 }`;
 
-//Popups for the workspace.
+// Status notices are displayed over the shader preview.
   let statusTimeout = null;
   function showStatus(message, isError = false) {
     if (statusTimeout !== null) {
@@ -71,36 +87,71 @@ void main() {
   }
 
   function createProgram(fragmentSource, passName) {
-    const vertexShader = compileShader(gl.VERTEX_SHADER, vertexSource, `${passName} vertex`);
-    const fragmentShader = compileShader(gl.FRAGMENT_SHADER, fragmentSource, passName);
-    const program = gl.createProgram();
-    if (!program) throw new Error(`${passName}: Could not allocate a WebGL program.`);
-    gl.attachShader(program, vertexShader);
-    gl.attachShader(program, fragmentShader);
-    gl.linkProgram(program);
-    gl.deleteShader(vertexShader);
-    gl.deleteShader(fragmentShader);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
-      const message = gl.getProgramInfoLog(program) || 'Unknown program link error.';
-      gl.deleteProgram(program);
-      throw new Error(`${passName}: ${message}`);
+    let vertexShader = null;
+    let fragmentShader = null;
+    let program = null;
+    try {
+      vertexShader = compileShader(gl.VERTEX_SHADER, vertexSource, `${passName} vertex`);
+      fragmentShader = compileShader(gl.FRAGMENT_SHADER, fragmentSource, passName);
+      program = gl.createProgram();
+      if (!program) throw new Error(`${passName}: Could not allocate a WebGL program.`);
+      gl.attachShader(program, vertexShader);
+      gl.attachShader(program, fragmentShader);
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+        const message = gl.getProgramInfoLog(program) || 'Unknown program link error.';
+        throw new Error(`${passName}: ${message}`);
+      }
+      return program;
+    } catch (error) {
+      if (program) gl.deleteProgram(program);
+      throw error;
+    } finally {
+      if (vertexShader) gl.deleteShader(vertexShader);
+      if (fragmentShader) gl.deleteShader(fragmentShader);
     }
-    return program;
   }
 
   async function loadShader(pass) {
     const response = await fetch(pass.file);
     if (!response.ok) throw new Error(`${pass.name}: Could not load ${pass.file}.`);
     const source = await response.text();
-    const channels = [...source.matchAll(/\buniform\s+sampler2D\s+((?:channel|asset)_[a-zA-Z0-9_]+)\s*;/g)]
+    const samplerNames = [...source.matchAll(/\buniform\s+sampler2D\s+((?:channel|buffer|asset)_[a-zA-Z0-9_]+)\s*;/g)]
       .map(match => match[1]);
-    const bufferChannels = new Set(bufferPasses.map(buffer => buffer.channel));
-    const unknownChannel = channels.find(channel =>
-      !bufferChannels.has(channel) && !assetChannels.has(channel));
+    const samplers = samplerNames.map(name => {
+      const bufferChannel = name.startsWith('buffer_')
+        ? `channel_${name.slice('buffer_'.length).toLowerCase()}`
+        : name;
+      const bufferIndex = bufferIndexByChannel.get(bufferChannel);
+      return {
+        uniformName: name,
+        channel: bufferIndex === undefined ? name : bufferChannel,
+        bufferIndex,
+      };
+    });
+    const unknownChannel = samplers.find(sampler =>
+      sampler.bufferIndex === undefined && !assetChannels.has(sampler.channel));
     if (unknownChannel) {
-      throw new Error(`${pass.name}: ${unknownChannel} does not match a GLSL pass or provided texture.`);
+      throw new Error(`${pass.name}: ${unknownChannel.channel} does not match a GLSL pass or provided texture.`);
     }
-    return { program: createProgram(source, pass.name), channels };
+    const program = createProgram(source, pass.name);
+    return {
+      ...pass,
+      program,
+      channels: samplers.map(sampler => sampler.channel),
+      samplers: samplers.map(sampler => ({
+        ...sampler,
+        location: gl.getUniformLocation(program, sampler.uniformName),
+      })),
+      uniforms: {
+        position: gl.getAttribLocation(program, 'aPosition'),
+        resolution: gl.getUniformLocation(program, 'uResolution'),
+        time: gl.getUniformLocation(program, 'uTime'),
+        deltaTime: gl.getUniformLocation(program, 'uDeltaTime'),
+        frame: gl.getUniformLocation(program, 'uFrame'),
+        mouse: gl.getUniformLocation(program, 'uMouse'),
+      },
+    };
   }
 
   function loadAssetTexture(channel, url) {
@@ -134,29 +185,58 @@ void main() {
     });
   }
 
-  function createTarget(width, height) {
+  function applyTargetOptions(texture, options) {
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MIN_FILTER,
+      options.mipmap
+        ? options.filter === 'nearest' ? gl.NEAREST_MIPMAP_NEAREST : gl.LINEAR_MIPMAP_LINEAR
+        : options.filter === 'nearest' ? gl.NEAREST : gl.LINEAR,
+    );
+    gl.texParameteri(
+      gl.TEXTURE_2D,
+      gl.TEXTURE_MAG_FILTER,
+      options.filter === 'nearest' ? gl.NEAREST : gl.LINEAR,
+    );
+    const wrap = options.wrap === 'repeat'
+      ? gl.REPEAT
+      : options.wrap === 'mirror'
+        ? gl.MIRRORED_REPEAT
+        : gl.CLAMP_TO_EDGE;
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
+  }
+
+  function createTarget(width, height, options) {
     const texture = gl.createTexture();
     const framebuffer = gl.createFramebuffer();
-    if (!texture || !framebuffer) throw new Error('Could not allocate a buffer pass target.');
-
-    //Allow user edit of these later!  Bearkirb don't forget.
-    gl.bindTexture(gl.TEXTURE_2D, texture);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-
-    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
-      gl.deleteFramebuffer(framebuffer);
-      gl.deleteTexture(texture);
-      throw new Error('Could not create a complete buffer pass target.');
+    if (!texture || !framebuffer) {
+      if (texture) gl.deleteTexture(texture);
+      if (framebuffer) gl.deleteFramebuffer(framebuffer);
+      throw new Error('Could not allocate a buffer pass target.');
     }
 
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    return { texture, framebuffer };
+    //Allow user edit of these later: Resolved.  ACtually remembered to edit lol
+    try {
+      applyTargetOptions(texture, options);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+        throw new Error('Could not create a complete buffer pass target.');
+      }
+
+      return { texture, framebuffer };
+    } catch (error) {
+      gl.deleteFramebuffer(framebuffer);
+      gl.deleteTexture(texture);
+      throw error;
+    } finally {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
   }
 
   function clearTarget(target, width, height) {
@@ -169,24 +249,40 @@ void main() {
   let targetsInitialized = false;
   //Reset everything upon resize since shader's aren't nice and flexy.
   function createBufferTargets(width, height) {
-    return bufferPasses.map(() => {
-      const targets = {
-        read: createTarget(width, height),
-        write: createTarget(width, height),
-      };
-      clearTarget(targets.read, width, height);
-      clearTarget(targets.write, width, height);
-      return targets;
-    });
+    const targetsList = [];
+    try {
+      for (const pass of bufferPasses) {
+        const options = bufferOptions.get(pass.file) ?? defaultBufferOptions;
+        const targets = { read: null, write: null };
+        targetsList.push(targets);
+        targets.read = createTarget(width, height, options);
+        targets.write = createTarget(width, height, options);
+        clearTarget(targets.read, width, height);
+        clearTarget(targets.write, width, height);
+        if (options.mipmap) {
+          gl.bindTexture(gl.TEXTURE_2D, targets.read.texture);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.bindTexture(gl.TEXTURE_2D, targets.write.texture);
+          gl.generateMipmap(gl.TEXTURE_2D);
+        }
+      }
+      return targetsList;
+    } catch (error) {
+      deleteBufferTargets(targetsList);
+      throw error;
+    }
+  }
+
+  function deleteTarget(target) {
+    if (!target) return;
+    gl.deleteFramebuffer(target.framebuffer);
+    gl.deleteTexture(target.texture);
   }
 
   function deleteBufferTargets(targetsList) {
     for (const targets of targetsList) {
-      for (const target of [targets.read, targets.write]) {
-        if (!target) continue;
-        gl.deleteFramebuffer(target.framebuffer);
-        gl.deleteTexture(target.texture);
-      }
+      deleteTarget(targets.read);
+      deleteTarget(targets.write);
     }
   }
 
@@ -206,6 +302,12 @@ void main() {
     canvas.width = width;
     canvas.height = height;
     resizeTargets();
+    hasRenderedFrame = false;
+  }
+
+  function handleCanvasResize() {
+    resizeCanvas();
+    if (ready && paused && !hasRenderedFrame) scheduleRender();
   }
 
   let pointerX = 0;
@@ -239,72 +341,60 @@ void main() {
     //clickY = 0;
   });
 
-  function drawPass(pass, target, bufferTextures, assetTextures, channelUnits, time, deltaTime) {
+  function drawPass(pass, target, bufferTextures, time, deltaTime) {
     const program = pass.program;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target?.framebuffer ?? null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.useProgram(program);
     gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
 
-    const position = gl.getAttribLocation(program, 'aPosition');
+    const { position, resolution, time: timeLocation, deltaTime: deltaTimeLocation, frame, mouse } = pass.uniforms;
     if (position >= 0) {
       gl.enableVertexAttribArray(position);
       gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
     }
 
     //Best to have some helpers
-    const set2f = (name, x, y) => {
-      const location = gl.getUniformLocation(program, name);
+    const set2f = (location, x, y) => {
       if (location !== null) gl.uniform2f(location, x, y);
     };
-    const set1f = (name, value) => {
-      const location = gl.getUniformLocation(program, name);
+    const set1f = (location, value) => {
       if (location !== null) gl.uniform1f(location, value);
     };
 
-    set2f('uResolution', canvas.width, canvas.height);
-    set1f('uTime', time);
-    set1f('uDeltaTime', deltaTime);
-    const frameLocation = gl.getUniformLocation(program, 'uFrame');
-    if (frameLocation !== null) gl.uniform1i(frameLocation, frameCount);
-    const mouseLocation = gl.getUniformLocation(program, 'uMouse');
-    if (mouseLocation !== null) gl.uniform4f(mouseLocation, pointerX, pointerY, clickX, clickY);
+    set2f(resolution, canvas.width, canvas.height);
+    set1f(timeLocation, time);
+    set1f(deltaTimeLocation, deltaTime);
+    if (frame !== null) gl.uniform1i(frame, frameCount);
+    if (mouse !== null) gl.uniform4f(mouse, pointerX, pointerY, clickX, clickY);
 
-    pass.channels.forEach(channel => {
-      const bufferIndex = bufferPasses.findIndex(buffer => buffer.channel === channel);
-      const texture = bufferIndex >= 0 ? bufferTextures[bufferIndex] : assetTextures.get(channel);
+    pass.samplers.forEach(sampler => {
+      const { channel, bufferIndex, location } = sampler;
+      const texture = bufferIndex === undefined
+        ? assetTextures.get(channel)
+        : bufferTextures[bufferIndex];
       const textureUnit = channelUnits.get(channel);
       gl.activeTexture(gl.TEXTURE0 + textureUnit);
       gl.bindTexture(gl.TEXTURE_2D, texture);
-      const location = gl.getUniformLocation(program, channel);
       if (location !== null) gl.uniform1i(location, textureUnit);
     });
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
-  function drawFrame(programs, time, deltaTime) {
-    bufferPasses.forEach((pass, index) => {
-      drawPass(
-        programs[index],
-        bufferTargets[index].write,
-        bufferTargets.map(targets => targets.read.texture),
-        assetTextures,
-        channelUnits,
-        time,
-        deltaTime,
-      );
+  function drawFrame(time, deltaTime) {
+    const previousBufferTextures = bufferTargets.map(targets => targets.read.texture);
+    const currentBufferTextures = bufferTargets.map(targets => targets.write.texture);
+    bufferPasses.forEach((_, index) => {
+      drawPass(programs[index], bufferTargets[index].write, previousBufferTextures, time, deltaTime);
     });
 
-    drawPass(
-      programs[programs.length - 1],
-      null,
-      bufferTargets.map(targets => targets.write.texture),
-      assetTextures,
-      channelUnits,
-      time,
-      deltaTime,
-    );
+    bufferPasses.forEach((pass, index) => {
+      if (!bufferOptions.get(pass.file)?.mipmap) return;
+      gl.bindTexture(gl.TEXTURE_2D, currentBufferTextures[index]);
+      gl.generateMipmap(gl.TEXTURE_2D);
+    });
+    drawPass(programs[programs.length - 1], null, currentBufferTextures, time, deltaTime);
 
     for (const targets of bufferTargets) {
       [targets.read, targets.write] = [targets.write, targets.read];
@@ -319,6 +409,73 @@ void main() {
   let renderAnimationFrame = null;
   let capturing = false;
   let ready = false;
+  let paused = false;
+  let pausedElapsedTime = 0;
+  let hasRenderedFrame = false;
+
+  //Modified this section to be more functional when used with dynamic pausing and such.
+  function scheduleRender() {
+    if (renderAnimationFrame && animationFrameId === null) {
+      animationFrameId = requestAnimationFrame(renderAnimationFrame);
+    }
+  }
+
+  function resetShader() {
+    if (paused && animationFrameId !== null) {
+      cancelAnimationFrame(animationFrameId);
+      animationFrameId = null;
+    }
+    frameCount = 0;
+    startTime = null;
+    previousTime = null;
+    pausedElapsedTime = 0;
+    bufferTargets.forEach((targets, index) => {
+      const pass = bufferPasses[index];
+      clearTarget(targets.read, canvas.width, canvas.height);
+      clearTarget(targets.write, canvas.width, canvas.height);
+      if (bufferOptions.get(pass.file)?.mipmap) {
+        gl.bindTexture(gl.TEXTURE_2D, targets.read.texture);
+        gl.generateMipmap(gl.TEXTURE_2D);
+        gl.bindTexture(gl.TEXTURE_2D, targets.write.texture);
+        gl.generateMipmap(gl.TEXTURE_2D);
+      }
+    });
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (paused && ready) {
+      drawFrame(0, 0);
+      hasRenderedFrame = true;
+    }
+  }
+
+  function updateBufferOptions(options) {
+    if (!options || typeof options !== 'object') return;
+    for (const [index, pass] of bufferPasses.entries()) {
+      if (!Object.prototype.hasOwnProperty.call(options, pass.file)) continue;
+      const normalized = normalizeBufferOptions(options[pass.file]);
+      bufferOptions.set(pass.file, normalized);
+      const targets = bufferTargets[index];
+      if (!targets) continue;
+      for (const target of [targets.read, targets.write]) {
+        applyTargetOptions(target.texture, normalized);
+        if (normalized.mipmap) gl.generateMipmap(gl.TEXTURE_2D);
+      }
+    }
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+
+  //cleanup thoroughness
+  function releaseResources() {
+    if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
+    animationFrameId = null;
+    deleteBufferTargets(bufferTargets);
+    bufferTargets = [];
+    assetTextures.forEach(texture => gl.deleteTexture(texture));
+    assetTextures.clear();
+    programs.forEach(pass => gl.deleteProgram(pass.program));
+    programs = [];
+    if (quadBuffer) gl.deleteBuffer(quadBuffer);
+    quadBuffer = null;
+  }
 
   async function captureScreenshot(request) {
     const requestId = request.requestId;
@@ -377,7 +534,7 @@ void main() {
         const deltaTime = requestedTime !== null && frameTotal > 1
           ? requestedTime / (frameTotal - 1)
           : 1 / 60;
-        drawFrame(programs, time, deltaTime);
+        drawFrame(time, deltaTime);
         if (frame % 12 === 11) await new Promise(resolve => setTimeout(resolve, 0));
       }
 
@@ -407,17 +564,43 @@ void main() {
       canvas.height = savedCanvasSize.height;
       bufferTargets = savedTargets;
       targetsInitialized = true;
+      hasRenderedFrame = false;
       frameCount = savedClock.frameCount;
       startTime = savedClock.startTime;
       previousTime = null;
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       capturing = false;
-      if (renderAnimationFrame) animationFrameId = requestAnimationFrame(renderAnimationFrame);
+      scheduleRender();
     }
   }
 
   window.addEventListener('message', event => {
-    if (event.source !== window.parent || event.data?.type !== 'kacl:capture-shader') return;
+    if (event.source !== window.parent) return;
+    if (event.data?.type === 'kacl:shader-buffer-options') {
+      updateBufferOptions(event.data.options);
+      return;
+    }
+    if (event.data?.type === 'kacl:shader-reset') {
+      resetShader();
+      return;
+    }
+    if (event.data?.type === 'kacl:shader-playback') {
+      if (event.data.paused === true && !paused) {
+        pausedElapsedTime = startTime === null
+          ? 0
+          : Math.max(0, (performance.now() - startTime) / 1000);
+        paused = true;
+        //better handling this way
+        if (ready && !hasRenderedFrame) scheduleRender();
+      } else if (event.data.paused === false && paused) {
+        paused = false;
+        if (startTime !== null) startTime = performance.now() - pausedElapsedTime * 1000;
+        previousTime = null;
+        if (ready) scheduleRender();
+      }
+      return;
+    }
+    if (event.data?.type !== 'kacl:capture-shader') return;
     if (typeof event.data.requestId !== 'string') return;
     if (!ready) {
       window.parent.postMessage({
@@ -453,7 +636,10 @@ void main() {
       throw new Error('Two GLSL pass names resolve to the same channel name.');
     }
     
-    programs = await Promise.all(allPasses.map(loadShader));
+    programs = [];
+    for (const pass of allPasses) {
+      programs.push(await loadShader(pass));
+    }
 
     const referencedAssets = [...new Set(
       programs.flatMap(pass => pass.channels.filter(channel => assetChannels.has(channel))),
@@ -469,9 +655,9 @@ void main() {
       throw new Error(`This shader uses ${textureChannels.length} textures, but this device supports ${maxTextureUnits} per pass.`);
     }
     channelUnits = new Map(textureChannels.map((channel, index) => [channel, index]));
-    assetTextures = new Map(await Promise.all(
-      referencedAssets.map(async channel => [channel, await loadAssetTexture(channel, assetUrls[channel])]),
-    ));
+    for (const channel of referencedAssets) {
+      assetTextures.set(channel, await loadAssetTexture(channel, assetUrls[channel]));
+    }
 
     quadBuffer = gl.createBuffer();
     if (!quadBuffer) throw new Error('Could not create fullscreen quad vertex buffer.');
@@ -487,30 +673,38 @@ void main() {
 
     //Using modern flexing look at me!
     if (typeof ResizeObserver === 'function') {
-      new ResizeObserver(resizeCanvas).observe(canvas);
+      new ResizeObserver(handleCanvasResize).observe(canvas);
     } else {
-      window.addEventListener('resize', resizeCanvas);
+      window.addEventListener('resize', handleCanvasResize);
     }
 
-    animationFrameId = ready = true;
     renderAnimationFrame = timestamp => {
+      animationFrameId = null;
       if (capturing) return;
       resizeCanvas();
       if (startTime === null) startTime = timestamp;
       //Hopefully airtight time calcs compared to shadertoy's weird startup behavior.
-      const time = (timestamp - startTime) / 1000;
-      const deltaTime = previousTime === null ? 0 : (timestamp - previousTime) / 1000;
+      const time = paused ? pausedElapsedTime : (timestamp - startTime) / 1000;
+      const deltaTime = paused || previousTime === null ? 0 : (timestamp - previousTime) / 1000;
       previousTime = timestamp;
 
-      drawFrame(programs, time, deltaTime);
+      drawFrame(time, deltaTime);
       frameCount += 1;
-      animationFrameId = requestAnimationFrame(renderAnimationFrame);
+      hasRenderedFrame = true;
+      //Handle paused time correctly this time to preserve edit pause.
+      if (paused) {
+        pausedElapsedTime = time;
+        return;
+      }
+      scheduleRender();
     };
-    animationFrameId = requestAnimationFrame(renderAnimationFrame);
+    ready = true;
+    scheduleRender();
   }
 
   //light this candle
   start().catch(error => {
+    releaseResources();
     showStatus(error instanceof Error ? error.message : String(error), true);
   });
 })();

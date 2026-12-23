@@ -41,6 +41,8 @@ export default function CommentThread({
   editingCommentId,
   editingCommentText,
   submittingEdit,
+  pendingPinId,
+  canPin,
   replyToId,
   replyText,
   replyAvatarUrl,
@@ -55,6 +57,8 @@ export default function CommentThread({
   onEditTextChange,
   onEditSubmit,
   onEditCancel,
+  onTogglePin,
+  userInfoCache,
 }) {
   const profile = getProfile(comment.profiles);
   const vote = comment.project_comment_votes?.[0]?.value ?? 0;
@@ -71,6 +75,7 @@ export default function CommentThread({
         currentProfile={currentProfile}
         profile={profile}
         comment={comment}
+        userInfoCache={userInfoCache}
         edit={{
           onEdit,
           showEdit: comment.author_id === currentUserId,
@@ -85,6 +90,11 @@ export default function CommentThread({
           onDelete,
           showDelete: isModerator || comment.author_id === currentUserId,
           deletingCommentId
+        }}
+        pin={{
+          onTogglePin,
+          showPin: canPin,
+          pendingPinId
         }}
         vote={{
           onVote,
@@ -116,6 +126,8 @@ export default function CommentThread({
               editingCommentId={editingCommentId}
               editingCommentText={editingCommentText}
               submittingEdit={submittingEdit}
+              pendingPinId={pendingPinId}
+              canPin={canPin}
               replyToId={replyToId}
               replyText={replyText}
               replyAvatarUrl={replyAvatarUrl}
@@ -130,12 +142,15 @@ export default function CommentThread({
               onEditTextChange={onEditTextChange}
               onEditSubmit={onEditSubmit}
               onEditCancel={onEditCancel}
+              onTogglePin={onTogglePin}
+              userInfoCache={userInfoCache}
             />
           ))}
           {replyToId === comment.id && (
             <Comment
               currentProfile={currentProfile}
               profile={currentProfile}
+              userInfoCache={userInfoCache}
               comment={{ author_id: currentProfile.userId }}
               isForm
               form={{
