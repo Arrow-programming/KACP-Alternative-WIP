@@ -1,3 +1,12 @@
+/**
+ * Report button.
+ * @module components/FlagButton
+ */
+/**
+ * @param {Object} props `onClick`.
+ * @function FlagButton
+ * @memberof module:components/FlagButton~
+ */
 const FlagButton = ({ onClick }) => {
     return (
         <button 

@@ -1,3 +1,7 @@
+/**
+ * Documentation tabs and which one suits a project.
+ * @module lib/documentationSections
+ */
 import { getJsRenderer } from './JSCodeBuilder.js';
 
 export const documentationSections = [
@@ -11,6 +15,10 @@ export const documentationSections = [
 
 const SECTION_STORAGE_KEY = 'clovercode:documentation-section';
 
+/**
+ * Last viewed section in this browser session, defaulting to `processingjs`.
+ * @returns {string}
+ */
 export function readDocumentationSection() {
   try {
     const saved = globalThis.sessionStorage?.getItem(SECTION_STORAGE_KEY);
@@ -21,6 +29,10 @@ export function readDocumentationSection() {
   return 'processingjs';
 }
 
+/**
+ * Saves the viewed section. Unknown IDs are ignored.
+ * @param {string} id
+ */
 export function rememberDocumentationSection(id) {
   if (!documentationSections.some(section => section.id === id)) return;
   try {
@@ -30,6 +42,12 @@ export function rememberDocumentationSection(id) {
   }
 }
 
+/**
+ * Picks the section that matches a project and the open file.
+ * @param {Object} project
+ * @param {Object} [options] `renderer` and `activeFileName`.
+ * @returns {string} Section ID.
+ */
 export function getDocumentationSection(project, { renderer, activeFileName } = {}) {
   const code = project?.code;
   const type = String(project?.type ?? project?.language ?? '').toLowerCase();

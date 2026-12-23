@@ -1,9 +1,18 @@
+/**
+ * Editable reference example.
+ * @module components/DocumentationEditor
+ */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import CodeEditor from './CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
 import { processingCategories, processingExampleSource } from '../lib/processingDocs';
 
+/**
+ * @param {Object} props `item`, a ProcessingJS reference entry.
+ * @function DocumentationEditor
+ * @memberof module:components/DocumentationEditor~
+ */
 export default function DocumentationEditor({ item }) {
   const { session } = useAuth();
   const [draft, setProject] = useState(() => ({

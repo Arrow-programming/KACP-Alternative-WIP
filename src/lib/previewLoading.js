@@ -1,3 +1,12 @@
+/**
+ * Tells the editor when the preview has loaded.
+ * @module lib/previewLoading
+ */
+/**
+ * Script tag that posts `clover:preview-ready` to the parent, with an error message on failure.
+ * @param {string} channel Identifies which preview sent it.
+ * @returns {string} HTML.
+ */
 export function previewLoadingScript(channel) {
   return `<script>
 (() => {

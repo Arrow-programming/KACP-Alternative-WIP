@@ -1,8 +1,17 @@
+/**
+ * Builds the preview page for p5.js and PJS programs.
+ * @module lib/JSCodeBuilder
+ */
 import { programImageSources } from './programImages.js';
 import { programSoundSources } from './programSounds.js';
 import { programMusicSources } from './programMusic.js';
 import { compilePjs } from './compilePjs.js';
 
+/**
+ * Reads `///type:value` lines from the comment block at the top of a program.
+ * @param {string} baseCode
+ * @returns {Object} `directives` and `lines`.
+ */
 function parseDirectives(baseCode) {
     const directives = [];
     const lines = String(baseCode ?? '').split('\n');
@@ -81,6 +90,10 @@ export function setJsRenderer(baseCode, renderer) {
     return `${directiveLine}\n${baseCode}`;
 }
 
+/**
+ * @param {string} text
+ * @returns {string} Text safe to put in HTML content.
+ */
 function escapeHtml(text) {
     return String(text ?? '')
         .replace(/&/g, '&amp;')

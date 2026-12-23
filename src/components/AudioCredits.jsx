@@ -1,3 +1,7 @@
+/**
+ * Credits for bundled audio.
+ * @module components/AudioCredits
+ */
 import { useId, useState } from 'react';
 import soundDurations from '../assets/Sounds/durations.json' with { type: 'json' };
 
@@ -12,6 +16,11 @@ const musicCredits = [
   ['ambient/exploration', 'Exploration Theme', 'Cleyton Kauffman', 'exploration-theme'],
 ];
 
+/**
+ * @param {Object} props `kind` ('sound' or 'music').
+ * @function AudioCredits
+ * @memberof module:components/AudioCredits~
+ */
 export default function AudioCredits({ kind }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();

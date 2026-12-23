@@ -1,7 +1,16 @@
+/**
+ * Dark mode toggle.
+ * @module components/DarkModeButton
+ */
 import { useEffect, useState } from 'react';
 
 // sorry about any comments I make lol I love making them so I can remember and understand what I'm doing - Classic Noah
 
+/**
+ * Toggles the `dark` class on `<html>` and remembers the choice.
+ * @function DarkModeBtn
+ * @memberof module:components/DarkModeButton~
+ */
 export default function DarkModeBtn() {
 
   // create states for dark mode

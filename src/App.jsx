@@ -1,3 +1,7 @@
+/**
+ * Routes, top navigation and footer.
+ * @module App
+ */
 import { HashRouter, createHashRouter, RouterProvider, Routes, Route, Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext';
 import { useEffect, useRef, useState } from 'react';
@@ -23,6 +27,13 @@ import DarkModeBtn from './components/DarkModeButton';
 import HamburgerMenu from './components/HamburgerMenu';
 import logo from './assets/logo.png';
 
+/**
+ * Loads a user's profile, roles and standing. Reloads after `refreshProfile`.
+ * @param {string} [userId]
+ * @returns {?Object}
+ * @function useProfileStatus
+ * @memberof module:App~
+ */
 export function useProfileStatus(userId) {
     const [profileStatus, setProfileStatus] = useState(null);
     const { profileRevision } = useAuth();
@@ -71,6 +82,11 @@ export function useProfileStatus(userId) {
 }
 
 
+/**
+ * Top navigation bar with account menu and unread count.
+ * @function Nav
+ * @memberof module:App~
+ */
 function Nav() {
   const { session } = useAuth();
   const nav = useNavigate();
@@ -111,6 +127,11 @@ function Nav() {
       });
 
 
+    /**
+     * Refreshes the unread notification count.
+     * @function loadUnreadCount
+     * @memberof module:App~
+     */
     function loadUnreadCount() {
       allUnreadCount(userId, session)
         .then(count => {
@@ -140,6 +161,11 @@ function Nav() {
   useEffect(() => {
     if (!newMenuOpen) return undefined;
 
+    /**
+     * @param {KeyboardEvent} event
+     * @function closeOnEscape
+     * @memberof module:App~
+     */
     function closeOnEscape(event) {
       if (event.key === 'Escape') setNewMenuOpen(false);
     }
@@ -149,6 +175,12 @@ function Nav() {
   }, [newMenuOpen]);
 
   useEffect(() => {
+    /**
+     * Closes the account menu on Escape or an outside click.
+     * @param {Event} event
+     * @function closeAccountMenu
+     * @memberof module:App~
+     */
     function closeAccountMenu(event) {
       const menu = accountMenuRef.current;
       if (!menu?.open) return;
@@ -358,6 +390,11 @@ function Nav() {
   );
 }
 
+/**
+ * Site footer.
+ * @function Footer
+ * @memberof module:App~
+ */
 function Footer() {
   return (
     <footer className="site-footer">
@@ -392,9 +429,20 @@ function Footer() {
   );
 }
 
+/**
+ * The routes. Notifications opens over the previous page.
+ * @function AppContent
+ * @memberof module:App~
+ */
 function AppContent() {
   const location = useLocation();
   const { session, loading: authLoading, refreshSession } = useAuth();
+  /**
+   * Wraps a new-program editor in the sign-in gate.
+   * @param {Object} editor
+   * @function newProgram
+   * @memberof module:App~
+   */
   const newProgram = editor => (
     <NewProgramGate session={session} loading={authLoading} refreshSession={refreshSession} returnTo={location.pathname}>
       {editor}
@@ -441,6 +489,11 @@ function AppContent() {
 
 const router = createHashRouter([{ path: '*', element: <AppContent /> }]);
 
+/**
+ * Root component.
+ * @function App
+ * @memberof module:App~
+ */
 export default function App() {
   return (
     <AuthProvider>

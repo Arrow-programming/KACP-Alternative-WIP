@@ -1,7 +1,16 @@
+/**
+ * Project grid on a profile.
+ * @module pages/profile/ProfileProjects
+ */
 
 import { Link } from 'react-router-dom'
 
 
+/**
+ * @param {Object} props `data`: projects, session and profile.
+ * @function ProfileProjects
+ * @memberof module:pages/profile/ProfileProjects~
+ */
 export default function ProfileProjects({ data }) {
 
 	const {

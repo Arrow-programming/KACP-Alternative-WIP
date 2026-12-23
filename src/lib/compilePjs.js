@@ -1,3 +1,7 @@
+/**
+ * Processing.js sketch compiler.
+ * @module lib/compilePjs
+ */
 import { parse } from 'espree';
 import { analyze } from 'eslint-scope';
 
@@ -7,6 +11,16 @@ const callbacks = [
   'keyReleased', 'keyTyped', 'touchStart', 'touchEnd', 'touchMove', 'touchCancel',
 ];
 
+/**
+ * Rewrites a Processing.js (PJS) sketch into the source of a function
+ * `(processing, globals)`. Each undeclared name is looked up on the Processing
+ * instance if it exists there, otherwise on `globals`. Event handlers declared by
+ * the sketch (draw, mousePressed, ...) are attached to the instance.
+ *
+ * @param {string} source The user's sketch code.
+ * @returns {string|null} Function source, or null if the sketch uses `eval` or
+ *   `with`, or cannot be parsed. On null the caller keeps the original executor.
+ */
 export function compilePjs(source) {
   const prefix = '(function() {\n';
   try {

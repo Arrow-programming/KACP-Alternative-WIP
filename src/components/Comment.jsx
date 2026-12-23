@@ -1,3 +1,7 @@
+/**
+ * One comment or comment form.
+ * @module components/Comment
+ */
 import ProfileAvatar from './ProfileAvatar';
 import MentionText from './MentionText';
 import MentionTextarea from './MentionTextarea';
@@ -10,6 +14,12 @@ import { useEffect, useRef } from "react";
 import OutlinedFlagIcon from '@mui/icons-material/OutlinedFlag';
 import FlagForm from './FlagForm'
 
+/**
+ * @param {string} value
+ * @returns {string} Such as '3 days ago', or ''.
+ * @function formatTimeAgo
+ * @memberof module:components/Comment~
+ */
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return '';
@@ -33,6 +43,11 @@ function formatTimeAgo(value) {
   return 'just now';
 }
 
+/**
+ * Pin icon.
+ * @function PinIcon
+ * @memberof module:components/Comment~
+ */
 function PinIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16">
@@ -42,6 +57,13 @@ function PinIcon() {
 }
 //Wrap the text between two symbols and this parses it for formatting.
 //Does not support nested formatting, but does support escaping with a backslash.
+/**
+ * Turns `*`, `_`, backtick, `~` and `|` markers into formatted elements. A backslash escapes one.
+ * @param {string} text
+ * @returns {Array}
+ * @function parseFormatting
+ * @memberof module:components/Comment~
+ */
 function parseFormatting(text) {
   //All the different text formatting symbols and their corresponding HTML tags.
   let delineations = {
@@ -82,6 +104,12 @@ function parseFormatting(text) {
   return fragments;
 }
 
+/**
+ * Renders a comment with its author card, votes and actions, or the form for writing one.
+ * @param {Object} props The comment plus grouped `form`, `edit`, `delete`, `pin`, `vote` and `reply` options.
+ * @function Comment
+ * @memberof module:components/Comment~
+ */
 export default function Comment({
   currentProfile,
   profile,
@@ -117,6 +145,11 @@ export default function Comment({
   const [updateTrigger, setUpdateTrigger] = useState(0);
   const forceUpdate = () => setUpdateTrigger(val => val + 1);
 
+  /**
+   * Loads the author's details once, into the shared `userInfoCache`.
+   * @function loadData
+   * @memberof module:components/Comment~
+   */
   function loadData() {
     if (!(comment.author_id in userInfoCache)) {
       userInfoCache[comment.author_id] = null;
@@ -148,6 +181,11 @@ export default function Comment({
     }
   }
 
+  /**
+   * Clears the cached author details and loads them again.
+   * @function reloadData
+   * @memberof module:components/Comment~
+   */
   function reloadData() {
     delete userInfoCache[comment.author_id];
     forceUpdate();

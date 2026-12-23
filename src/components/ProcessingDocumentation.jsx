@@ -1,3 +1,7 @@
+/**
+ * The ProcessingJS reference.
+ * @module components/ProcessingDocumentation
+ */
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import DocumentationEditor from './DocumentationEditor';
@@ -5,6 +9,12 @@ import DocumentationIllustration from './DocumentationIllustration';
 import { filterProcessingCategories, findProcessingEntry } from '../lib/processingDocs';
 import '../styles/documentation.css';
 
+/**
+ * Searchable list, or one entry with its editable example.
+ * @param {Object} props `entryId`.
+ * @function ProcessingDocumentation
+ * @memberof module:components/ProcessingDocumentation~
+ */
 export default function ProcessingDocumentation({ entryId }) {
   const [search, setSearch] = useState('');
   const categories = filterProcessingCategories(search);

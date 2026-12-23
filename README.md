@@ -15,6 +15,23 @@ npm run dev
 
 Create a production build with `npm run build`, preview it with `npm run preview`, and run lint with `npm run lint`.
 
+## Code documentation
+
+Run `npm run docs`, then open `docs-api/index.html`. The pages are built from the `/** */` comments in `src` and the preview scripts in `public`. The output folder is not committed.
+
+To document a file, start it with a `@module` comment (for example `@module lib/storage`) and add a comment above each function:
+
+```js
+/**
+ * What it does, and anything surprising about it.
+ *
+ * @param {string} id Project ID.
+ * @returns {Promise<Object>}
+ */
+```
+
+JSDoc does not understand TypeScript-style types such as `{typeof fn}` or `{{name?: string}}`. Use `{Function}` or `{Object}` and explain in the description. TypeScript files (`.ts`) are not included.
+
 ## Project storage
 
 New saves upload program code, including canvas dimensions, to Spektor and thumbnails to image storage. Supabase stores only the Spektor marker and thumbnail URL alongside project metadata. Saving Settings migrates older inline-code projects to Spektor. Vite proxies local development storage requests to avoid browser CORS restrictions.

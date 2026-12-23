@@ -1,3 +1,7 @@
+/**
+ * New p5.js or ProcessingJS program.
+ * @module pages/EditorJS
+ */
 import { useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
@@ -35,6 +39,11 @@ function draw() {
   text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
 }`;
 
+/**
+ * @param {Object} props `renderer` ('p5' or 'pjs').
+ * @function EditorJS
+ * @memberof module:pages/EditorJS~
+ */
 export default function EditorJS({ renderer = 'p5' }) {
   const { state, key } = useLocation();
   const example = renderer === 'pjs' && typeof state?.documentationExample?.source === 'string'
@@ -42,6 +51,12 @@ export default function EditorJS({ renderer = 'p5' }) {
   return <EditorJSDraft key={key} renderer={renderer} example={example} />;
 }
 
+/**
+ * Holds the unsaved draft, optionally started from a documentation example.
+ * @param {Object} props `renderer` and `example`.
+ * @function EditorJSDraft
+ * @memberof module:pages/EditorJS~
+ */
 function EditorJSDraft({ renderer, example }) {
   const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);

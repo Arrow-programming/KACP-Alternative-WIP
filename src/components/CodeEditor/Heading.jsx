@@ -1,12 +1,27 @@
+/**
+ * Title, author and contributors above the editor.
+ * @module components/CodeEditor/Heading
+ */
 
 import RoleBadges from '../RoleBadges';
 import { Link } from 'react-router-dom';
 import ProfileAvatar from '../ProfileAvatar';
 
+/**
+ * @param {Object|Object[]} profiles A joined profile, possibly wrapped in an array.
+ * @returns {Object}
+ * @function getProfile
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
+/**
+ * @param {Object} props `project`.
+ * @function UnpublishedBadge
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function UnpublishedBadge ({ project }) {
 	if (project.newly_made) return null;
 	if (project.is_published) return null;
@@ -18,10 +33,21 @@ function UnpublishedBadge ({ project }) {
 	)
 }
 
+/**
+ * @param {Object} props `project`.
+ * @function Title
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function Title ({ project }) {
 	return (<h1> {project?.title ?? "New Project"} </h1>);
 }
 
+/**
+ * @param {string} value
+ * @returns {string} Short local date, or '' if invalid.
+ * @function formatProgramDate
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function formatProgramDate(value) {
 	if (!value) return '';
 	const date = new Date(value);
@@ -33,6 +59,12 @@ function formatProgramDate(value) {
 	});
 }
 
+/**
+ * @param {string} value
+ * @returns {string} Full local date and time, or ''.
+ * @function formatExactProgramDate
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function formatExactProgramDate(value) {
 	if (!value) return '';
 	const date = new Date(value);
@@ -48,6 +80,12 @@ function formatExactProgramDate(value) {
 	});
 }
 
+/**
+ * Author link and timestamps.
+ * @param {Object} props `project`.
+ * @function AuthorBar
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function AuthorBar ({ project }) {
 	const createdAt = formatProgramDate(project?.created_at);
 	const updatedAt = formatProgramDate(project?.updated_at);
@@ -79,6 +117,12 @@ function AuthorBar ({ project }) {
 	)
 }
 
+/**
+ * Contributor links, excluding the author.
+ * @param {Object} props `project`.
+ * @function ContributorsBar
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function ContributorsBar({ project }) {
 	const collaborators = (project?.project_contributors ?? [])
 		.map(contributor => getProfile(contributor.profiles))
@@ -109,6 +153,12 @@ function ContributorsBar({ project }) {
 	);
 }
 
+/**
+ * Shows the documentation entry instead of author details when one is given.
+ * @param {Object} props `project` and `documentation`.
+ * @function Heading
+ * @memberof module:components/CodeEditor/Heading~
+ */
 export default function Heading({ project, documentation }) {
 
 	return (

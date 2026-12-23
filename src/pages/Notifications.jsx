@@ -1,3 +1,7 @@
+/**
+ * Notifications panel.
+ * @module pages/Notifications
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ProfileAvatar from '../components/ProfileAvatar';
@@ -6,6 +10,12 @@ import { supabase } from '../lib/supabase';
 import { contentId, contentPages, contentRequest } from '../lib/content-api';
 import { loadNotificationSources, markUnreadNotificationSources } from '../lib/notification-compat';
 
+/**
+ * @param {string} value
+ * @returns {string}
+ * @function timeAgo
+ * @memberof module:pages/Notifications~
+ */
 function timeAgo(value) {
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
   if (!Number.isFinite(seconds)) return '';
@@ -19,6 +29,11 @@ function timeAgo(value) {
   return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
 }
 
+/**
+ * Lists notifications from both stores.
+ * @function Notifications
+ * @memberof module:pages/Notifications~
+ */
 export default function Notifications() {
   const { session, loading: authLoading } = useAuth();
   const location = useLocation();
@@ -30,6 +45,11 @@ export default function Notifications() {
   const [loadedForUser, setLoadedForUser] = useState(null);
   const userId = session?.user.id;
   const panelRef = useRef(null);
+  /**
+   * Returns to the page behind the panel.
+   * @function closeNotifications
+   * @memberof module:pages/Notifications~
+   */
   const closeNotifications = useCallback(() => {
     const background = location.state?.backgroundLocation;
     navigate(background
@@ -39,6 +59,12 @@ export default function Notifications() {
   }, [location.state?.backgroundLocation, navigate]);
 
   useEffect(() => {
+    /**
+     * Closes the panel on an outside click.
+     * @param {PointerEvent} event
+     * @function handlePointerDown
+     * @memberof module:pages/Notifications~
+     */
     function handlePointerDown(event) {
       if (panelRef.current && !panelRef.current.contains(event.target)) {
         closeNotifications();
@@ -52,6 +78,11 @@ export default function Notifications() {
     let active = true;
     if (authLoading || !userId) return () => { active = false; };
 
+    /**
+     * Loads and merges notifications.
+     * @function loadNotifications
+     * @memberof module:pages/Notifications~
+     */
     async function loadNotifications() {
       try {
         const { legacy: data, fresh, warning } = await loadNotificationSources(
@@ -145,8 +176,19 @@ export default function Notifications() {
     };
   }, [authLoading, userId, session]);
 
+  /**
+   * Marks a notification read and opens its page in a new tab.
+   * @param {Object} notification
+   * @function openNotification
+   * @memberof module:pages/Notifications~
+   */
   async function openNotification(notification) {
 
+    /**
+     * @param {string} id Path inside the app.
+     * @function openPage
+     * @memberof module:pages/Notifications~
+     */
     function openPage(id) {
       window.open(import.meta.env.BASE_URL + "app/#/"+ id, "_blank", "noopener,noreferrer");
     }
@@ -184,6 +226,13 @@ export default function Notifications() {
     }
   }
 
+  /**
+   * Accepts or declines a contributor invite.
+   * @param {Object} notification
+   * @param {boolean} accept
+   * @function respondToInvite
+   * @memberof module:pages/Notifications~
+   */
   async function respondToInvite(notification, accept) {
     if (respondingNotificationId) return;
     setRespondingNotificationId(notification.id);

@@ -1,3 +1,7 @@
+/**
+ * Home page: project browsing and search.
+ * @module pages/Home
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RoleBadges from '../components/RoleBadges';
@@ -11,12 +15,25 @@ const sortTabs = [
   {id: "votes", label: "Popular"}
 ]
 
+/**
+ * @param {Object} filters Page, search, category, sort and range.
+ * @param {AbortSignal} signal
+ * @returns {Promise<Object>} `data`, `count` and `error`; it does not reject.
+ * @function fetchProjectsPage
+ * @memberof module:pages/Home~
+ */
 function fetchProjectsPage({ page, term, searchType, category, sort, range, rangeStart, rangeEnd }, signal) {
   const query = new URLSearchParams({ page, term, searchType, category, sort, range, rangeStart, rangeEnd });
   return contentRequest(`/api/v2/discovery/projects?${query}`, { signal })
     .then(({ items, total }) => ({ data: items, count: total, error: null }))
     .catch(error => ({ data: null, count: 0, error }));
 }
+/**
+ * Date range filter.
+ * @param {Object} props
+ * @function DateRange
+ * @memberof module:pages/Home~
+ */
 function DateRange({ rangeStart, rangeEnd, onStartChange, onEndChange }) {
   return (
     <>
@@ -46,6 +63,12 @@ function DateRange({ rangeStart, rangeEnd, onStartChange, onEndChange }) {
   );
 }
 
+/**
+ * Age filter.
+ * @param {Object} props
+ * @function AgeRange
+ * @memberof module:pages/Home~
+ */
 function AgeRange({ rangeStart, onChange }) {
   return (
     <select
@@ -64,6 +87,12 @@ function AgeRange({ rangeStart, onChange }) {
   );
 }
 
+/**
+ * Vote count filter.
+ * @param {Object} props
+ * @function VotesRange
+ * @memberof module:pages/Home~
+ */
 function VotesRange({ rangeStart, rangeEnd, onStartChange, onEndChange }) {
   return (
     <>
@@ -97,6 +126,11 @@ function VotesRange({ rangeStart, rangeEnd, onStartChange, onEndChange }) {
   );
 }
 
+/**
+ * Project list with search, filters and loading more on scroll.
+ * @function Home
+ * @memberof module:pages/Home~
+ */
 export default function Home() {
   const [results, setResults] = useState(null);
   const [sort, setSort] = useState('hot');

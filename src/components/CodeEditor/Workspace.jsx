@@ -1,3 +1,7 @@
+/**
+ * Code editor, file tabs, preview and shader tools.
+ * @module components/CodeEditor/Workspace
+ */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import SandboxPreview from '../SandboxPreview';
@@ -34,6 +38,14 @@ const editorFoldGutter = foldGutter({
 
 // Picks the CodeMirror language support for a file. Unknown types (txt, md, csv, ...)
 // fall back to plain text instead of being mis-highlighted.
+/**
+ * CodeMirror language support for a file. Unknown types are plain text.
+ * @param {string} fileName
+ * @param {boolean} isJsMode
+ * @returns {Array}
+ * @function getExtensionsForFile
+ * @memberof module:components/CodeEditor/Workspace~
+ */
 function getExtensionsForFile(fileName, isJsMode) {
   if (isJsMode) return [javascript()];
   switch (getFileExtension(fileName)) {
@@ -60,6 +72,11 @@ function getExtensionsForFile(fileName, isJsMode) {
   }
 }
 
+/**
+ * @param {Object} props `type` ('js', 'html' or 'shader') and `data` from CodeEditor.
+ * @function Workspace
+ * @memberof module:components/CodeEditor/Workspace~
+ */
 export default function Workspace({ type, data }) {
   const {
     editorTitle,
@@ -142,6 +159,13 @@ export default function Workspace({ type, data }) {
     };
   }, [shaderBufferMenu]);
 
+  /**
+   * @param {string} fileName
+   * @param {'filter'|'mipmap'|'wrap'} key
+   * @param {string|boolean} value
+   * @function updateShaderBufferOption
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function updateShaderBufferOption(fileName, key, value) {
     const defaults = defaultShaderBufferOptions ?? { filter: 'linear', mipmap: false, wrap: 'clamp' };
     setShaderBufferOptions(current => ({
@@ -184,6 +208,13 @@ export default function Workspace({ type, data }) {
     };
   }, [shaderPreviewLoading, shaderPreviewOpen, type]);
 
+  /**
+   * Validates the form and asks the preview to render a PNG.
+   * @param {Event} event
+   * @returns {Promise<void>}
+   * @function captureShaderScreenshot
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   async function captureShaderScreenshot(event) {
     event.preventDefault();
     const width = Number(shaderPreviewWidth);
@@ -246,6 +277,13 @@ export default function Workspace({ type, data }) {
   const hasConsole = type !== 'shader';
   const lintSource = isJsMode || /\.(js|mjs|cjs)$/i.test(activeName ?? '') ? editorValue ?? '' : null;
 
+  /**
+   * Moves the cursor to a line and column.
+   * @param {number} line
+   * @param {number} column
+   * @function jumpToProblem
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function jumpToProblem(line, column) {
     const view = codeRef.current?.view;
     if (!view) return;
@@ -255,6 +293,11 @@ export default function Workspace({ type, data }) {
     view.focus();
   }
 
+  /**
+   * Resets the add, rename and delete forms.
+   * @function closeFileForms
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function closeFileForms() {
     setAddingFile(false);
     setNewFileName('');
@@ -264,6 +307,11 @@ export default function Workspace({ type, data }) {
     setFileError('');
   }
 
+  /**
+   * @param {Event} event
+   * @function handleAddSubmit
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function handleAddSubmit(event) {
     event.preventDefault();
     const result = addFile(newFileName);
@@ -274,6 +322,11 @@ export default function Workspace({ type, data }) {
     closeFileForms();
   }
 
+  /**
+   * @param {string} fileName
+   * @function startRename
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function startRename(fileName) {
     if (fileName.toLowerCase() === entryFile.toLowerCase()) return;
     setAddingFile(false);
@@ -283,6 +336,11 @@ export default function Workspace({ type, data }) {
     setRenameDraft(fileName);
   }
 
+  /**
+   * @param {Event} event
+   * @function handleRenameSubmit
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function handleRenameSubmit(event) {
     event.preventDefault();
     if (!renamingFile) return;
@@ -294,6 +352,11 @@ export default function Workspace({ type, data }) {
     closeFileForms();
   }
 
+  /**
+   * Deletes the file awaiting confirmation.
+   * @function confirmDeleteFile
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function confirmDeleteFile() {
     if (!pendingDelete) return;
     const result = deleteFile(pendingDelete);

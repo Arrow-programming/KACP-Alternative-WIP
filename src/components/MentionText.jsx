@@ -1,8 +1,18 @@
+/**
+ * Text with links and @mentions.
+ * @module components/MentionText
+ */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProfileAvatar from './ProfileAvatar';
 import { supabase } from '../lib/supabase';
 
+/**
+ * Mention with a profile preview.
+ * @param {Object} props `username`.
+ * @function MentionLink
+ * @memberof module:components/MentionText~
+ */
 function MentionLink({ username }) {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState('');
@@ -52,7 +62,18 @@ function MentionLink({ username }) {
   );
 }
 
+/**
+ * @param {Object} props `url`.
+ * @function ExternalLink
+ * @memberof module:components/MentionText~
+ */
 function ExternalLink({ url }) {
+  /**
+   * Asks before leaving CloverCode.
+   * @param {MouseEvent} event
+   * @function confirmLeave
+   * @memberof module:components/MentionText~
+   */
   function confirmLeave(event) {
     const link = event.currentTarget;
     if (event.button > 1 || link.origin === window.location.origin || /(^|\.)clovercode\.org$/.test(link.hostname)) return;
@@ -66,6 +87,11 @@ function ExternalLink({ url }) {
   );
 }
 
+/**
+ * @param {Object} props `body`, and `format` for the plain text parts.
+ * @function MentionText
+ * @memberof module:components/MentionText~
+ */
 export default function MentionText({ body, format = text => text }) {
   const parts = [];
   const tokenPattern = /https?:\/\/[^\s]*[^\s.,!?;:'")]|@[a-zA-Z0-9_]{3,24}/g;

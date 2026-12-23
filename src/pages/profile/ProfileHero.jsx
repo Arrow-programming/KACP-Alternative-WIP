@@ -1,3 +1,7 @@
+/**
+ * Profile header.
+ * @module pages/profile/ProfileHero
+ */
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -10,6 +14,12 @@ import FlagForm from '../../components/FlagForm'
 import FlagIcon from '@mui/icons-material/Flag';
 import '../../styles/profile-skeleton.css';
 
+/**
+ * Subscriber count.
+ * @param {Object} props `subscribers`.
+ * @function SubscriberIcon
+ * @memberof module:pages/profile/ProfileHero~
+ */
 function SubscriberIcon({ subscribers }) {
 	return (
 		<div className='profile-subscribers'>
@@ -21,6 +31,11 @@ function SubscriberIcon({ subscribers }) {
 	)
 }
 
+/**
+ * @param {Object} props `data`: session, profile and subscription state.
+ * @function ProfileHero
+ * @memberof module:pages/profile/ProfileHero~
+ */
 export default function ProfileHero ({ data }) {
 	const [flagFormOpen, setFlagFormOpen] = useState(false);
 	const {

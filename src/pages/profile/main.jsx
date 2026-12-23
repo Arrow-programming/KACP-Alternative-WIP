@@ -1,3 +1,7 @@
+/**
+ * The profile page used by the router.
+ * @module pages/profile/main
+ */
 import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/AuthContext'
@@ -14,6 +18,11 @@ import ProfileUpdates from './ProfileUpdates';
 import loadProfile from '../../lib/load-profile.ts';
 
 
+/**
+ * Loads a profile in sections and shows each as it arrives.
+ * @function Profile
+ * @memberof module:pages/profile/main~
+ */
 export default function Profile() {
   const { id } = useParams()
   const { session, loading: authLoading, profileRevision } = useAuth()
@@ -44,6 +53,12 @@ export default function Profile() {
     let active = true;
     const controller = new AbortController();
 
+    /**
+     * Copies loaded data into state.
+     * @param {Object} profileData
+     * @function update
+     * @memberof module:pages/profile/main~
+     */
     const update = profileData => {
 
       if (!active) return;
@@ -73,6 +88,11 @@ export default function Profile() {
   }, [id, authLoading, loadKey, profileRevision]);
 
 
+  /**
+   * Subscribes the viewer to this profile.
+   * @function subscribeToProfile
+   * @memberof module:pages/profile/main~
+   */
   const subscribeToProfile = () => handleSubscribe(session, profile, supabase, setSubscribers, setSubscribed);
 
   if (authLoading || loading || loadedId !== loadKey) {

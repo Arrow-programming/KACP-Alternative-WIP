@@ -1,6 +1,15 @@
+/**
+ * Loading placeholder.
+ * @module components/ProfileSkeleton
+ */
 import '../styles/profile-skeleton.css';
 import ProfileProjectsSkeleton from './ProfileProjectsSkeleton';
 
+/**
+ * Placeholder for a profile page.
+ * @function ProfileSkeleton
+ * @memberof module:components/ProfileSkeleton~
+ */
 export default function ProfileSkeleton() {
   return (
     <main className="profile-page profile-skeleton" aria-busy="true" aria-label="Loading profile">

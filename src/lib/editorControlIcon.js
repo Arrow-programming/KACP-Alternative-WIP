@@ -1,3 +1,12 @@
+/**
+ * Icons for editor controls.
+ * @module lib/editorControlIcon
+ */
+/**
+ * Creates an SVG icon element.
+ * @param {'down'|'up'|'right'|'close'} name
+ * @returns {SVGElement}
+ */
 export function editorControlIcon(name) {
   const namespace = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(namespace, 'svg');

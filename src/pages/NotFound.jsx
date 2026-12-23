@@ -1,6 +1,15 @@
+/**
+ * 404 page.
+ * @module pages/NotFound
+ */
 import { Link } from 'react-router-dom';
 import '../styles/not-found.css';
 
+/**
+ * Not found page.
+ * @function NotFound
+ * @memberof module:pages/NotFound~
+ */
 export default function NotFound() {
   return (
     <main className="not-found">

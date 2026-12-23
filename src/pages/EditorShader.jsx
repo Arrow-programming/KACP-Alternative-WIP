@@ -1,3 +1,7 @@
+/**
+ * New shader.
+ * @module pages/EditorShader
+ */
 import { useMemo, useState } from 'react';
 import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
@@ -5,6 +9,11 @@ import { DEFAULT_SHADER_FILES } from '../lib/shaderProject';
 import { useProfileStatus } from '../App';
 import ProjectLowerSection from './project-editor/ProjectLowerSection';
 
+/**
+ * Editor page with an unsaved shader draft.
+ * @function EditorShader
+ * @memberof module:pages/EditorShader~
+ */
 export default function EditorShader() {
   const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);

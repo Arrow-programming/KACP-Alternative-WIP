@@ -1,3 +1,7 @@
+/**
+ * New HTML program.
+ * @module pages/Editor
+ */
 import { useMemo, useState } from 'react';
 import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
@@ -5,6 +9,11 @@ import { DEFAULT_HTML_FILES } from '../lib/projectFiles';
 import { useProfileStatus } from '../App';
 import ProjectLowerSection from './project-editor/ProjectLowerSection';
 
+/**
+ * Editor page with an unsaved HTML draft.
+ * @function Editor
+ * @memberof module:pages/Editor~
+ */
 export default function Editor() {
   const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
