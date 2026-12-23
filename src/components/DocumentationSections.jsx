@@ -1,9 +1,19 @@
+/**
+ * Documentation language tabs.
+ * @module components/DocumentationSections
+ */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProcessingDocumentation from './ProcessingDocumentation';
 import { documentationSections, readDocumentationSection, rememberDocumentationSection } from '../lib/documentationSections';
 import '../styles/documentation.css';
 
+/**
+ * Tabs are links on the docs pages and buttons when embedded in an editor.
+ * @param {Object} props `initialSection`, `sectionId` and `entryId`.
+ * @function DocumentationSections
+ * @memberof module:components/DocumentationSections~
+ */
 export default function DocumentationSections({ initialSection, sectionId, entryId }) {
   const [selected, setSelected] = useState(() => initialSection ?? readDocumentationSection());
   const current = sectionId ?? selected;

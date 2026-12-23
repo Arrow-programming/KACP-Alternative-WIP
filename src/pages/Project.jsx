@@ -1,3 +1,7 @@
+/**
+ * A project page: editor, discussion, spin-offs, contributors and settings.
+ * @module pages/Project
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
@@ -30,10 +34,23 @@ const discussionTabs = [
   { id: 'tips_thanks', label: 'Comments' },
 ];
 
+/**
+ * @param {Object|Object[]} profiles
+ * @returns {Object}
+ * @function getProfile
+ * @memberof module:pages/Project~
+ */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
+/**
+ * Groups comments under their top-level comment. Threads with pinned replies sort those first.
+ * @param {Object[]} comments
+ * @returns {Object[]}
+ * @function buildThreads
+ * @memberof module:pages/Project~
+ */
 function buildThreads(comments) {
   const threads = comments.map(comment => ({ ...comment, replies: [] }));
   const byId = new Map(threads.map(comment => [comment.id, comment]));
@@ -51,10 +68,22 @@ function buildThreads(comments) {
     else root.replies.push(comment);
   }
 
+  /**
+   * @param {Object} comment
+   * @returns {boolean}
+   * @function containsPinned
+   * @memberof module:pages/Project~
+   */
   function containsPinned(comment) {
     return comment.is_pinned || comment.replies.some(containsPinned);
   }
 
+  /**
+   * Pinned first, then oldest.
+   * @param {Object} comment
+   * @function sortReplies
+   * @memberof module:pages/Project~
+   */
   function sortReplies(comment) {
     comment.replies.sort((left, right) => {
       const leftPinned = containsPinned(left);
@@ -69,6 +98,13 @@ function buildThreads(comments) {
   return roots;
 }
 
+/**
+ * Checks that a loaded row has a usable code format.
+ * @param {*} value
+ * @returns {boolean}
+ * @function isProjectRecord
+ * @memberof module:pages/Project~
+ */
 function isProjectRecord(value) {
   if (!value || typeof value !== 'object') return false;
   const project = value;
@@ -86,6 +122,11 @@ function isProjectRecord(value) {
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
 }
 
+/**
+ * The project page.
+ * @function Project
+ * @memberof module:pages/Project~
+ */
 export default function Project() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -168,6 +209,12 @@ export default function Project() {
   useEffect(() => {
     if (!settingOpen) return;
 
+    /**
+     * Closes settings on Escape unless saving.
+     * @param {KeyboardEvent} event
+     * @function handleEscape
+     * @memberof module:pages/Project~
+     */
     function handleEscape(event) {
       if (event.key === 'Escape' && !settingSaving) setSettingOpen(false);
     }
@@ -223,6 +270,11 @@ export default function Project() {
     if (authLoading) return;
     let active = true;
 
+    /**
+     * Loads the project, showing not found where appropriate.
+     * @function fetchProject
+     * @memberof module:pages/Project~
+     */
     async function fetchProject() {
       setLoading(true);
       setError('');
@@ -369,6 +421,11 @@ export default function Project() {
     return () => { active = false; };
   }, [authorId, currentUserId, session]);
 
+  /**
+   * Starts GitHub sign-in.
+   * @function startDiscussionSignIn
+   * @memberof module:pages/Project~
+   */
   async function startDiscussionSignIn() {
     try {
       const { error: signInError } = await signIn('github');
@@ -378,6 +435,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * Adds or removes a favorite. Older favorites are read-only.
+   * @function toggleStar
+   * @memberof module:pages/Project~
+   */
   async function toggleStar() {
     if (!project || starSaving) return;
     if (!session) {
@@ -404,6 +466,11 @@ export default function Project() {
     setStarSaving(false);
   }
 
+  /**
+   * Votes once, locking the button before the server confirms.
+   * @function voteUpProject
+   * @memberof module:pages/Project~
+   */
   async function voteUpProject() {
     if (!project) return;
     if (!session) {
@@ -425,6 +492,13 @@ export default function Project() {
     }
   }
 
+  /**
+   * Posts a comment or reply after checking account status.
+   * @param {Event} event
+   * @param {boolean} [isReply]
+   * @function submitComment
+   * @memberof module:pages/Project~
+   */
   async function submitComment(event, isReply = false) {
     event.preventDefault();
     if (!session) {
@@ -471,6 +545,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * @param {Object} comment
+   * @param {number} value
+   * @function voteOnComment
+   * @memberof module:pages/Project~
+   */
   async function voteOnComment(comment, value) {
     if (!session) {
       await startDiscussionSignIn();
@@ -490,6 +570,12 @@ export default function Project() {
 
   }
 
+  /**
+   * For the author or a moderator, after confirmation.
+   * @param {Object} comment
+   * @function deleteComment
+   * @memberof module:pages/Project~
+   */
   async function deleteComment(comment) {
     if (!isModerator && comment.author_id !== currentUserId) return;
     if (!window.confirm('Delete this comment and its replies?')) return;
@@ -506,17 +592,34 @@ export default function Project() {
     }
   }
 
+  /**
+   * Starts editing your own comment.
+   * @param {Object} comment
+   * @function editComment
+   * @memberof module:pages/Project~
+   */
   async function editComment(comment) {
     if (comment.author_id !== currentUserId) return;
     setEditingCommentId(comment.id);
     setEditingCommentText(comment.body);
   }
 
+  /**
+   * Leaves edit mode.
+   * @function cancelCommentEdit
+   * @memberof module:pages/Project~
+   */
   function cancelCommentEdit() {
     setEditingCommentId('');
     setEditingCommentText('');
   }
 
+  /**
+   * @param {Event} event
+   * @param {Object} comment
+   * @function submitCommentEdit
+   * @memberof module:pages/Project~
+   */
   async function submitCommentEdit(event, comment) {
     event.preventDefault();
     const body = editingCommentText.trim();
@@ -535,6 +638,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * @param {Object} comment
+   * @function toggleCommentPin
+   * @memberof module:pages/Project~
+   */
   async function toggleCommentPin(comment) {
     if (!canPinComments) return;
 
@@ -550,6 +658,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * Opens the reply form.
+   * @param {Object} comment
+   * @function replyToComment
+   * @memberof module:pages/Project~
+   */
   function replyToComment(comment) {
     if (!session) {
       void startDiscussionSignIn();
@@ -559,6 +673,11 @@ export default function Project() {
     setReplyText('');
   }
 
+  /**
+   * Switches to the help tab and scrolls to it.
+   * @function openHelpRequests
+   * @memberof module:pages/Project~
+   */
   function openHelpRequests() {
     setDiscussionTab('help');
     setReplyTo(null);
@@ -570,6 +689,11 @@ export default function Project() {
     });
   }
 
+  /**
+   * Fills and opens the settings dialog.
+   * @function openSettings
+   * @memberof module:pages/Project~
+   */
   function openSettings() {
     setSettingTitle(project.title);
     setSettingPublished(project.is_published);
@@ -580,6 +704,11 @@ export default function Project() {
     setSettingOpen(true);
   }
 
+  /**
+   * Opens the contributors dialog for the owner or a contributor.
+   * @function openCollab
+   * @memberof module:pages/Project~
+   */
   async function openCollab() {
     const isOwner = Boolean(project && currentUserId === project.author_id);
     const isContributor = Boolean(project?.project_contributors?.some(contributor =>
@@ -608,6 +737,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * Closes the contributors dialog unless saving.
+   * @function closeCollab
+   * @memberof module:pages/Project~
+   */
   function closeCollab() {
     if (!collabSaving) {
       setCollabOpen(false);
@@ -616,11 +750,22 @@ export default function Project() {
     }
   }
 
+  /**
+   * @param {Object} profile
+   * @function chooseContributor
+   * @memberof module:pages/Project~
+   */
   function chooseContributor(profile) {
     setContributorUsername(`@${profile.username}`);
     setContributorSuggestions([]);
   }
 
+  /**
+   * Keyboard control of username suggestions.
+   * @param {KeyboardEvent} event
+   * @function handleContributorKeyDown
+   * @memberof module:pages/Project~
+   */
   function handleContributorKeyDown(event) {
     if (!contributorSuggestions.length) return;
 
@@ -639,6 +784,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * Owner only.
+   * @param {Event} event
+   * @function addContributor
+   * @memberof module:pages/Project~
+   */
   async function addContributor(event) {
     event.preventDefault();
     const username = contributorUsername.trim().replace(/^@/, '');
@@ -680,6 +831,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * The owner can remove anyone; contributors can remove themselves.
+   * @param {string} profileId
+   * @function removeContributor
+   * @memberof module:pages/Project~
+   */
   async function removeContributor(profileId) {
     if (!session) return;
     const isOwner = currentUserId === project.author_id;
@@ -711,10 +868,21 @@ export default function Project() {
     setCollabSaving(false);
   }
 
+  /**
+   * Closes settings unless saving or deleting.
+   * @function closeSettings
+   * @memberof module:pages/Project~
+   */
   function closeSettings() {
     if (!settingSaving && !settingDeleting) setSettingOpen(false);
   }
 
+  /**
+   * Validates and saves project settings. Owner only.
+   * @param {Event} event
+   * @function saveSettings
+   * @memberof module:pages/Project~
+   */
   async function saveSettings(event) {
     event.preventDefault();
 
@@ -757,6 +925,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * Deletes the project after confirmation. Owner only.
+   * @function deleteProject
+   * @memberof module:pages/Project~
+   */
   async function deleteProject() {
     if (!session || currentUserId !== project.author_id) {
       setSettingError('Only the project owner can delete this project.');
@@ -796,6 +969,12 @@ export default function Project() {
   }
 
   const threads = buildThreads(comments);
+  /**
+   * @param {Object} comment
+   * @returns {boolean}
+   * @function containsPinnedComment
+   * @memberof module:pages/Project~
+   */
   const containsPinnedComment = comment => (
     comment.is_pinned || comment.replies.some(containsPinnedComment)
   );
@@ -810,6 +989,13 @@ export default function Project() {
       return voteDifference || rightTime - leftTime;
     }
     if (commentSort === 'trending') {
+      /**
+       * Vote score that decays with age.
+       * @param {Object} comment
+       * @returns {number}
+       * @function trendScore
+       * @memberof module:pages/Project~
+       */
       const trendScore = comment => {
         const ageHours = Math.max(0, (Date.now() - new Date(comment.created_at).getTime()) / 3600000);
         return (comment.upvotes - comment.downvotes + 1) / Math.pow(ageHours + 2, 0.6);

@@ -1,3 +1,7 @@
+/**
+ * Icons for reference entries.
+ * @module components/DocumentationIllustration
+ */
 const symbols = {
   min: 'min',
   max: 'max',
@@ -303,6 +307,11 @@ const categoryIcons = {
   ),
 };
 
+/**
+ * @param {Object} props `symbol`.
+ * @function SymbolIcon
+ * @memberof module:components/DocumentationIllustration~
+ */
 function SymbolIcon({ symbol }) {
   return (
     <>
@@ -327,6 +336,12 @@ const fallbackIcon = (
   <path d="m25 23-15 15 15 15m30-30 15 15-15 15M46 17 34 59" fill="none" />
 );
 
+/**
+ * Picks an icon for the entry, falling back to its category.
+ * @param {Object} props `entry`.
+ * @function DocumentationIllustration
+ * @memberof module:components/DocumentationIllustration~
+ */
 export default function DocumentationIllustration({ entry }) {
   const symbol = symbols[entry.id];
   let drawing = icons[entry.id === 'background' ? 'fill' : entry.id];

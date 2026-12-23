@@ -1,3 +1,7 @@
+/**
+ * Everything under the editor on a project page.
+ * @module pages/project-editor/ProjectLowerSection
+ */
 import { Link } from 'react-router-dom';
 import Comment from '../../components/Comment';
 import CommentThread from '../../components/CommentThread';
@@ -8,6 +12,11 @@ import { getDocumentationSection } from '../../lib/documentationSections';
 import { supabase } from '../../lib/supabase';
 import SubscribeButton from '../profile/buttons/SubscribeButton';
 
+/**
+ * @returns {?string} The `comment` URL parameter.
+ * @function getFocusedCommentId
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
 function getFocusedCommentId(){
   const params = new URLSearchParams(location.href.split("?")[1] || "");
   const cmt = params.get("comment");
@@ -15,11 +24,22 @@ function getFocusedCommentId(){
   return cmt;
 }
 
+/**
+ * @param {Object|Object[]} profiles
+ * @returns {Object}
+ * @function getProfile
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
 // Declared at module level so it keeps its identity between renders of <Project />.
+/**
+ * @param {Object} props `isAuthor`, `voted`, `voteCount` and `onVote`.
+ * @function VoteUpButton
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
 function VoteUpButton({ isAuthor, voted, voteCount, onVote }) {
   const label = isAuthor
     ? `Votes • ${voteCount}`
@@ -39,6 +59,14 @@ const projectTabs = [
 ];
 
 let focused = false;
+/**
+ * Scrolls to and highlights a linked comment, once.
+ * @param {HTMLElement} commentDOM
+ * @param {string} commentId
+ * @param {Function} setHighlighted
+ * @function onFocusedLoaded
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
 const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
   if(focused == commentId) return;
   commentDOM.scrollIntoView({
@@ -51,6 +79,12 @@ const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
 
 // @copilot
 // theres no way i would be doin this manually -_-
+/**
+ * Discussion, documentation and spin-off tabs.
+ * @param {Object} props Grouped `identity`, `tabs` and `discussion` data, among others.
+ * @function ProjectLowerSection
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
 export default function ProjectLowerSection({
   documentationSection,
   isNew,

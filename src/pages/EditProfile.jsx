@@ -1,3 +1,7 @@
+/**
+ * Profile editing and avatar unlocks.
+ * @module pages/EditProfile
+ */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
@@ -52,6 +56,13 @@ const evolutionGroups = evolutionFamilies.map(family => ({
 }));
 
 const allGroups = [...avatarGroups, ...evolutionGroups].filter(g => g.variants.length > 0);
+/**
+ * Votes and distinct repliers for the user's well-voted comments.
+ * @param {string} userId
+ * @returns {Promise<Object[]>}
+ * @function loadCommentStats
+ * @memberof module:pages/EditProfile~
+ */
 async function loadCommentStats(userId) {
   const { data: mine, error } = await supabase.from('project_comments')
     .select('id,upvotes,downvotes')
@@ -73,6 +84,13 @@ async function loadCommentStats(userId) {
       .map(reply => reply.author_id)).size,
   }));
 }
+/**
+ * @param {Object} rule An entry of avatarUnlocks.
+ * @param {Object} stats
+ * @returns {boolean}
+ * @function isEarned
+ * @memberof module:pages/EditProfile~
+ */
 function isEarned(rule, { userId, createdAt, projects, comments }) {
   if (rule.months) {
     const due = new Date(createdAt);
@@ -87,6 +105,13 @@ function isEarned(rule, { userId, createdAt, projects, comments }) {
     p.profiles?.id === userId && p.vote_count >= rule.votes);
 }
 
+/**
+ * Works out unlocked avatars and saves new ones to the user's metadata, so they stay unlocked.
+ * @param {string} userId
+ * @returns {Promise<string[]>}
+ * @function loadUnlockStats
+ * @memberof module:pages/EditProfile~
+ */
 async function loadUnlockStats(userId) {
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError) throw authError;
@@ -109,6 +134,11 @@ async function loadUnlockStats(userId) {
 }
 
 
+/**
+ * The edit profile page.
+ * @function EditProfile
+ * @memberof module:pages/EditProfile~
+ */
 export default function EditProfile() {
   const { session, loading: authLoading, refreshProfile } = useAuth();
   const [profile, setProfile] = useState({
@@ -140,16 +170,31 @@ export default function EditProfile() {
     return () => { active = false; };
   }, [userId]);
 
+  /**
+   * Opens the avatar picker.
+   * @function openPicker
+   * @memberof module:pages/EditProfile~
+   */
   function openPicker() {
     setExpandedGroup(null);
     setPickerOpen(true);
   }
 
+  /**
+   * Closes the avatar picker.
+   * @function closePicker
+   * @memberof module:pages/EditProfile~
+   */
   function closePicker() {
     setPickerOpen(false);
     setExpandedGroup(null);
   }
 
+  /**
+   * @param {Object} option
+   * @function chooseAvatar
+   * @memberof module:pages/EditProfile~
+   */
   function chooseAvatar(option) {
     setProfile(current => ({ ...current, avatar_url: option.value }));
     setSaved(false);
@@ -164,6 +209,13 @@ export default function EditProfile() {
     bird: 'Yellow',
   };
 
+  /**
+   * Which variant represents an avatar group.
+   * @param {Object} group
+   * @returns {Object}
+   * @function displayVariant
+   * @memberof module:pages/EditProfile~
+   */
   function displayVariant(group) {
     if (group.stages) return group.variants.at(-1);
     const key = Object.keys(listColors).find(k => group.base.toLowerCase().includes(k));
@@ -174,6 +226,12 @@ export default function EditProfile() {
   }
   useEffect(() => {
     if (!pickerOpen) return;
+    /**
+     * Escape backs out one level of the picker.
+     * @param {KeyboardEvent} event
+     * @function onKeyDown
+     * @memberof module:pages/EditProfile~
+     */
     function onKeyDown(event) {
       if (event.key !== 'Escape') return;
       if (expandedGroup) setExpandedGroup(null);
@@ -187,6 +245,11 @@ export default function EditProfile() {
     if (authLoading) return;
     let active = true;
 
+    /**
+     * Loads the current profile into the form.
+     * @function loadProfile
+     * @memberof module:pages/EditProfile~
+     */
     async function loadProfile() {
       if (!session) {
         setError('');
@@ -232,6 +295,12 @@ export default function EditProfile() {
     return () => { active = false; };
   }, [authLoading, session]);
 
+  /**
+   * Validates the username (3 to 24 letters, numbers or underscores) and saves.
+   * @param {Event} event
+   * @function saveProfile
+   * @memberof module:pages/EditProfile~
+   */
   async function saveProfile(event) {
     event.preventDefault();
     if (!session) return;

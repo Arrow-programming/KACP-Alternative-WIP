@@ -1,5 +1,14 @@
+/**
+ * Loading placeholder.
+ * @module components/EditProfileSkeleton
+ */
 import '../styles/profile-skeleton.css';
 
+/**
+ * Placeholder while the edit profile page loads.
+ * @function EditProfileSkeleton
+ * @memberof module:components/EditProfileSkeleton~
+ */
 export default function EditProfileSkeleton() {
   return (
     <main className="profile-page profile-skeleton" aria-busy="true" aria-label="Loading profile settings">

@@ -1,6 +1,20 @@
+/**
+ * Subscribing to a profile.
+ * @module pages/profile/subscribe
+ */
 
 import { contentId, contentRequest } from '../../lib/content-api';
 
+/**
+ * Subscribes and updates the count. Failures are shown with `alert`.
+ * @param {Object} session
+ * @param {Object} profile
+ * @param {Object} supabase
+ * @param {Function} setSubscribers
+ * @param {Function} setSubscribed
+ * @function handleSubscribe
+ * @memberof module:pages/profile/subscribe~
+ */
 export default async function handleSubscribe (session, profile, supabase, setSubscribers, setSubscribed) {
 	if (!session) {
 		alert('You must be logged in to subscribe.')

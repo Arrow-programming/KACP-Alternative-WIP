@@ -1,3 +1,12 @@
+/**
+ * Community guidelines.
+ * @module components/Guidelines
+ */
+/**
+ * Community guidelines text.
+ * @function Guidelines
+ * @memberof module:components/Guidelines~
+ */
 export default function Guidelines() {
   return (
     <>

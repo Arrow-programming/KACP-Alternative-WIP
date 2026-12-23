@@ -1,3 +1,7 @@
+/**
+ * Subscriptions and subscribers.
+ * @module pages/Subscriptions
+ */
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
@@ -11,10 +15,23 @@ const subscriptionPageTabs = [
 ];
 
 // Utility
+/**
+ * Capitalizes the first letter.
+ * @param {string} word
+ * @returns {string}
+ * @function CapProper
+ * @memberof module:pages/Subscriptions~
+ */
 function CapProper(word) {
   return word[0].toUpperCase() + word.slice(1)
 }
 
+/**
+ * A followed profile with an unsubscribe action.
+ * @param {Object} props
+ * @function SubscriptionPlacard
+ * @memberof module:pages/Subscriptions~
+ */
 function SubscriptionPlacard({ id, username, avatar_url, onUnsubscribe }) {
   return (
     <div className="subscription-placard">
@@ -30,6 +47,12 @@ function SubscriptionPlacard({ id, username, avatar_url, onUnsubscribe }) {
     </div>
   )
 }
+/**
+ * A subscriber.
+ * @param {Object} props
+ * @function SubscriberPlacard
+ * @memberof module:pages/Subscriptions~
+ */
 function SubscriberPlacard({id, username, avatar_url}) {
   return (
     <div className="subscription-placard">
@@ -41,6 +64,11 @@ function SubscriberPlacard({id, username, avatar_url}) {
   )
 }
 
+/**
+ * The subscriptions page.
+ * @function Subscriptions
+ * @memberof module:pages/Subscriptions~
+ */
 export default function Subscriptions() {
   const { id } = useParams()
   const { session, loading: authLoading } = useAuth()
@@ -52,6 +80,12 @@ export default function Subscriptions() {
   const [error, setError] = useState('')
   const [actionError, setActionError] = useState('')
 
+  /**
+   * Unsubscribes. Older subscriptions are read-only.
+   * @param {string} profileId
+   * @function handleUnsubscribe
+   * @memberof module:pages/Subscriptions~
+   */
   async function handleUnsubscribe(profileId) {
     setActionError('')
     try {

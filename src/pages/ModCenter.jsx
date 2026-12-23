@@ -1,4 +1,8 @@
 /**
+ * Moderator report queue.
+ * @module pages/ModCenter
+ */
+/**
  * todo:
     - look up individual users
     - search up comments
@@ -15,6 +19,12 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { contentId, contentPages, contentRequest } from '../lib/content-api'
 
+/**
+ * Confirmation dialog for a moderator action.
+ * @param {Object} props `actionName`, `action` and `setVerifyOpen`.
+ * @function VerificationPopup
+ * @memberof module:pages/ModCenter~
+ */
 const VerificationPopup = ({ actionName, action, setVerifyOpen }) => {
     return (
         <section className='mod-action-verify-cover'>
@@ -27,10 +37,22 @@ const VerificationPopup = ({ actionName, action, setVerifyOpen }) => {
     );
 };
 
+/**
+ * Actions for resolving a report.
+ * @param {Object} props The report, its target and callbacks.
+ * @function ResolveForm
+ * @memberof module:pages/ModCenter~
+ */
 const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onCommentRemoved }) => {
     const [verifyOpen, setVerifyOpen] = useState(false);
     const { session } = useAuth();
     const [actionError, setActionError] = useState('');
+    /**
+     * Records the outcome in whichever store holds the report.
+     * @param {string} resolution
+     * @function resolveReport
+     * @memberof module:pages/ModCenter~
+     */
     const resolveReport = async (resolution) => {
         if (report.source === 'v2') {
             await contentRequest(`/api/v2/mod/reports/${contentId(report.id)}/resolve`, {
@@ -46,6 +68,12 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
         onResolved(report.id, report.source === 'v2' ? 'resolved' : `resolved:${resolution}`);
         setResolveFormOpen(false);
     };
+    /**
+     * Unpublishes a program and resolves the report.
+     * @param {string} id
+     * @function hideProgram
+     * @memberof module:pages/ModCenter~
+     */
     const hideProgram = async (id) => {
         const { error: hideError } = await supabase.from('projects')
             .update({
@@ -58,6 +86,13 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
         if (hideError) throw hideError;
         await resolveReport('hidden');
     };
+    /**
+     * Changes a user's standing and resolves the report.
+     * @param {string} id
+     * @param {string} newStanding
+     * @function punishUser
+     * @memberof module:pages/ModCenter~
+     */
     const punishUser = async (id, newStanding) => {
         const { error } = await supabase.rpc('set_user_standing', {
             target_id: id,
@@ -66,6 +101,11 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
         if (error) throw error;
         await resolveReport(newStanding);
     };
+    /**
+     * Deletes the reported comment after confirmation.
+     * @function removeComment
+     * @memberof module:pages/ModCenter~
+     */
     const removeComment = async () => {
         if (!window.confirm('Remove this comment and its replies?')) return;
         await contentRequest(`/api/v2/comments/${contentId(report.target_id)}`, {
@@ -74,6 +114,12 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
         onCommentRemoved();
         await resolveReport('removed');
     };
+    /**
+     * Runs an action and shows any error.
+     * @param {Function} action
+     * @function perform
+     * @memberof module:pages/ModCenter~
+     */
     const perform = async (action) => {
         try { setActionError(''); await action(); }
         catch (error) { setActionError(error.message ?? String(error)); }
@@ -154,6 +200,11 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
 };
 
 const reportsPerPage = 20;
+/**
+ * The report queue page.
+ * @function ModCenter
+ * @memberof module:pages/ModCenter~
+ */
 const ModCenter = () => {
     const { session } = useAuth();
     const [reports, setReports] = useState([]);
@@ -173,6 +224,11 @@ const ModCenter = () => {
     }, [category]);
     useEffect(() => {
         let active = true;
+        /**
+         * Loads unresolved reports from both stores.
+         * @function fetchReports
+         * @memberof module:pages/ModCenter~
+         */
         const fetchReports = async () => {
             try {
                 setLoading(true);
@@ -226,6 +282,13 @@ const ModCenter = () => {
         return () => { active = false; };
     }, [curPage, category, session]);
 
+    /**
+     * Loads the reported program, user or comment.
+     * @param {string} targetType
+     * @param {string} targetId
+     * @function fetchTarget
+     * @memberof module:pages/ModCenter~
+     */
     const fetchTarget = async (targetType, targetId) => {
         try {
             let data = [];

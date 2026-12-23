@@ -1,8 +1,22 @@
+/**
+ * Requires sign-in to start a program.
+ * @module components/NewProgramGate
+ */
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 
+/**
+ * @param {Object} props Auth state, `returnTo` and `children`.
+ * @function NewProgramGateView
+ * @memberof module:components/NewProgramGate~
+ */
 export function NewProgramGateView({ session, loading, refreshSession, returnTo, children, wasSignedIn }) {
   const [checkError, setCheckError] = useState('');
+  /**
+   * Rechecks the session, for users who logged in from another tab.
+   * @function checkSignIn
+   * @memberof module:components/NewProgramGate~
+   */
   async function checkSignIn() {
     setCheckError('');
     try {
@@ -40,6 +54,12 @@ export function NewProgramGateView({ session, loading, refreshSession, returnTo,
   );
 }
 
+/**
+ * Keeps the editor open if the session ends after it was shown, so work is not lost.
+ * @param {Object} props
+ * @function NewProgramGate
+ * @memberof module:components/NewProgramGate~
+ */
 export default function NewProgramGate(props) {
   const [wasSignedIn, setWasSignedIn] = useState(Boolean(props.session));
   if (props.session && !wasSignedIn) setWasSignedIn(true);

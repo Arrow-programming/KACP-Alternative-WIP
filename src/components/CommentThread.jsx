@@ -1,7 +1,17 @@
+/**
+ * A comment and its replies.
+ * @module components/CommentThread
+ */
 import Comment from './Comment';
 import { useState } from 'react';
 import { useProfileStatus } from '../App.jsx';
 
+/**
+ * @param {string} value
+ * @returns {string} Such as '3 days ago', or ''.
+ * @function formatTimeAgo
+ * @memberof module:components/CommentThread~
+ */
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return '';
@@ -25,10 +35,22 @@ function formatTimeAgo(value) {
   return 'just now';
 }
 
+/**
+ * @param {Object|Object[]} profiles
+ * @returns {Object}
+ * @function getProfile
+ * @memberof module:components/CommentThread~
+ */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
+/**
+ * Renders a comment and, recursively, its replies.
+ * @param {Object} props The comment, the viewer's permissions, pending states and action handlers.
+ * @function CommentThread
+ * @memberof module:components/CommentThread~
+ */
 export default function CommentThread({
   currentProfile,
   comment,

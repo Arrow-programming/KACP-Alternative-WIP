@@ -1,3 +1,12 @@
+/**
+ * Mobile menu button.
+ * @module components/HamburgerMenu
+ */
+/**
+ * @param {Object} props `isOpen` and `onClick`.
+ * @function HamburgerMenu
+ * @memberof module:components/HamburgerMenu~
+ */
 export default function HamburgerMenu({ isOpen, onClick }) {
 
   return (

@@ -1,4 +1,18 @@
+/**
+ * Search toggle. Not currently imported anywhere.
+ * @module components/Home/SearchOpener
+ */
+/**
+ * @param {Object} props `isToggled` and `setToggled`.
+ * @function SearchOpener
+ * @memberof module:components/Home/SearchOpener~
+ */
 const SearchOpener = ({isToggled, setToggled}) => {
+    /**
+     * Flips the toggle state.
+     * @function onToggle
+     * @memberof module:components/Home/SearchOpener~
+     */
     function onToggle() {
         setToggled(!isToggled);
         const filterSearch = document.querySelectorAll(".filter-search")[0];

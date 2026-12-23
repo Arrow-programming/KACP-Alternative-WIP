@@ -1,5 +1,14 @@
+/**
+ * Loading placeholder.
+ * @module components/ProfileProjectsSkeleton
+ */
 import '../styles/profile-skeleton.css';
 
+/**
+ * Placeholder for a profile's projects.
+ * @function ProfileProjectsSkeleton
+ * @memberof module:components/ProfileProjectsSkeleton~
+ */
 export default function ProfileProjectsSkeleton() {
   return (
     <div className="project-grid profile-skeleton" aria-busy="true" aria-label="Loading programs">
