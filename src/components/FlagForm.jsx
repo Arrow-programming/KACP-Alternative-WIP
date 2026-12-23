@@ -59,7 +59,7 @@ const FlagForm = ({ target, targetType, setFlagFormIsOpen }) => {
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
                 </button>
-                <h2>Flag {target.title ?? target.username ?? "UNKNOWN TARGET"}</h2>
+                <h2>Flag {target.title ?? target.username ?? (target.body ? "this post" : "UNKNOWN TARGET")}</h2>
                 <p>
                     If this {targetType} broke the guidelines, 
                     please report down below

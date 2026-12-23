@@ -181,6 +181,7 @@ const ModCenter = () => {
                 for (let offset = 0; ; offset += 500) {
                     const { data, error } = await supabase.from('reports')
                         .select('*, profiles!reports_reporter_id_fkey(*)')
+                        .eq('status', 'unresolved')
                         .order('created_at', { ascending: false })
                         .range(offset, offset + 499);
                     if (error) throw error;
@@ -203,13 +204,10 @@ const ModCenter = () => {
                         profiles: byId.get(row.reporterId) ?? {}, source: 'v2',
                         comment: row.comment,
                     })),
-                ].filter(row => row.target_type === category)
+                ].filter(row => row.target_type === category && row.status === 'unresolved')
                     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
                 const data = combined.slice(curPage * reportsPerPage, (curPage + 1) * reportsPerPage);
-                const fetchedTargets = await Promise.all(data.map(report =>
-                    report.source === 'v2' && report.target_type === 'post'
-                        ? Promise.resolve(report.comment ? [report.comment] : [])
-                        : fetchTarget(report.target_type, report.target_id)));
+                const fetchedTargets = await Promise.all(data.map(report => fetchTarget(report.target_type, report.target_id)));
                 if (!active) return;
                 setTargets(fetchedTargets);
                 setTotalReports(combined.length);
@@ -242,7 +240,7 @@ const ModCenter = () => {
                         console.error(fetchProgramError)
                         return [];
                     }
-                    data = programData;
+                    data = programData?.[0];
                     break;
                 case 'user':
                     const { data: userData, error: fetchUserError } = await supabase.from('profiles')
@@ -252,16 +250,12 @@ const ModCenter = () => {
                         console.error(fetchUserError)
                         return [];
                     }
-                    data = userData;
+                    data = userData?.[0];
                     break;
                 case 'post':
-                    const { data: postData, error: fetchPostError } = await supabase.from('project_comments')
-                        .select('*')
-                        .eq('id', targetId);
-                    if (fetchPostError) {
-                        console.error(fetchPostError)
-                        return [];
-                    }
+                    const postData = await contentRequest(`/api/v2/comments/${targetId}`, {
+                        method: 'GET'
+                    });
                     data = postData;
                     break;
             }
@@ -291,7 +285,7 @@ const ModCenter = () => {
                 <div className='reports-wrapper'>
                     {reports.map((report, index) => {
                         const reporterProfile = report.profiles;
-                        const target = targets[index]?.[0] ?? {};
+                        const target = targets[index] ?? {};
                         const targetHref = report.target_type === 'program'
                             ? `${import.meta.env.BASE_URL}app/#/project/${report.target_id}`
                             : report.target_type === 'user'
@@ -314,7 +308,7 @@ const ModCenter = () => {
                                 <h4>Reason: <span style={{ color: "var(--primary)", fontWeight: "normal" }}>{report.reason}</span></h4>
                                 <p><span style={{ fontWeight: "bold" }}>Additional Info</span>: {report.notes ?? "None provided"}</p>
                                 {report.target_type === 'post' && (
-                                    <p className="reported-comment-preview">{target.body ? target.body.slice(0, 200) : 'Comment content is unavailable.'}</p>
+                                    <p className="reported-comment-preview">{target.body ? `${target.body.slice(0, 20)}...` : 'Comment content is unavailable.'}</p>
                                 )}
                                 <div className='report-actions'>
                                     <button onClick={() => {
@@ -359,14 +353,15 @@ const ModCenter = () => {
                 targets.length > 0 &&
                 <ResolveForm
                     report={reports[selectedReportIndex]}
-                    target={targets[selectedReportIndex]?.[0] ?? {}}
+                    target={targets[selectedReportIndex] ?? {}}
                     setResolveFormOpen={setResolveFormOpen}
                     onResolved={(reportId, status) => setReports(current => current.map(item =>
                         item.id === reportId ? { ...item, status } : item))}
-                    onCommentRemoved={() => setTargets(current => current.map((items, index) =>
-                        index === selectedReportIndex
-                            ? items.map(item => ({ ...item, deletedAt: new Date().toISOString() }))
-                            : items))}
+                    onCommentRemoved={() => setTargets(current => current.map((target, index) =>
+                        index === selectedReportIndex && target
+                            ? { ...target, deletedAt: new Date().toISOString() }
+                            : target
+                    ))}
                 />}
         </main>
     );
