@@ -2,7 +2,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { supabase } from './supabase';
 
-const Ctx = createContext({ session: null, loading: true, profileRevision: 0, refreshProfile: () => {} });
+const Ctx = createContext({ session: null, loading: true, profileRevision: 0, refreshProfile: () => {}, refreshSession: async () => {} });
 
 export const useAuth = () => useContext(Ctx);
 
@@ -12,6 +12,12 @@ export function AuthProvider({ children }) {
     const [profileRevision, setProfileRevision] = useState(0);
 
     const refreshProfile = () => setProfileRevision(revision => revision + 1);
+    const refreshSession = async () => {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        setSession(data.session);
+        return data.session;
+    };
 
     useEffect(() => {
         supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
@@ -19,7 +25,7 @@ export function AuthProvider({ children }) {
         return () => sub.subscription.unsubscribe();
     }, []);
 
-    return <Ctx.Provider value={{ session, loading, profileRevision, refreshProfile }}>{children}</Ctx.Provider>;
+    return <Ctx.Provider value={{ session, loading, profileRevision, refreshProfile, refreshSession }}>{children}</Ctx.Provider>;
 }
 
 export const signIn = (provider) =>

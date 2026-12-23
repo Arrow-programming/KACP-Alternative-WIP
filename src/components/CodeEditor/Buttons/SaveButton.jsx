@@ -3,7 +3,7 @@
 export default function SaveButton({ userId, project, savingProject, editorReady, saveProgram }) {
 
   if (!project) return null;
-  if (userId !== project.author_id) return null;
+  if (!userId || userId !== project.author_id) return null;
 
   const disabled = savingProject || !editorReady;
 

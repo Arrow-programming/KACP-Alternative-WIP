@@ -6,7 +6,7 @@ import { signIn, useAuth } from '../lib/AuthContext';
 const GITHUB_ICON = 'https://cdn.simpleicons.org/github/000000';
 const GOOGLE_ICON = 'https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fupload.wikimedia.org%2Fwikipedia%2Fcommons%2Fthumb%2Fc%2Fc1%2FGoogle_%2522G%2522_logo.svg%2F3840px-Google_%2522G%2522_logo.svg.png&f=1&nofb=1&ipt=188cde6c3b2fdc642030d86f4f0b521faa4c9c4668fc939d18a7cc878efee324&ipo=images';
 
-function AuthPanel({ signup, active }) {
+function AuthPanel({ signup, active, returnTo }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -85,7 +85,7 @@ function AuthPanel({ signup, active }) {
       </div>
       <p>
         {signup ? 'Already have an account? ' : "Don't have an account? "}
-        <Link to={signup ? '/login' : '/register'}>{signup ? 'Log in' : 'Sign up'}</Link>
+        <Link to={signup ? '/login' : '/register'} state={{ returnTo }}>{signup ? 'Log in' : 'Sign up'}</Link>
       </p>
     </section>
   );
@@ -93,18 +93,22 @@ function AuthPanel({ signup, active }) {
 
 export default function AuthPage() {
   const { session } = useAuth();
-  const signup = useLocation().pathname === '/register';
+  const location = useLocation();
+  const signup = location.pathname === '/register';
+  const returnTo = /^\/new\/(html|js|pjs|shader)$/.test(location.state?.returnTo ?? '')
+    ? location.state.returnTo
+    : '/';
 
-  if (session) return <Navigate to="/" replace />;
+  if (session) return <Navigate to={returnTo} replace />;
 
   return (
     <main className="auth-page">
       <div className="auth-frame">
         <div className="inner">
           <div className={`forms${signup ? ' show-signup' : ''}`}>
-            <AuthPanel active={!signup} />
+            <AuthPanel active={!signup} returnTo={returnTo} />
             <div className="divider" aria-hidden="true" />
-            <AuthPanel signup active={signup} />
+            <AuthPanel signup active={signup} returnTo={returnTo} />
           </div>
         </div>
       </div>
