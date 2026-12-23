@@ -93,6 +93,9 @@ function Nav() {
     let active = true;
     if (!userId) return () => { active = false; };
 
+    // set opening menu to false each time we switch pages
+    setMobileMenuOpen(false);
+
     supabase.rpc('is_project_moderator')
       .then(({ data, error: queryError }) => {
         if (!active) return;
