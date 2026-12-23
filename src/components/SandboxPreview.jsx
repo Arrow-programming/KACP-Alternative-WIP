@@ -1,5 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { consoleBridgeScript } from '../lib/consoleBridge';
 
+const CONSOLE_LEVELS = ['log', 'info', 'warn', 'error', 'debug', 'input', 'result', 'repl-error'];
 const MAX_THUMBNAIL_LENGTH = 300_000;
 const MAX_PROGRAM_STORAGE_LENGTH = 32_000;
 const MAX_PROGRAM_STORAGE_ENTRIES = 64;
@@ -75,6 +77,8 @@ const SandboxPreview = forwardRef(function SandboxPreview(
     viewerId,
     shaderBufferOptions,
     shaderPaused = false,
+    onConsole,
+    programCode,
   },
   ref,
 ) {
@@ -241,12 +245,35 @@ window.addEventListener('message', async event => {
   };
 })();
 </script>`;
-  const headScripts = captureEnabled ? `${storageScript}${keepWebglScript}${captureScript}` : storageScript;
+  const hasConsole = Boolean(onConsole);
+  const baseScripts = captureEnabled ? `${storageScript}${keepWebglScript}${captureScript}` : storageScript;
+  // First in <head>, so it also catches syntax errors in the program.
+  const headScripts = hasConsole ? `${consoleBridgeScript}${baseScripts}` : baseScripts;
 
   const isSingleFile = format === 'single';
   const doc = isSingleFile ? addToHead(source, headScripts) : `<!doctype html><html><head>${headScripts}<style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`;
   const [previewDoc, setPreviewDoc] = useState(doc);
+
+  useEffect(() => {
+    if (!onConsole) return undefined;
+    const onMessage = event => {
+      if (event.source !== previewFrameRef.current?.contentWindow) return;
+      if (event.data?.type !== 'kacl:console' || !Array.isArray(event.data.entries)) return;
+      // The browser counts lines from the top of the page; convert to lines in the program.
+      const start = programCode ? previewDoc.indexOf(programCode.replace(/<\/script/gi, '<\\/script')) : -1;
+      const offset = start < 0 ? null : previewDoc.slice(0, start).split('\n').length - 1;
+      const length = programCode?.split('\n').length;
+      const programLine = line => (offset !== null && Number.isInteger(line) && line > offset && line - offset <= length
+        ? line - offset : undefined);
+      const entries = event.data.entries.slice(-200)
+        .filter(entry => CONSOLE_LEVELS.includes(entry?.level) && typeof entry.text === 'string')
+        .map(entry => ({ level: entry.level, text: entry.text.slice(0, 8000), line: programLine(entry.line) }));
+      onConsole(entries, event.data.reset === true);
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [onConsole, previewDoc, programCode]);
 
   useLayoutEffect(() => {
     if (!shaderPaused) setPreviewDoc(doc);
@@ -269,7 +296,12 @@ window.addEventListener('message', async event => {
   useImperativeHandle(ref, () => ({
     openInNewPage() {
       const base = `${window.location.origin}${import.meta.env.BASE_URL}`;
-      const documentWithBase = addToHead(previewDoc, `<base href="${base}">`);
+      const programDocument = addToHead(previewDoc, `<base href="${base}">`);
+      // A blob: page has this site's origin, so the program must stay in a sandboxed frame.
+      const srcdoc = programDocument.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+      const documentWithBase = `<!doctype html><meta charset="utf-8"><title>Preview</title>
+<style>html,body{margin:0;height:100%}iframe{display:block;width:100%;height:100%;border:0}</style>
+<iframe sandbox="allow-scripts" srcdoc="${srcdoc}"></iframe>`;
       let previewUrl;
 
       if (typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
@@ -278,7 +310,9 @@ window.addEventListener('message', async event => {
         previewUrl = `data:text/html;charset=utf-8,${encodeURIComponent(documentWithBase)}`;
       }
 
-      const opened = window.open(previewUrl, '_blank', 'noopener,noreferrer');
+      // Passing "noopener" here makes window.open return null even when it works.
+      const opened = window.open(previewUrl, '_blank');
+      if (opened) opened.opener = null;
       if (!opened) {
         if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
         throw new Error('The browser blocked the preview page. Allow pop-ups and try again.');
@@ -287,6 +321,9 @@ window.addEventListener('message', async event => {
       if (previewUrl.startsWith('blob:')) {
         window.setTimeout(() => URL.revokeObjectURL(previewUrl), 60_000);
       }
+    },
+    runCommand(code) {
+      previewFrameRef.current?.contentWindow?.postMessage({ type: 'kacl:eval', code }, '*');
     },
     isMessageFromPreview(source) {
       return source === previewFrameRef.current?.contentWindow;

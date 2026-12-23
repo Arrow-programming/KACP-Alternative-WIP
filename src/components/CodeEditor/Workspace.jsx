@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import SandboxPreview from '../SandboxPreview';
+import ConsolePanel from './ConsolePanel';
 import { css as cssLang } from '@codemirror/lang-css';
 import { html as htmlLang } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
@@ -69,6 +70,9 @@ export default function Workspace({ type, data }) {
   } = data;
 
   const editorTheme = useEditorTheme();
+  const consoleRef = useRef(null);
+  const codeRef = useRef(null);
+  const handleConsole = useCallback((entries, reset) => consoleRef.current?.push(entries, reset), []);
   const isJsMode = type === 'js';
   const hiddenFileNames = new Set((data.hiddenFileNames ?? []).map(name => name.toLowerCase()));
   const lockedFileNames = new Set((data.lockedFileNames ?? []).map(name => name.toLowerCase()));
@@ -212,6 +216,18 @@ export default function Workspace({ type, data }) {
     () => getExtensionsForFile(activeName, isJsMode),
     [activeName, isJsMode],
   );
+
+  const hasConsole = type !== 'shader';
+  const lintSource = isJsMode || /\.(js|mjs|cjs)$/i.test(activeName ?? '') ? editorValue ?? '' : null;
+
+  function jumpToProblem(line, column) {
+    const view = codeRef.current?.view;
+    if (!view) return;
+    const target = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines));
+    const position = Math.min(target.from + Math.max(column - 1, 0), target.to);
+    view.dispatch({ selection: { anchor: position }, scrollIntoView: true });
+    view.focus();
+  }
 
   function closeFileForms() {
     setAddingFile(false);
@@ -777,6 +793,7 @@ export default function Workspace({ type, data }) {
         )}
 
         <CodeMirror
+          ref={codeRef}
           key={editorKey}
           value={editorValue}
           height={`${canvasHeight}px`}
@@ -849,6 +866,8 @@ export default function Workspace({ type, data }) {
             viewerId={viewerId}
             {...liveCode}
             captureEnabled
+            onConsole={hasConsole ? handleConsole : undefined}
+            programCode={isJsMode ? editedSource : undefined}
             viewportWidth={canvasWidth}
             viewportHeight={canvasHeight}
             shaderBufferOptions={type === 'shader' ? shaderBufferOptions : undefined}
@@ -856,6 +875,8 @@ export default function Workspace({ type, data }) {
           />
         </div>
       </section>
+
+      {hasConsole && <ConsolePanel ref={consoleRef} lintSource={lintSource} onJump={jumpToProblem} onCommand={code => previewRef.current?.runCommand(code)} />}
     </section>
   );
 }

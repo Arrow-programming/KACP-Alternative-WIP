@@ -1764,3 +1764,27 @@
   background-color: var(--surface-hover);
   color: var(--ink);
 }
+
+.console-panel { grid-column: 1 / -1; min-width: 0; }
+.console-bar { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
+.console-tab { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
+.console-tab:hover { background: var(--surface-hover); }
+.console-tab[aria-expanded="true"] { border-bottom-color: var(--primary); font-weight: 700; }
+.console-actions { display: flex; margin-left: auto; }
+.console-badge { display: inline-block; padding: 0 6px; border-radius: 8px; background: rgba(128, 128, 128, .22); font-size: 11px; font-weight: 600; }
+.console-lines { height: 180px; min-height: 80px; max-height: 60vh; overflow: auto; resize: vertical; margin: 0; padding: 0; border-top: 1px solid var(--border); list-style: none; font: 12px/1.5 monospace; }
+.console-lines li { padding: 2px 14px; border-bottom: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; }
+.console-lines li button { width: 100%; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.console-lines li button:hover { text-decoration: underline; }
+.console-lines small { opacity: .65; }
+.console-panel .is-error { background: rgba(220, 38, 38, .14); }
+.console-panel .is-warn { background: rgba(217, 119, 6, .14); }
+.buddy-card { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-top: 1px solid var(--border); font-size: 14px; }
+.buddy-card p { margin: 0 0 6px; }
+.buddy-card small { display: block; margin-bottom: 6px; opacity: .65; overflow-wrap: anywhere; }
+.buddy-face { font-size: 40px; line-height: 1; }
+.buddy-face .buddy-image { width: 64px; height: 64px; object-fit: contain; }
+.buddy-button .buddy-image { width: 18px; height: 18px; object-fit: contain; }
+.console-input { display: block; box-sizing: border-box; width: 100%; padding: 6px 14px; border: 0; border-top: 1px solid var(--border); background: transparent; color: inherit; font: 12px/1.5 monospace; resize: none; }
+.console-lines .is-input { opacity: .7; }
+.console-panel .is-repl-error { background: rgba(220, 38, 38, .14); }
