@@ -82,10 +82,30 @@ export const consoleBridgeScript = `<script>
     clear: () => { queue = []; parent.postMessage({ type: 'kacl:console', reset: true, entries: [] }, '*'); },
   });
   console.groupCollapsed = console.group;
+  const basic = [
+    'Basics:',
+    '  console.log("score", 10)    print values (println also works)',
+    '  console.warn("careful")     print a warning',
+    '  console.error("broken")     print an error',
+    '  Type a variable name to see its value, then press Enter.',
+    '  help("advanced")            more tools',
+  ].join('\\n');
+  const advanced = [
+    'Advanced:',
+    '  console.table([{a: 1}, {a: 2}])            show data as a table',
+    '  console.count("clicks")                    count how often a line runs',
+    '  console.time("t"); console.timeEnd("t")    time some code',
+    '  console.group("name"); console.groupEnd()  indent related messages',
+    '  console.assert(x > 0, "x too small")       complain when a test fails',
+    '  console.clear()                            empty the console',
+    '  draw                                       read a function’s code',
+    '  Shift+Enter adds a line. Up and Down bring back commands.',
+  ].join('\\n');
+  window.help = topic => add('info', [topic === 'advanced' ? advanced : basic]);
   // Commands typed in the editor run here, inside the sandbox, never on the site itself.
   window.addEventListener('message', event => {
     if (event.source !== parent || event.data?.type !== 'kacl:eval' || typeof event.data.code !== 'string') return;
-    const code = event.data.code;
+    const code = event.data.code.trim() === 'help' ? 'help()' : event.data.code;
     add('input', ['> ' + code]);
     try {
       if (/^\\s*(let|const|class)\\b/.test(code)) {
@@ -105,5 +125,13 @@ export const consoleBridgeScript = `<script>
   window.addEventListener('error', event => { if (event.message) add('error', [event.message], event.filename === 'about:srcdoc' ? event.lineno : undefined); });
   window.addEventListener('unhandledrejection', event => add('error', ['Unhandled rejection:', event.reason]));
   parent.postMessage({ type: 'kacl:console', reset: true, entries: [] }, '*');
+  add('info', ['Welcome to the console! Type help() for the basics or help("advanced") for more.']);
+  // Processing.js draws println on top of the canvas; send it here instead.
+  const hookProcessing = () => {
+    if (!window.Processing) return;
+    window.Processing.logger = { log: message => console.log(message), clear: () => console.clear() };
+    document.removeEventListener('load', hookProcessing, true);
+  };
+  document.addEventListener('load', hookProcessing, true);
 })();
 </script>`;

@@ -296,7 +296,7 @@ window.addEventListener('message', async event => {
   useImperativeHandle(ref, () => ({
     openInNewPage() {
       const base = `${window.location.origin}${import.meta.env.BASE_URL}`;
-      const programDocument = addToHead(previewDoc, `<base href="${base}">`);
+      const programDocument = addToHead(previewDoc.replace(consoleBridgeScript, ''), `<base href="${base}">`);
       // A blob: page has this site's origin, so the program must stay in a sandboxed frame.
       const srcdoc = programDocument.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
       const documentWithBase = `<!doctype html><meta charset="utf-8"><title>Preview</title>

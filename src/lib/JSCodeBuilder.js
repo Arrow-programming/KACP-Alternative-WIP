@@ -147,6 +147,7 @@ export default function buildJs(width, height, title, baseCode) {
         }`;
     } else {
         codeWithBackend = `(() => {
+            window.println = (...values) => console.log(...values);
             const originalCreateCanvas = p5.prototype.createCanvas;
             let configuredCanvas = false;
             p5.prototype.createCanvas = function (...args) {
