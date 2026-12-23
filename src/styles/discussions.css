@@ -49,6 +49,10 @@
   box-shadow: 0 0 28px var(--shadow);
 }
 
+.focused-comment{
+  border: 2px solid var(--primary);
+}
+
 .comment-header {
   display: flex;
   align-items: center;

@@ -59,11 +59,26 @@ export default function CommentThread({
   onEditCancel,
   onTogglePin,
   userInfoCache,
+  focusId,
+  onFocusedLoaded,
 }) {
   const profile = getProfile(comment.profiles);
   const vote = comment.project_comment_votes?.[0]?.value ?? 0;
   const voteCount = comment.upvotes - comment.downvotes;
-  const [repliesExpanded, setRepliesExpanded] = useState(true);
+
+  const focused = comment.id == focusId;
+
+  let expand = false;
+  for(let i = 0; i < comment.replies.length; i++){
+    if(focusId == comment.replies[i].id){
+      expand = true;
+    }
+  }
+  if(focused){
+    expand = true;
+  }
+
+  const [repliesExpanded, setRepliesExpanded] = useState(expand);
   const showReplies = repliesExpanded || replyToId === comment.id;
 
   return (
@@ -76,6 +91,8 @@ export default function CommentThread({
         profile={profile}
         comment={comment}
         userInfoCache={userInfoCache}
+        focused={focused}
+        onFocusedLoaded={onFocusedLoaded}
         edit={{
           onEdit,
           showEdit: comment.author_id === currentUserId,
@@ -144,6 +161,8 @@ export default function CommentThread({
               onEditCancel={onEditCancel}
               onTogglePin={onTogglePin}
               userInfoCache={userInfoCache}
+              focusId={focusId}
+              onFocusedLoaded={onFocusedLoaded}
             />
           ))}
           {replyToId === comment.id && (

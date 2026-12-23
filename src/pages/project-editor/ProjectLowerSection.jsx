@@ -6,6 +6,13 @@ import Guidelines from '../../components/Guidelines';
 import { supabase } from '../../lib/supabase';
 import SubscribeButton from '../profile/buttons/SubscribeButton';
 
+function getFocusedCommentId(){
+  const params = new URLSearchParams(location.href.split("?")[1] || "");
+  const cmt = params.get("comment");
+  
+  return cmt;
+}
+
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
@@ -28,6 +35,17 @@ const projectTabs = [
   { id: 'spin-offs', label: 'Spin-offs' },
   { id: 'guidelines', label: 'Guidelines' },
 ];
+
+let focused = false;
+const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
+  if(focused == commentId) return;
+  commentDOM.scrollIntoView({
+    behavior: "smooth",
+    block: "center",
+  });
+  setHighlighted(true);
+  focused = commentId;
+}
 
 // @copilot
 // theres no way i would be doin this manually -_-
@@ -115,6 +133,8 @@ export default function ProjectLowerSection({
     setSubscribedAuthorId,
   }={},
 }) {
+  const focusId = getFocusedCommentId();
+
   return (
   <section className="project-lower-section">
     {isPublished && (
@@ -270,6 +290,8 @@ export default function ProjectLowerSection({
                     onEditCancel={cancelCommentEdit}
                     onTogglePin={toggleCommentPin}
                     userInfoCache={userInfoCache}
+                    focusId={focusId}
+                    onFocusedLoaded={onFocusedLoaded}
                   />
                 ))}
               </div>)}

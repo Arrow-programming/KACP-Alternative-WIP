@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { supabase } from "../lib/supabase";
 import { contentId, contentRequest } from '../lib/content-api';
+import { useEffect, useRef } from "react";
 
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
@@ -85,6 +86,8 @@ export default function Comment({
   userInfoCache,
   comment,
   isForm,
+  focused,
+  onFocusedLoaded,
   form: { formPrompt, formAriaLabel, formId, formPlaceholder, onSubmit, onCancel, onTextChange, text, submitting } = {},
   edit: { onEdit, showEdit, onEditSubmit, onEditTextChange, onEditCancel, submittingEdit, editingCommentId, editingCommentText } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
@@ -92,6 +95,15 @@ export default function Comment({
   vote: { onVote, vote, pendingVoteId, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
+  useEffect(() => {
+    if(focused && itemRef.current){
+      // 0ms timeout to queue the operation until rendering finishes
+      requestAnimationFrame(() => {
+        onFocusedLoaded(itemRef.current, comment.id, setHighlighted);
+      });
+    }
+  }, []);
+
   const [pinMenuOpen, setPinMenuOpen] = useState(false);
   
   // Updating `updateTrigger` forces the author info to update.
@@ -99,6 +111,10 @@ export default function Comment({
   // rerender the entire discussion forums, which is super undesirable.
   const [updateTrigger, setUpdateTrigger] = useState(0);
   const forceUpdate = () => setUpdateTrigger(val => val + 1);
+
+  const itemRef = useRef(null);
+
+  const [highlighted, setHighlighted] = useState(false);
 
   function loadData() {
     if (!(comment.author_id in userInfoCache)) {
@@ -138,7 +154,7 @@ export default function Comment({
   }
 
   return (
-    <div className="comment">
+    <div className={highlighted ? "focused-comment comment" : "comment"} ref={itemRef}>
       <div className="comment-author-info-wrapper">
         <div className="comment-author-info">
           { void updateTrigger /* This is why updateTrigger forces an update */ }
