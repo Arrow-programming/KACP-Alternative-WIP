@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: src/lib/projectFiles.js</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: src/lib/projectFiles.js</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * Multi-file HTML projects: naming, parsing and bundling into one preview page.
+ * @module lib/projectFiles
+ */
+export const DEFAULT_HTML_FILES = [
+  {
+    name: 'index.html',
+    content: `&lt;!doctype html>
+&lt;html>
+&lt;head>
+  &lt;meta charset="utf-8">
+  &lt;title>My Project&lt;/title>
+  &lt;link rel="stylesheet" href="style.css">
+&lt;/head>
+&lt;body>
+  &lt;h1>Hello!&lt;/h1>
+  &lt;p id="status">Edit files across tabs or click + to add more.&lt;/p>
+  &lt;script src="script.js">&lt;/script>
+&lt;/body>
+&lt;/html>`,
+  },
+  {
+    name: 'style.css',
+    content: `body {
+  font-family: system-ui, sans-serif;
+  padding: 20px;
+}
+
+h1 {
+  color: tomato;
+}
+`,
+  },
+  {
+    name: 'script.js',
+    content: `// Try adding a notes.txt file with the + button
+// and reading it with fetch('notes.txt')!
+console.log('Hello from script.js!');
+`,
+  },
+];
+
+const MIME_BY_EXT = {
+  html: 'text/html',
+  htm: 'text/html',
+  css: 'text/css',
+  js: 'text/javascript',
+  mjs: 'text/javascript',
+  cjs: 'text/javascript',
+  json: 'application/json',
+  svg: 'image/svg+xml',
+  xml: 'application/xml',
+  md: 'text/markdown',
+  csv: 'text/csv',
+  txt: 'text/plain',
+};
+
+const LABEL_BY_EXT = {
+  html: 'HTML',
+  htm: 'HTML',
+  css: 'CSS',
+  js: 'JS',
+  mjs: 'JS',
+  cjs: 'JS',
+  json: 'JSON',
+  glsl: 'GLSL',
+  svg: 'SVG',
+  xml: 'XML',
+  md: 'MD',
+  csv: 'CSV',
+  txt: 'TXT',
+};
+
+const INVALID_CHARS_RE = /[&lt;>:"|?*]/;
+
+/**
+ * @param {string} text
+ * @returns {boolean}
+ */
+function hasControlChars(text) {
+  for (let i = 0; i &lt; text.length; i += 1) {
+    if (text.charCodeAt(i) &lt; 32) return true;
+  }
+  return false;
+}
+
+/**
+ * @param {string} name
+ * @returns {string} Lowercase extension, or '' (also for dotfiles).
+ */
+export function getFileExtension(name) {
+  const base = String(name ?? '').split('/').pop() ?? '';
+  const dotIndex = base.lastIndexOf('.');
+  if (dotIndex &lt;= 0 || dotIndex === base.length - 1) return '';
+  return base.slice(dotIndex + 1).toLowerCase();
+}
+
+/**
+ * @param {string} name
+ * @returns {boolean}
+ */
+export function isHtmlFile(name) {
+  const ext = getFileExtension(name);
+  return ext === 'html' || ext === 'htm';
+}
+
+/**
+ * @param {string} name
+ * @returns {boolean}
+ */
+export function isCssFile(name) {
+  return getFileExtension(name) === 'css';
+}
+
+/**
+ * @param {string} name
+ * @returns {boolean} True for js, mjs and cjs.
+ */
+export function isJsFile(name) {
+  const ext = getFileExtension(name);
+  return ext === 'js' || ext === 'mjs' || ext === 'cjs';
+}
+
+/**
+ * @param {string} name
+ * @returns {string} Defaults to `text/plain`.
+ */
+export function getMimeType(name) {
+  return MIME_BY_EXT[getFileExtension(name)] ?? 'text/plain';
+}
+
+/**
+ * @param {string} name
+ * @returns {string} Short label, defaulting to `FILE`.
+ */
+export function getFileKindLabel(name) {
+  return LABEL_BY_EXT[getFileExtension(name)] ?? 'FILE';
+}
+
+/**
+ * @param {string} name
+ * @returns {string} Starting text for a new file of this type.
+ */
+export function getStarterContent(name) {
+  const ext = getFileExtension(name);
+  if (ext === 'html' || ext === 'htm') {
+    const title = name.split('/').pop().replace(/\.[^.]+$/, '') || 'Page';
+    return `&lt;!doctype html>
+&lt;html>
+&lt;head>
+  &lt;meta charset="utf-8">
+  &lt;title>${title}&lt;/title>
+&lt;/head>
+&lt;body>
+  &lt;h1>${title}&lt;/h1>
+  &lt;p>&lt;a href="index.html">Back to home&lt;/a>&lt;/p>
+&lt;/body>
+&lt;/html>
+`;
+  }
+  if (ext === 'css') return `/* Styles for ${name} */\n`;
+  if (ext === 'js' || ext === 'mjs' || ext === 'cjs') return `// Script for ${name}\n`;
+  if (ext === 'json') return `{\n  \n}\n`;
+  if (ext === 'svg') {
+    return `&lt;svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">\n  &lt;circle cx="50" cy="50" r="40" fill="#2A835F" />\n&lt;/svg>\n`;
+  }
+  if (ext === 'md') return `# ${name.split('/').pop()}\n`;
+  return '';
+}
+
+/**
+ * Cleans and validates a file path typed by the user.
+ * @param {string} rawName
+ * @returns {Object} `ok` with either `name` or `error`.
+ */
+export function normalizeFileName(rawName) {
+  if (typeof rawName !== 'string') {
+    return { ok: false, error: 'Enter a valid file name.' };
+  }
+
+  let cleaned = rawName.trim().replace(/\\/g, '/');
+  cleaned = cleaned.replace(/\/+/g, '/');
+  while (cleaned.startsWith('./')) cleaned = cleaned.slice(2);
+  cleaned = cleaned.replace(/^\/+/, '');
+
+  if (!cleaned) {
+    return { ok: false, error: 'File name cannot be empty.' };
+  }
+  if (cleaned.endsWith('/')) {
+    return { ok: false, error: 'Include a file name after the folder path (e.g. css/style.css).' };
+  }
+  if (cleaned.length > 100) {
+    return { ok: false, error: 'File name must be 100 characters or fewer.' };
+  }
+  if (INVALID_CHARS_RE.test(cleaned) || hasControlChars(cleaned)) {
+    return { ok: false, error: 'File name contains invalid characters.' };
+  }
+
+  const segments = cleaned.split('/');
+  for (const segment of segments) {
+    if (!segment || segment === '.' || segment === '..') {
+      return { ok: false, error: 'Relative segments like ".." or "." are not allowed.' };
+    }
+    if (segment !== segment.trim()) {
+      return { ok: false, error: 'Folder and file names cannot start or end with spaces.' };
+    }
+  }
+
+  return { ok: true, name: segments.join('/') };
+}
+
+/**
+ * Entry file first, then alphabetical. Returns a copy.
+ * @param {Object[]} files
+ * @param {string} [entryName]
+ * @returns {Object[]}
+ */
+export function sortFilesForTabs(files, entryName = 'index.html') {
+  const entryLower = entryName.toLowerCase();
+  return [...files].sort((a, b) => {
+    const aIsEntry = a.name.toLowerCase() === entryLower;
+    const bIsEntry = b.name.toLowerCase() === entryLower;
+    if (aIsEntry &amp;&amp; !bIsEntry) return -1;
+    if (!aIsEntry &amp;&amp; bIsEntry) return 1;
+    return a.name.toLowerCase().localeCompare(b.name.toLowerCase());
+  });
+}
+
+/**
+ * Resolves a reference from one project file to another.
+ * @param {string} fromFile
+ * @param {string} rawRef
+ * @returns {?string} Null for external links, anchors, or paths above the root.
+ */
+export function resolveRelativePath(fromFile, rawRef) {
+  if (typeof rawRef !== 'string') return null;
+  let ref = rawRef.trim();
+  if (!ref) return null;
+  if (
+    ref.startsWith('#') ||
+    /^(?:[a-z][a-z0-9+.-]*:)?\/\//i.test(ref) ||
+    /^(?:data|blob|mailto|tel|javascript|about):/i.test(ref)
+  ) {
+    return null;
+  }
+
+  const queryIndex = ref.indexOf('?');
+  if (queryIndex !== -1) ref = ref.slice(0, queryIndex);
+  const hashIndex = ref.indexOf('#');
+  if (hashIndex !== -1) ref = ref.slice(0, hashIndex);
+  if (!ref) return null;
+
+  try {
+    ref = decodeURIComponent(ref);
+  } catch {
+    // Keep raw path if percent-encoding is malformed
+  }
+
+  ref = ref.replace(/\\/g, '/');
+  const isRootRelative = ref.startsWith('/');
+  const baseParts = isRootRelative
+    ? []
+    : String(fromFile ?? '').split('/').slice(0, -1).filter(Boolean);
+  const refParts = ref.split('/');
+
+  const stack = [...baseParts];
+  for (const part of refParts) {
+    if (!part || part === '.') continue;
+    if (part === '..') {
+      if (stack.length === 0) return null;
+      stack.pop();
+    } else {
+      stack.push(part);
+    }
+  }
+
+  return stack.length > 0 ? stack.join('/') : null;
+}
+
+/**
+ * Reads any saved format (multi-file, single, or separate html/css/js).
+ * Falls back to the starter files.
+ * @param {?Object} code
+ * @returns {Object} `entry` and `files`.
+ */
+export function parseHtmlProjectFiles(code) {
+  if (code?.format === 'multifile' &amp;&amp; Array.isArray(code.files) &amp;&amp; code.files.length > 0) {
+    const seen = new Set();
+    const files = [];
+    for (const item of code.files) {
+      if (!item || typeof item.name !== 'string' || typeof item.content !== 'string') continue;
+      const normalized = normalizeFileName(item.name);
+      if (!normalized.ok) continue;
+      const key = normalized.name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      files.push({ name: normalized.name, content: item.content });
+    }
+    if (files.length > 0) {
+      const requestedEntry = typeof code.entry === 'string' ? code.entry.toLowerCase() : 'index.html';
+      const entryFile =
+        files.find(file => file.name.toLowerCase() === requestedEntry) ||
+        files.find(file => isHtmlFile(file.name)) ||
+        files[0];
+      return {
+        entry: entryFile.name,
+        files: sortFilesForTabs(files, entryFile.name),
+      };
+    }
+  }
+
+  if (code?.format === 'single' &amp;&amp; typeof code.source === 'string') {
+    return {
+      entry: 'index.html',
+      files: [{ name: 'index.html', content: code.source }],
+    };
+  }
+
+  if (code &amp;&amp; (typeof code.html === 'string' || typeof code.css === 'string' || typeof code.js === 'string')) {
+    const htmlBody = code.html ?? '';
+    const cssText = code.css ?? '';
+    const jsText = code.js ?? '';
+    const files = [];
+    const hasCss = cssText.trim().length > 0;
+    const hasJs = jsText.trim().length > 0;
+
+    const indexContent = /&lt;html\b/i.test(htmlBody)
+      ? htmlBody
+      : `&lt;!doctype html>
+&lt;html>
+&lt;head>
+  &lt;meta charset="utf-8">
+  ${hasCss ? '&lt;link rel="stylesheet" href="style.css">' : ''}
+&lt;/head>
+&lt;body>
+  ${htmlBody}
+  ${hasJs ? '&lt;script src="script.js">&lt;/script>' : ''}
+&lt;/body>
+&lt;/html>`;
+
+    files.push({ name: 'index.html', content: indexContent });
+    if (hasCss) files.push({ name: 'style.css', content: cssText });
+    if (hasJs) files.push({ name: 'script.js', content: jsText });
+
+    return { entry: 'index.html', files };
+  }
+
+  return {
+    entry: 'index.html',
+    files: DEFAULT_HTML_FILES.map(file => ({ ...file })),
+  };
+}
+
+/**
+ * @param {string} text
+ * @returns {string}
+ */
+function toBase64Utf8(text) {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i &lt; bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+/**
+ * @param {Object} file
+ * @returns {string}
+ */
+function toDataUrl(file) {
+  const mime = getMimeType(file.name);
+  if (mime === 'image/svg+xml' || mime.startsWith('text/') || mime === 'application/json' || mime === 'application/xml') {
+    return `data:${mime};charset=utf-8,${encodeURIComponent(file.content)}`;
+  }
+  return `data:${mime};base64,${toBase64Utf8(file.content)}`;
+}
+
+/**
+ * Stops code from closing its script tag early.
+ * @param {string} source
+ * @returns {string}
+ */
+function escapeInlineScript(source) {
+  return String(source ?? '').replace(/&lt;\/script/gi, '&lt;\\/script');
+}
+
+/**
+ * Lookup by exact name, then ignoring case.
+ * @param {Object[]} files
+ * @returns {Object}
+ */
+function createFileMap(files) {
+  const exact = new Map();
+  const lower = new Map();
+  for (const file of files) {
+    exact.set(file.name, file);
+    lower.set(file.name.toLowerCase(), file);
+  }
+  return {
+    get(path) {
+      if (!path) return null;
+      return exact.get(path) ?? lower.get(path.toLowerCase()) ?? null;
+    },
+  };
+}
+
+/**
+ * Inlines local `@import` and `url()` references.
+ * @param {string} cssText
+ * @param {string} fromFile
+ * @param {Object} fileMap
+ * @param {Set&lt;string>} [visited] Prevents import loops.
+ * @returns {string}
+ */
+function inlineCss(cssText, fromFile, fileMap, visited = new Set()) {
+  if (visited.has(fromFile.toLowerCase())) return cssText;
+  const nextVisited = new Set(visited);
+  nextVisited.add(fromFile.toLowerCase());
+
+  // Inline @import rules targeting files in the mini folder
+  const importRegex = /@import\s+(?:url\(\s*(['"]?)([^'")]+)\1\s*\)|(['"])([^'"]+)\3)\s*([^;]*);/gi;
+  let result = cssText.replace(importRegex, (match, _q1, urlArg, _q2, strArg, media) => {
+    const rawRef = urlArg ?? strArg;
+    const resolved = resolveRelativePath(fromFile, rawRef);
+    const target = fileMap.get(resolved);
+    if (!target || !isCssFile(target.name)) return match;
+    const inlined = inlineCss(target.content, target.name, fileMap, nextVisited);
+    const mediaQuery = (media ?? '').trim();
+    return mediaQuery ? `@media ${mediaQuery} {\n${inlined}\n}` : inlined;
+  });
+
+  // Rewrite url(...) references targeting files in the mini folder
+  const urlRegex = /url\(\s*(['"]?)([^'")]+)\1\s*\)/gi;
+  result = result.replace(urlRegex, (match, _q, rawRef) => {
+    const resolved = resolveRelativePath(fromFile, rawRef);
+    const target = fileMap.get(resolved);
+    if (!target) return match;
+    return `url("${toDataUrl(target)}")`;
+  });
+
+  return result;
+}
+
+/**
+ * Replaces local imports with data URLs.
+ * @param {string} jsText
+ * @param {string} fromFile
+ * @param {Object} fileMap
+ * @param {Set&lt;string>} [visited] Prevents import loops.
+ * @returns {string}
+ */
+function rewriteModuleImports(jsText, fromFile, fileMap, visited = new Set()) {
+  if (visited.has(fromFile.toLowerCase())) return jsText;
+  const nextVisited = new Set(visited);
+  nextVisited.add(fromFile.toLowerCase());
+
+  const makeModuleUrl = (rawRef) => {
+    const resolved = resolveRelativePath(fromFile, rawRef);
+    const target = fileMap.get(resolved);
+    if (!target || !isJsFile(target.name)) return null;
+    const transformed = rewriteModuleImports(target.content, target.name, fileMap, nextVisited);
+    return `data:text/javascript;base64,${toBase64Utf8(transformed)}`;
+  };
+
+  let output = jsText.replace(
+    /(\b(?:import|export)\b[^;'"]*?\bfrom\s*)(['"])([^'"]+)\2/g,
+    (match, prefix, quote, rawRef) => {
+      const url = makeModuleUrl(rawRef);
+      return url ? `${prefix}${quote}${url}${quote}` : match;
+    },
+  );
+
+  output = output.replace(
+    /(\bimport\s+)(['"])([^'"]+)\2/g,
+    (match, prefix, quote, rawRef) => {
+      const url = makeModuleUrl(rawRef);
+      return url ? `${prefix}${quote}${url}${quote}` : match;
+    },
+  );
+
+  output = output.replace(
+    /(\bimport\s*\(\s*)(['"])([^'"]+)\2(\s*\))/g,
+    (match, prefix, quote, rawRef, suffix) => {
+      const url = makeModuleUrl(rawRef);
+      return url ? `${prefix}${quote}${url}${quote}${suffix}` : match;
+    },
+  );
+
+  return output;
+}
+
+/**
+ * Script that lets the preview fetch, XHR and link to project files.
+ * @param {Object[]} files
+ * @param {string} currentFile
+ * @returns {string} JavaScript source.
+ */
+function buildVirtualFsScript(files, currentFile) {
+  const vfs = {};
+  for (const file of files) {
+    vfs[file.name] = {
+      name: file.name,
+      content: file.content,
+      mime: getMimeType(file.name),
+      isHtml: isHtmlFile(file.name),
+    };
+  }
+  const serializedVfs = JSON.stringify(vfs).replace(/&lt;/g, '\\u003c');
+  const serializedCurrent = JSON.stringify(currentFile).replace(/&lt;/g, '\\u003c');
+
+  return `(function () {
+  var __vfs = ${serializedVfs};
+  var __currentFile = ${serializedCurrent};
+  var __lowerMap = {};
+  Object.keys(__vfs).forEach(function (k) { __lowerMap[k.toLowerCase()] = k; });
+
+  function __resolveVirtual(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return null;
+    var ref = rawUrl.trim();
+    if (!ref || ref.charAt(0) === '#') return null;
+    if (/^(?:data|blob|mailto|tel|javascript|about):/i.test(ref)) return null;
+
+    var forceRoot = false;
+    if (/^(?:[a-z][a-z0-9+.-]*:)?\\/\\//i.test(ref)) {
+      try {
+        var parsed = new URL(ref, document.baseURI);
+        var base = new URL(document.baseURI);
+        if (parsed.origin !== base.origin) return null;
+        var baseDir = base.pathname.replace(/[^/]*$/, '');
+        var rel = parsed.pathname;
+        if (baseDir &amp;&amp; rel.indexOf(baseDir) === 0) rel = rel.slice(baseDir.length);
+        else rel = rel.replace(/^\\/+/, '');
+        ref = rel;
+        forceRoot = true;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    var q = ref.indexOf('?');
+    if (q !== -1) ref = ref.slice(0, q);
+    var h = ref.indexOf('#');
+    if (h !== -1) ref = ref.slice(0, h);
+    if (!ref) return null;
+    try { ref = decodeURIComponent(ref); } catch (e) {}
+
+    var isRoot = forceRoot || ref.charAt(0) === '/';
+    var stack = isRoot ? [] : __currentFile.split('/').slice(0, -1).filter(Boolean);
+    var parts = ref.split('/');
+    for (var i = 0; i &lt; parts.length; i++) {
+      var p = parts[i];
+      if (!p || p === '.') continue;
+      if (p === '..') {
+        if (!stack.length) return null;
+        stack.pop();
+      } else {
+        stack.push(p);
+      }
+    }
+    var key = stack.join('/');
+    if (__vfs[key]) return __vfs[key];
+    var lowerKey = __lowerMap[key.toLowerCase()];
+    return lowerKey ? __vfs[lowerKey] : null;
+  }
+
+  if (typeof window.fetch === 'function') {
+    var __origFetch = window.fetch.bind(window);
+    window.fetch = function (input, init) {
+      var rawUrl = typeof input === 'string'
+        ? input
+        : (input &amp;&amp; typeof input.href === 'string' ? input.href : (input &amp;&amp; typeof input.url === 'string' ? input.url : ''));
+      var entry = __resolveVirtual(rawUrl);
+      if (entry) {
+        return Promise.resolve(new Response(entry.content, {
+          status: 200,
+          statusText: 'OK',
+          headers: { 'Content-Type': entry.mime + ';charset=utf-8' }
+        }));
+      }
+      return __origFetch(input, init);
+    };
+  }
+
+  if (typeof window.XMLHttpRequest === 'function') {
+    var __origOpen = window.XMLHttpRequest.prototype.open;
+    var __origSend = window.XMLHttpRequest.prototype.send;
+    var __origGetHeader = window.XMLHttpRequest.prototype.getResponseHeader;
+
+    window.XMLHttpRequest.prototype.open = function (method, url, async) {
+      var entry = __resolveVirtual(typeof url === 'string' ? url : String(url || ''));
+      if (entry) {
+        this.__kaclVirtual = { entry: entry, async: async !== false };
+        return;
+      }
+      this.__kaclVirtual = null;
+      return __origOpen.apply(this, arguments);
+    };
+
+    window.XMLHttpRequest.prototype.getResponseHeader = function (name) {
+      if (this.__kaclVirtual &amp;&amp; name &amp;&amp; name.toLowerCase() === 'content-type') {
+        return this.__kaclVirtual.entry.mime + ';charset=utf-8';
+      }
+      return __origGetHeader.apply(this, arguments);
+    };
+
+    window.XMLHttpRequest.prototype.send = function () {
+      if (!this.__kaclVirtual) return __origSend.apply(this, arguments);
+      var xhr = this;
+      var entry = xhr.__kaclVirtual.entry;
+      var finish = function () {
+        var responseValue = entry.content;
+        if (xhr.responseType === 'json') {
+          try { responseValue = JSON.parse(entry.content); } catch (e) { responseValue = null; }
+        }
+        try {
+          Object.defineProperty(xhr, 'readyState', { value: 4, configurable: true });
+          Object.defineProperty(xhr, 'status', { value: 200, configurable: true });
+          Object.defineProperty(xhr, 'statusText', { value: 'OK', configurable: true });
+          Object.defineProperty(xhr, 'responseText', { value: entry.content, configurable: true });
+          Object.defineProperty(xhr, 'response', { value: responseValue, configurable: true });
+          Object.defineProperty(xhr, 'responseURL', { value: entry.name, configurable: true });
+        } catch (e) {}
+        if (typeof xhr.onreadystatechange === 'function') xhr.onreadystatechange();
+        xhr.dispatchEvent(new Event('readystatechange'));
+        if (typeof xhr.onload === 'function') xhr.onload();
+        xhr.dispatchEvent(new Event('load'));
+        if (typeof xhr.onloadend === 'function') xhr.onloadend();
+        xhr.dispatchEvent(new Event('loadend'));
+      };
+      if (xhr.__kaclVirtual.async) setTimeout(finish, 0);
+      else finish();
+    };
+  }
+
+  document.addEventListener('click', function (event) {
+    if (event.defaultPrevented || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    var link = event.target &amp;&amp; event.target.closest ? event.target.closest('a[href]') : null;
+    if (!link) return;
+    if (link.hasAttribute('download')) return;
+    var target = link.getAttribute('target');
+    if (target &amp;&amp; target !== '_self') return;
+    var entry = __resolveVirtual(link.getAttribute('href'));
+    if (entry &amp;&amp; entry.isHtml &amp;&amp; window.parent &amp;&amp; window.parent !== window) {
+      event.preventDefault();
+      window.parent.postMessage({ type: 'kacl:navigate-file', file: entry.name }, '*');
+    }
+  });
+})();`;
+}
+
+/**
+ * Inlines a page's local styles, scripts, media and frames. Without DOMParser the
+ * page is returned unchanged.
+ * @param {Object} htmlFile
+ * @param {Object[]} files
+ * @param {Object} fileMap
+ * @param {Set&lt;string>} [visitedHtml] Prevents frame loops.
+ * @returns {string}
+ */
+function bundleHtmlDocument(htmlFile, files, fileMap, visitedHtml = new Set()) {
+  const htmlName = htmlFile.name;
+  const htmlKey = htmlName.toLowerCase();
+  if (visitedHtml.has(htmlKey)) return htmlFile.content;
+  const nextVisitedHtml = new Set(visitedHtml);
+  nextVisitedHtml.add(htmlKey);
+
+  if (typeof DOMParser === 'undefined') {
+    return htmlFile.content;
+  }
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(htmlFile.content, 'text/html');
+
+  // 1. Inline &lt;style> @import and url(...)
+  for (const styleEl of Array.from(doc.querySelectorAll('style'))) {
+    styleEl.textContent = inlineCss(styleEl.textContent ?? '', htmlName, fileMap);
+  }
+
+  // 2. Replace &lt;link rel="stylesheet" href="..."> and local icons
+  for (const linkEl of Array.from(doc.querySelectorAll('link[href]'))) {
+    const href = linkEl.getAttribute('href');
+    const resolved = resolveRelativePath(htmlName, href);
+    const target = fileMap.get(resolved);
+    if (!target) continue;
+
+    const rel = (linkEl.getAttribute('rel') ?? '').toLowerCase().split(/\s+/);
+    if (rel.includes('stylesheet')) {
+      const styleEl = doc.createElement('style');
+      styleEl.setAttribute('data-virtual-file', target.name);
+      styleEl.textContent = inlineCss(target.content, target.name, fileMap);
+      linkEl.replaceWith(styleEl);
+    } else if (rel.includes('icon')) {
+      linkEl.setAttribute('href', toDataUrl(target));
+    }
+  }
+
+  // 3. Rewrite local media/data elements
+  for (const el of Array.from(doc.querySelectorAll('img[src], source[src], embed[src]'))) {
+    const resolved = resolveRelativePath(htmlName, el.getAttribute('src'));
+    const target = fileMap.get(resolved);
+    if (target) el.setAttribute('src', toDataUrl(target));
+  }
+  for (const el of Array.from(doc.querySelectorAll('object[data]'))) {
+    const resolved = resolveRelativePath(htmlName, el.getAttribute('data'));
+    const target = fileMap.get(resolved);
+    if (target) el.setAttribute('data', toDataUrl(target));
+  }
+  for (const el of Array.from(doc.querySelectorAll('iframe[src]'))) {
+    const resolved = resolveRelativePath(htmlName, el.getAttribute('src'));
+    const target = fileMap.get(resolved);
+    if (!target) continue;
+    if (isHtmlFile(target.name)) {
+      el.setAttribute('srcdoc', bundleHtmlDocument(target, files, fileMap, nextVisitedHtml));
+      el.removeAttribute('src');
+    } else {
+      el.setAttribute('src', toDataUrl(target));
+    }
+  }
+
+  // 4. Inline &lt;script src="..."> and rewrite module imports
+  const deferredToBody = [];
+  for (const scriptEl of Array.from(doc.querySelectorAll('script'))) {
+    const typeAttr = (scriptEl.getAttribute('type') ?? '').trim().toLowerCase();
+    const isModule = typeAttr === 'module';
+    const src = scriptEl.getAttribute('src');
+
+    if (src) {
+      const resolved = resolveRelativePath(htmlName, src);
+      const target = fileMap.get(resolved);
+      if (!target) continue;
+
+      const isDeferred = scriptEl.hasAttribute('defer') &amp;&amp; !isModule;
+      const code = isModule
+        ? rewriteModuleImports(target.content, target.name, fileMap)
+        : target.content;
+
+      const replacement = doc.createElement('script');
+      for (const attr of Array.from(scriptEl.attributes)) {
+        if (attr.name === 'src' || attr.name === 'defer' || attr.name === 'async' || attr.name === 'integrity' || attr.name === 'crossorigin') {
+          continue;
+        }
+        replacement.setAttribute(attr.name, attr.value);
+      }
+      replacement.setAttribute('data-virtual-file', target.name);
+      replacement.textContent = escapeInlineScript(code);
+
+      if (isDeferred) {
+        scriptEl.remove();
+        deferredToBody.push(replacement);
+      } else {
+        scriptEl.replaceWith(replacement);
+      }
+    } else if (isModule) {
+      const transformed = rewriteModuleImports(scriptEl.textContent ?? '', htmlName, fileMap);
+      scriptEl.textContent = escapeInlineScript(transformed);
+    }
+  }
+
+  for (const deferredScript of deferredToBody) {
+    doc.body.appendChild(deferredScript);
+  }
+
+  // 5. Inject virtual filesystem helper at the very top of &lt;head>
+  const vfsScript = doc.createElement('script');
+  vfsScript.setAttribute('data-virtual-fs', 'true');
+  vfsScript.textContent = buildVirtualFsScript(files, htmlName);
+  doc.head.prepend(vfsScript);
+
+  const hasDoctype = /^\s*&lt;!doctype\b/i.test(htmlFile.content);
+  const serialized = doc.documentElement.outerHTML;
+  return hasDoctype ? `&lt;!doctype html>\n${serialized}` : `&lt;!doctype html>\n${serialized}`;
+}
+
+/**
+ * Builds the preview document. A non-HTML entry is shown as plain text.
+ * @param {Object[]} files
+ * @param {string} [entryName]
+ * @returns {string} HTML.
+ */
+export function bundleProjectFiles(files, entryName = 'index.html') {
+  if (!Array.isArray(files) || files.length === 0) {
+    return '&lt;!doctype html>&lt;html>&lt;head>&lt;/head>&lt;body>&lt;/body>&lt;/html>';
+  }
+  const fileMap = createFileMap(files);
+  const entryFile =
+    fileMap.get(entryName) ||
+    files.find(file => isHtmlFile(file.name)) ||
+    files[0];
+
+  if (!isHtmlFile(entryFile.name)) {
+    const escaped = entryFile.content
+      .replace(/&amp;/g, '&amp;amp;')
+      .replace(/&lt;/g, '&amp;lt;')
+      .replace(/>/g, '&amp;gt;');
+    return `&lt;!doctype html>&lt;html>&lt;head>&lt;meta charset="utf-8">&lt;style>body{font-family:monospace;padding:16px;white-space:pre-wrap;}&lt;/style>&lt;/head>&lt;body>${escaped}&lt;/body>&lt;/html>`;
+  }
+
+  return bundleHtmlDocument(entryFile, files, fileMap);
+}
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-App.html">App</a></li><li><a href="module-components_AudioCredits.html">components/AudioCredits</a></li><li><a href="module-components_CloverLoading.html">components/CloverLoading</a></li><li><a href="module-components_CodeEditor_ActionBar.html">components/CodeEditor/ActionBar</a></li><li><a href="module-components_CodeEditor_CollabButton.html">components/CodeEditor/CollabButton</a></li><li><a href="module-components_CodeEditor_ConsolePanel.html">components/CodeEditor/ConsolePanel</a></li><li><a href="module-components_CodeEditor_FullscreenButton.html">components/CodeEditor/FullscreenButton</a></li><li><a href="module-components_CodeEditor_Heading.html">components/CodeEditor/Heading</a></li><li><a href="module-components_CodeEditor_HelpRequestButton.html">components/CodeEditor/HelpRequestButton</a></li><li><a href="module-components_CodeEditor_RestartButton.html">components/CodeEditor/RestartButton</a></li><li><a href="module-components_CodeEditor_SaveButton.html">components/CodeEditor/SaveButton</a></li><li><a href="module-components_CodeEditor_SettingsButton.html">components/CodeEditor/SettingsButton</a></li><li><a href="module-components_CodeEditor_SpinoffButton.html">components/CodeEditor/SpinoffButton</a></li><li><a href="module-components_CodeEditor_Workspace.html">components/CodeEditor/Workspace</a></li><li><a href="module-components_CodeEditor_main.html">components/CodeEditor/main</a></li><li><a href="module-components_CodeEditor_save-program.html">components/CodeEditor/save-program</a></li><li><a href="module-components_Comment.html">components/Comment</a></li><li><a href="module-components_CommentThread.html">components/CommentThread</a></li><li><a href="module-components_DarkModeButton.html">components/DarkModeButton</a></li><li><a href="module-components_DocumentationEditor.html">components/DocumentationEditor</a></li><li><a href="module-components_DocumentationIllustration.html">components/DocumentationIllustration</a></li><li><a href="module-components_DocumentationSections.html">components/DocumentationSections</a></li><li><a href="module-components_EditProfileIcon.html">components/EditProfileIcon</a></li><li><a href="module-components_EditProfileSkeleton.html">components/EditProfileSkeleton</a></li><li><a href="module-components_FlagButton.html">components/FlagButton</a></li><li><a href="module-components_FlagForm.html">components/FlagForm</a></li><li><a href="module-components_Guidelines.html">components/Guidelines</a></li><li><a href="module-components_HamburgerMenu.html">components/HamburgerMenu</a></li><li><a href="module-components_Home_SearchOpener.html">components/Home/SearchOpener</a></li><li><a href="module-components_MentionText.html">components/MentionText</a></li><li><a href="module-components_MentionTextarea.html">components/MentionTextarea</a></li><li><a href="module-components_Nav.html">components/Nav</a></li><li><a href="module-components_NewProgramGate.html">components/NewProgramGate</a></li><li><a href="module-components_ProcessingDocumentation.html">components/ProcessingDocumentation</a></li><li><a href="module-components_ProfileAvatar.html">components/ProfileAvatar</a></li><li><a href="module-components_ProfileProjectsSkeleton.html">components/ProfileProjectsSkeleton</a></li><li><a href="module-components_ProfileSkeleton.html">components/ProfileSkeleton</a></li><li><a href="module-components_RoleBadges.html">components/RoleBadges</a></li><li><a href="module-components_RouteFallback.html">components/RouteFallback</a></li><li><a href="module-components_SandboxPreview.html">components/SandboxPreview</a></li><li><a href="module-lib_AuthContext.html">lib/AuthContext</a></li><li><a href="module-lib_JSCodeBuilder.html">lib/JSCodeBuilder</a></li><li><a href="module-lib_avatars.html">lib/avatars</a></li><li><a href="module-lib_canvasDimensions.html">lib/canvasDimensions</a></li><li><a href="module-lib_comment-actions.html">lib/comment-actions</a></li><li><a href="module-lib_comment-votes.html">lib/comment-votes</a></li><li><a href="module-lib_community-comments.html">lib/community-comments</a></li><li><a href="module-lib_compilePjs.html">lib/compilePjs</a></li><li><a href="module-lib_consoleBridge.html">lib/consoleBridge</a></li><li><a href="module-lib_content-api.html">lib/content-api</a></li><li><a href="module-lib_documentationSections.html">lib/documentationSections</a></li><li><a href="module-lib_editorCommentFolding.html">lib/editorCommentFolding</a></li><li><a href="module-lib_editorControlIcon.html">lib/editorControlIcon</a></li><li><a href="module-lib_editorFoldPersistence.html">lib/editorFoldPersistence</a></li><li><a href="module-lib_editorSearch.html">lib/editorSearch</a></li><li><a href="module-lib_editorValueTools.html">lib/editorValueTools</a></li><li><a href="module-lib_editorValueToolsExtension.html">lib/editorValueToolsExtension</a></li><li><a href="module-lib_errorBuddy.html">lib/errorBuddy</a></li><li><a href="module-lib_loadProject.html">lib/loadProject</a></li><li><a href="module-lib_notification-compat.html">lib/notification-compat</a></li><li><a href="module-lib_previewLoading.html">lib/previewLoading</a></li><li><a href="module-lib_processingDocs.html">lib/processingDocs</a></li><li><a href="module-lib_programImages.html">lib/programImages</a></li><li><a href="module-lib_programMusic.html">lib/programMusic</a></li><li><a href="module-lib_programSounds.html">lib/programSounds</a></li><li><a href="module-lib_project-storage.html">lib/project-storage</a></li><li><a href="module-lib_projectFiles.html">lib/projectFiles</a></li><li><a href="module-lib_projectSettings.html">lib/projectSettings</a></li><li><a href="module-lib_shaderProject.html">lib/shaderProject</a></li><li><a href="module-lib_signedImageUpload.html">lib/signedImageUpload</a></li><li><a href="module-lib_storage.html">lib/storage</a></li><li><a href="module-lib_supabase.html">lib/supabase</a></li><li><a href="module-lib_useEditorTheme.html">lib/useEditorTheme</a></li><li><a href="module-lib_useUnsavedWarning.html">lib/useUnsavedWarning</a></li><li><a href="module-main.html">main</a></li><li><a href="module-pages_AuthPage.html">pages/AuthPage</a></li><li><a href="module-pages_Documentation.html">pages/Documentation</a></li><li><a href="module-pages_EditProfile.html">pages/EditProfile</a></li><li><a href="module-pages_Editor.html">pages/Editor</a></li><li><a href="module-pages_EditorJS.html">pages/EditorJS</a></li><li><a href="module-pages_EditorPJS.html">pages/EditorPJS</a></li><li><a href="module-pages_EditorShader.html">pages/EditorShader</a></li><li><a href="module-pages_Home.html">pages/Home</a></li><li><a href="module-pages_ModCenter.html">pages/ModCenter</a></li><li><a href="module-pages_NotFound.html">pages/NotFound</a></li><li><a href="module-pages_Notifications.html">pages/Notifications</a></li><li><a href="module-pages_Profile.html">pages/Profile</a></li><li><a href="module-pages_Project.html">pages/Project</a></li><li><a href="module-pages_Subscriptions.html">pages/Subscriptions</a></li><li><a href="module-pages_profile_ProfileHero.html">pages/profile/ProfileHero</a></li><li><a href="module-pages_profile_ProfileProjects.html">pages/profile/ProfileProjects</a></li><li><a href="module-pages_profile_ProfileTabs.html">pages/profile/ProfileTabs</a></li><li><a href="module-pages_profile_ProfileUpdates.html">pages/profile/ProfileUpdates</a></li><li><a href="module-pages_profile_buttons_EditButton.html">pages/profile/buttons/EditButton</a></li><li><a href="module-pages_profile_buttons_SubscribeButton.html">pages/profile/buttons/SubscribeButton</a></li><li><a href="module-pages_profile_main.html">pages/profile/main</a></li><li><a href="module-pages_profile_subscribe.html">pages/profile/subscribe</a></li><li><a href="module-pages_project-editor_ProjectLowerSection.html">pages/project-editor/ProjectLowerSection</a></li><li><a href="module-preview_cover-editor.html">preview/cover-editor</a></li><li><a href="module-preview_exporter.html">preview/exporter</a></li><li><a href="module-preview_shader-runtime.html">preview/shader-runtime</a></li></ul><h3>Classes</h3><ul><li><a href="module-lib_editorSearch-EditorSearchPanel.html">EditorSearchPanel</a></li><li><a href="module-lib_editorValueToolsExtension-ValueTools.html">ValueTools</a></li><li><a href="module-lib_loadProject.ProjectNotFoundError.html">ProjectNotFoundError</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 15:54:46 GMT-0500 (Eastern Standard Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

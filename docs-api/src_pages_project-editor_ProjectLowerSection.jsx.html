@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: src/pages/project-editor/ProjectLowerSection.jsx</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: src/pages/project-editor/ProjectLowerSection.jsx</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * Everything under the editor on a project page.
+ * @module pages/project-editor/ProjectLowerSection
+ */
+import { Link } from 'react-router-dom';
+import Comment from '../../components/Comment';
+import CommentThread from '../../components/CommentThread';
+import FlagButton from '../../components/FlagButton';
+import Guidelines from '../../components/Guidelines';
+import DocumentationSections from '../../components/DocumentationSections';
+import { getDocumentationSection } from '../../lib/documentationSections';
+import { supabase } from '../../lib/supabase';
+import SubscribeButton from '../profile/buttons/SubscribeButton';
+
+/**
+ * @returns {?string} The `comment` URL parameter.
+ * @function getFocusedCommentId
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
+function getFocusedCommentId(){
+  const params = new URLSearchParams(location.href.split("?")[1] || "");
+  const cmt = params.get("comment");
+  
+  return cmt;
+}
+
+/**
+ * @param {Object|Object[]} profiles
+ * @returns {Object}
+ * @function getProfile
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
+function getProfile(profiles) {
+  return Array.isArray(profiles) ? profiles[0] : profiles;
+}
+
+// Declared at module level so it keeps its identity between renders of &lt;Project />.
+/**
+ * @param {Object} props `isAuthor`, `voted`, `voteCount` and `onVote`.
+ * @function VoteUpButton
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
+function VoteUpButton({ isAuthor, voted, voteCount, onVote }) {
+  const label = isAuthor
+    ? `Votes • ${voteCount}`
+    : `${voted ? 'Voted Up!' : 'Vote Up'} • ${voteCount}`;
+  return (
+    &lt;button className="button-primary" disabled={voted || isAuthor} onClick={onVote}>
+      {label}
+    &lt;/button>
+  );
+}
+
+const projectTabs = [
+  { id: 'discussion', label: 'Discussion' },
+  { id: 'documentation', label: 'Documentation' },
+  { id: 'spin-offs', label: 'Spin-offs' },
+  { id: 'guidelines', label: 'Guidelines' },
+];
+
+let focused = false;
+/**
+ * Scrolls to and highlights a linked comment, once.
+ * @param {HTMLElement} commentDOM
+ * @param {string} commentId
+ * @param {Function} setHighlighted
+ * @function onFocusedLoaded
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
+const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
+  if(focused == commentId) return;
+  commentDOM.scrollIntoView({
+    behavior: "smooth",
+    block: "center",
+  });
+  setHighlighted(true);
+  focused = commentId;
+}
+
+// @copilot
+// theres no way i would be doin this manually -_-
+/**
+ * Discussion, documentation and spin-off tabs.
+ * @param {Object} props Grouped `identity`, `tabs` and `discussion` data, among others.
+ * @function ProjectLowerSection
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
+export default function ProjectLowerSection({
+  documentationSection,
+  isNew,
+  isPublished,
+  identity: {
+    project,
+    currentUserId,
+    session,
+    profile,
+  },
+  tabs: {
+    projectTab,
+    setProjectTab,
+  },
+  // can be ignored if !isPublished
+  discussion: {
+    // TODO: clean up this crap
+    discussionTabs,
+    discussionSectionRef,
+    discussionTab,
+    setDiscussionTab,
+    discussionError,
+    moderatorError,
+    discussionLoadError,
+    commentsLoading,
+    canStartHelpRequest,
+    startDiscussionSignIn,
+    commentSort,
+    setCommentSort,
+    threads,
+    sortedThreads,
+    commentText,
+    setCommentText,
+    submittingComment,
+    submitComment,
+    replyTo,
+    setReplyTo,
+    replyText,
+    setReplyText,
+    replyToComment,
+    setDiscussionActionError,
+    isModerator,
+    pendingVote,
+    voteOnComment,
+    deletingCommentId,
+    deleteComment,
+    editingCommentId,
+    editingCommentText,
+    setEditingCommentText,
+    submittingEdit,
+    submitCommentEdit,
+    editComment,
+    cancelCommentEdit,
+    pendingPinId,
+    canPinComments,
+    toggleCommentPin,
+    userInfoCache,
+  }={},
+  // can be ignored if isNew
+  spinOffs: {
+    hasSpinOffData,
+    spinOffData,
+  }={},
+  // ditto
+  starring: {
+    toggleStar,
+    starSaving,
+    starred,
+    starredSource,
+  }={},
+  // ditto
+  voting: {
+    voted,
+    voteUpProject,
+  }={},
+  // ditto
+  flagging: {
+    setFlagFormIsOpen,
+  }={},
+  subscribing: {
+    subscribed,
+    handleSubscribe,
+    setSubscribedAuthorId,
+  }={},
+}) {
+  const focusId = getFocusedCommentId();
+
+  return (
+  &lt;section className="project-lower-section">
+    {isPublished &amp;&amp; (
+      &lt;div className="project-visitor-actions">
+        &lt;button
+          type="button"
+          className="button-secondary project-star-button"
+          onClick={toggleStar}
+          disabled={starSaving || (starred &amp;&amp; starredSource === 'legacy')}
+          title={starred &amp;&amp; starredSource === 'legacy' ? 'Older favorites are temporarily read-only' : undefined}
+          aria-pressed={starred}
+          aria-label={starred ? 'Remove this program from starred programs' : 'Star this program'}
+        >
+          &lt;svg className="project-star-icon" aria-hidden="true" viewBox="0 0 24 24">
+            &lt;path d="M12 2.8l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 17.02l-5.56 2.9 1.06-6.2L3 9.33l6.22-.9L12 2.8z" />
+          &lt;/svg>
+          {starred ? 'Starred' : 'Star'}
+        &lt;/button>
+        &lt;VoteUpButton
+          isAuthor={currentUserId === project.author_id}
+          voted={voted}
+          voteCount={project.vote_count ?? 0}
+          onVote={voteUpProject}
+        />
+        &lt;SubscribeButton
+          isOwnProfile={currentUserId === project.author_id}
+          subscribed={subscribed}
+          handleSubscribe={() => handleSubscribe(
+            session,
+            { id: project.author_id },
+            supabase,
+            () => {}, // no subscriber count shown here
+            value => setSubscribedAuthorId(value ? project.author_id : null)
+          )}
+        />
+        &lt;FlagButton onClick={() => setFlagFormIsOpen(true)} />
+      &lt;/div>
+    )}
+    &lt;div className="project-main-tabs" role="tablist" aria-label="Program information">
+      {projectTabs.map(tab => (((tab.id !== "discussion" || isPublished) &amp;&amp; (tab.id !== "spin-offs" || !isNew)) &amp;&amp;
+        &lt;button
+          className={`project-main-tab${projectTab === tab.id ? ' is-active' : ''}`}
+          id={`project-tab-${tab.id}`}
+          key={tab.id}
+          onClick={() => setProjectTab(tab.id)}
+          role="tab"
+          aria-selected={projectTab === tab.id}
+          aria-controls="project-tab-content"
+        >
+          {tab.label}
+        &lt;/button>
+      ))}
+    &lt;/div>
+    &lt;div id="project-tab-content" role="tabpanel" aria-labelledby={`project-tab-${projectTab}`}>
+      {(projectTab === 'discussion' &amp;&amp; isPublished) &amp;&amp; &lt;section className="discussion-section" ref={discussionSectionRef}>
+        &lt;div className="discussion-tabs" role="tablist" aria-label="Project discussions">
+          {discussionTabs.map(tab => (
+            &lt;button
+              className={`discussion-tab${discussionTab === tab.id ? ' is-active' : ''}`}
+              id={`discussion-tab-${tab.id}`}
+              key={tab.id}
+              onClick={() => {
+                setDiscussionTab(tab.id);
+                setCommentSort('recent');
+                setReplyTo(null);
+                setCommentText('');
+                setReplyText('');
+                setDiscussionActionError('');
+              }}
+              role="tab"
+              aria-selected={discussionTab === tab.id}
+              aria-controls="discussion-content"
+            >
+              {tab.label}
+            &lt;/button>
+          ))}
+        &lt;/div>
+        &lt;div className="discussion-content" id="discussion-content" role="tabpanel" aria-labelledby={`discussion-tab-${discussionTab}`}>
+          {discussionError &amp;&amp; &lt;p className="discussion-error" role="alert">{discussionError}&lt;/p>}
+          {moderatorError &amp;&amp; &lt;p className="discussion-error" role="alert">Moderator check failed: {moderatorError}&lt;/p>}
+          {session
+            ? (discussionTab !== 'help' || canStartHelpRequest)
+              ? &lt;Comment
+                profile={profile}
+                comment={{ author_id: session.user.id }}
+                userInfoCache={userInfoCache}
+                isForm
+                form={{
+                  formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
+                    discussionTab === 'help' ? 'Request help' : 'Add a comment'),
+                  formAriaLabel: discussionTab === 'questions' ? 'Ask a question' : (
+                    discussionTab === 'help' ? 'Request help' : 'Write a comment'),
+                  formId: "project-comment-input",
+                  formPlaceholder: discussionTab === 'questions' ? 'Ask a question…' : (
+                    discussionTab === 'help' ? 'Describe what you need help with…' : 'Write a comment…'),
+                  onSubmit: submitComment,
+                  onCancel: null,
+                  onTextChange: setCommentText,
+                  text: commentText,
+                  submitting: submittingComment
+                }}
+              /> : &lt;p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.&lt;/p>
+            : &lt;button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in&lt;/button>}
+          {!discussionLoadError &amp;&amp; !commentsLoading &amp;&amp; threads.length > 0 &amp;&amp; (
+            &lt;div className="comments-toolbar">
+              &lt;label htmlFor="comment-sort">Sort by:&lt;/label>
+              &lt;select
+                id="comment-sort"
+                onChange={event => setCommentSort(event.target.value)}
+                value={commentSort}
+              >
+                &lt;option value="trending">Trending&lt;/option>
+                &lt;option value="top">Top Voted&lt;/option>
+                &lt;option value="recent">Recent&lt;/option>
+              &lt;/select>
+            &lt;/div>
+          )}
+          {!discussionLoadError &amp;&amp; (commentsLoading
+            ? &lt;p className="comments-status">Loading…&lt;/p>
+            : threads.length === 0
+              ? &lt;p className="comments-status">No comments.&lt;/p>
+              : &lt;div className="comment-list">
+                {sortedThreads.map(comment => (
+                  &lt;CommentThread
+                    currentProfile={profile}
+                    key={comment.id}
+                    comment={comment}
+                    isModerator={isModerator}
+                    currentUserId={currentUserId}
+                    pendingVoteId={pendingVote}
+                    deletingCommentId={deletingCommentId}
+                    editingCommentId={editingCommentId}
+                    editingCommentText={editingCommentText}
+                    submittingEdit={submittingEdit}
+                    pendingPinId={pendingPinId}
+                    canPin={canPinComments}
+                    replyToId={replyTo?.id}
+                    replyText={replyText}
+                    replyAvatarUrl={session?.user.user_metadata?.avatar_url || session?.user.user_metadata?.picture}
+                    submittingReply={submittingComment}
+                    onReply={replyToComment}
+                    onReplyTextChange={setReplyText}
+                    onReplySubmit={event => submitComment(event, true)}
+                    onReplyCancel={() => {
+                      setReplyTo(null);
+                      setReplyText('');
+                    }}
+                    onVote={voteOnComment}
+                    onDelete={deleteComment}
+                    onEdit={editComment}
+                    onEditTextChange={setEditingCommentText}
+                    onEditSubmit={submitCommentEdit}
+                    onEditCancel={cancelCommentEdit}
+                    onTogglePin={toggleCommentPin}
+                    userInfoCache={userInfoCache}
+                    focusId={focusId}
+                    onFocusedLoaded={onFocusedLoaded}
+                  />
+                ))}
+              &lt;/div>)}
+        &lt;/div>
+      &lt;/section>}
+      {projectTab === 'documentation' &amp;&amp; (
+        &lt;DocumentationSections key={documentationSection ?? getDocumentationSection(project)}
+          initialSection={documentationSection ?? getDocumentationSection(project)} />
+      )}
+      {projectTab === 'guidelines' &amp;&amp; (&lt;section className="project-tab-message">&lt;Guidelines />&lt;/section>)}
+      {projectTab === 'spin-offs' &amp;&amp; (
+        &lt;section className="project-spin-offs">
+          &lt;div className="spin-offs-intro">
+            &lt;p>If you save a spin-off of this project, you will see it here (as well as in your My Projects list).&lt;/p>
+            {session &amp;&amp; &lt;Link className="button-secondary" to={`/profile/${session.user.id}`}>Browse My Projects&lt;/Link>}
+          &lt;/div>
+          &lt;div className="spin-offs-heading">
+            &lt;h2>All Spin-offs&lt;/h2>
+            &lt;span>Recent&lt;/span>
+          &lt;/div>
+          {!hasSpinOffData &amp;&amp; &lt;p className="state-message">Loading spin-offs…&lt;/p>}
+          {hasSpinOffData &amp;&amp; spinOffData.error &amp;&amp; (
+            &lt;p className="state-message state-error" role="alert">{spinOffData.error}&lt;/p>
+          )}
+          {hasSpinOffData &amp;&amp; !spinOffData.error &amp;&amp; spinOffData.projects.length === 0 &amp;&amp; (
+            &lt;p className="state-message">No spin-offs yet.&lt;/p>
+          )}
+          {hasSpinOffData &amp;&amp; !spinOffData.error &amp;&amp; spinOffData.projects.length > 0 &amp;&amp; (
+            &lt;div className="project-grid">
+              {spinOffData.projects.map(spinOff => {
+                const author = getProfile(spinOff.profiles);
+                return (
+                  &lt;article className="project-card" key={spinOff.id}>
+                    &lt;Link className="project-card-preview" to={`/project/${spinOff.id}`} aria-label={spinOff.title}>
+                      {spinOff.thumbnail &amp;&amp; &lt;img src={spinOff.thumbnail} alt="" loading="lazy" />}
+                    &lt;/Link>
+                    &lt;div className="project-card-details">
+                      &lt;h3>&lt;Link to={`/project/${spinOff.id}`}>{spinOff.title}&lt;/Link>&lt;/h3>
+                      &lt;Link className="project-card-author" to={`/profile/${spinOff.author_id}`}>
+                        {author?.username || 'Member'}
+                      &lt;/Link>
+                    &lt;/div>
+                  &lt;/article>
+                );
+              })}
+            &lt;/div>
+          )}
+        &lt;/section>
+      )}
+    &lt;/div>
+  &lt;/section>
+  );
+}
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-App.html">App</a></li><li><a href="module-components_AudioCredits.html">components/AudioCredits</a></li><li><a href="module-components_CloverLoading.html">components/CloverLoading</a></li><li><a href="module-components_CodeEditor_ActionBar.html">components/CodeEditor/ActionBar</a></li><li><a href="module-components_CodeEditor_CollabButton.html">components/CodeEditor/CollabButton</a></li><li><a href="module-components_CodeEditor_ConsolePanel.html">components/CodeEditor/ConsolePanel</a></li><li><a href="module-components_CodeEditor_FullscreenButton.html">components/CodeEditor/FullscreenButton</a></li><li><a href="module-components_CodeEditor_Heading.html">components/CodeEditor/Heading</a></li><li><a href="module-components_CodeEditor_HelpRequestButton.html">components/CodeEditor/HelpRequestButton</a></li><li><a href="module-components_CodeEditor_RestartButton.html">components/CodeEditor/RestartButton</a></li><li><a href="module-components_CodeEditor_SaveButton.html">components/CodeEditor/SaveButton</a></li><li><a href="module-components_CodeEditor_SettingsButton.html">components/CodeEditor/SettingsButton</a></li><li><a href="module-components_CodeEditor_SpinoffButton.html">components/CodeEditor/SpinoffButton</a></li><li><a href="module-components_CodeEditor_Workspace.html">components/CodeEditor/Workspace</a></li><li><a href="module-components_CodeEditor_main.html">components/CodeEditor/main</a></li><li><a href="module-components_CodeEditor_save-program.html">components/CodeEditor/save-program</a></li><li><a href="module-components_Comment.html">components/Comment</a></li><li><a href="module-components_CommentThread.html">components/CommentThread</a></li><li><a href="module-components_DarkModeButton.html">components/DarkModeButton</a></li><li><a href="module-components_DocumentationEditor.html">components/DocumentationEditor</a></li><li><a href="module-components_DocumentationIllustration.html">components/DocumentationIllustration</a></li><li><a href="module-components_DocumentationSections.html">components/DocumentationSections</a></li><li><a href="module-components_EditProfileIcon.html">components/EditProfileIcon</a></li><li><a href="module-components_EditProfileSkeleton.html">components/EditProfileSkeleton</a></li><li><a href="module-components_FlagButton.html">components/FlagButton</a></li><li><a href="module-components_FlagForm.html">components/FlagForm</a></li><li><a href="module-components_Guidelines.html">components/Guidelines</a></li><li><a href="module-components_HamburgerMenu.html">components/HamburgerMenu</a></li><li><a href="module-components_Home_SearchOpener.html">components/Home/SearchOpener</a></li><li><a href="module-components_MentionText.html">components/MentionText</a></li><li><a href="module-components_MentionTextarea.html">components/MentionTextarea</a></li><li><a href="module-components_Nav.html">components/Nav</a></li><li><a href="module-components_NewProgramGate.html">components/NewProgramGate</a></li><li><a href="module-components_ProcessingDocumentation.html">components/ProcessingDocumentation</a></li><li><a href="module-components_ProfileAvatar.html">components/ProfileAvatar</a></li><li><a href="module-components_ProfileProjectsSkeleton.html">components/ProfileProjectsSkeleton</a></li><li><a href="module-components_ProfileSkeleton.html">components/ProfileSkeleton</a></li><li><a href="module-components_RoleBadges.html">components/RoleBadges</a></li><li><a href="module-components_RouteFallback.html">components/RouteFallback</a></li><li><a href="module-components_SandboxPreview.html">components/SandboxPreview</a></li><li><a href="module-lib_AuthContext.html">lib/AuthContext</a></li><li><a href="module-lib_JSCodeBuilder.html">lib/JSCodeBuilder</a></li><li><a href="module-lib_avatars.html">lib/avatars</a></li><li><a href="module-lib_canvasDimensions.html">lib/canvasDimensions</a></li><li><a href="module-lib_comment-actions.html">lib/comment-actions</a></li><li><a href="module-lib_comment-votes.html">lib/comment-votes</a></li><li><a href="module-lib_community-comments.html">lib/community-comments</a></li><li><a href="module-lib_compilePjs.html">lib/compilePjs</a></li><li><a href="module-lib_consoleBridge.html">lib/consoleBridge</a></li><li><a href="module-lib_content-api.html">lib/content-api</a></li><li><a href="module-lib_documentationSections.html">lib/documentationSections</a></li><li><a href="module-lib_editorCommentFolding.html">lib/editorCommentFolding</a></li><li><a href="module-lib_editorControlIcon.html">lib/editorControlIcon</a></li><li><a href="module-lib_editorFoldPersistence.html">lib/editorFoldPersistence</a></li><li><a href="module-lib_editorSearch.html">lib/editorSearch</a></li><li><a href="module-lib_editorValueTools.html">lib/editorValueTools</a></li><li><a href="module-lib_editorValueToolsExtension.html">lib/editorValueToolsExtension</a></li><li><a href="module-lib_errorBuddy.html">lib/errorBuddy</a></li><li><a href="module-lib_loadProject.html">lib/loadProject</a></li><li><a href="module-lib_notification-compat.html">lib/notification-compat</a></li><li><a href="module-lib_previewLoading.html">lib/previewLoading</a></li><li><a href="module-lib_processingDocs.html">lib/processingDocs</a></li><li><a href="module-lib_programImages.html">lib/programImages</a></li><li><a href="module-lib_programMusic.html">lib/programMusic</a></li><li><a href="module-lib_programSounds.html">lib/programSounds</a></li><li><a href="module-lib_project-storage.html">lib/project-storage</a></li><li><a href="module-lib_projectFiles.html">lib/projectFiles</a></li><li><a href="module-lib_projectSettings.html">lib/projectSettings</a></li><li><a href="module-lib_shaderProject.html">lib/shaderProject</a></li><li><a href="module-lib_signedImageUpload.html">lib/signedImageUpload</a></li><li><a href="module-lib_storage.html">lib/storage</a></li><li><a href="module-lib_supabase.html">lib/supabase</a></li><li><a href="module-lib_useEditorTheme.html">lib/useEditorTheme</a></li><li><a href="module-lib_useUnsavedWarning.html">lib/useUnsavedWarning</a></li><li><a href="module-main.html">main</a></li><li><a href="module-pages_AuthPage.html">pages/AuthPage</a></li><li><a href="module-pages_Documentation.html">pages/Documentation</a></li><li><a href="module-pages_EditProfile.html">pages/EditProfile</a></li><li><a href="module-pages_Editor.html">pages/Editor</a></li><li><a href="module-pages_EditorJS.html">pages/EditorJS</a></li><li><a href="module-pages_EditorPJS.html">pages/EditorPJS</a></li><li><a href="module-pages_EditorShader.html">pages/EditorShader</a></li><li><a href="module-pages_Home.html">pages/Home</a></li><li><a href="module-pages_ModCenter.html">pages/ModCenter</a></li><li><a href="module-pages_NotFound.html">pages/NotFound</a></li><li><a href="module-pages_Notifications.html">pages/Notifications</a></li><li><a href="module-pages_Profile.html">pages/Profile</a></li><li><a href="module-pages_Project.html">pages/Project</a></li><li><a href="module-pages_Subscriptions.html">pages/Subscriptions</a></li><li><a href="module-pages_profile_ProfileHero.html">pages/profile/ProfileHero</a></li><li><a href="module-pages_profile_ProfileProjects.html">pages/profile/ProfileProjects</a></li><li><a href="module-pages_profile_ProfileTabs.html">pages/profile/ProfileTabs</a></li><li><a href="module-pages_profile_ProfileUpdates.html">pages/profile/ProfileUpdates</a></li><li><a href="module-pages_profile_buttons_EditButton.html">pages/profile/buttons/EditButton</a></li><li><a href="module-pages_profile_buttons_SubscribeButton.html">pages/profile/buttons/SubscribeButton</a></li><li><a href="module-pages_profile_main.html">pages/profile/main</a></li><li><a href="module-pages_profile_subscribe.html">pages/profile/subscribe</a></li><li><a href="module-pages_project-editor_ProjectLowerSection.html">pages/project-editor/ProjectLowerSection</a></li><li><a href="module-preview_cover-editor.html">preview/cover-editor</a></li><li><a href="module-preview_exporter.html">preview/exporter</a></li><li><a href="module-preview_shader-runtime.html">preview/shader-runtime</a></li></ul><h3>Classes</h3><ul><li><a href="module-lib_editorSearch-EditorSearchPanel.html">EditorSearchPanel</a></li><li><a href="module-lib_editorValueToolsExtension-ValueTools.html">ValueTools</a></li><li><a href="module-lib_loadProject.ProjectNotFoundError.html">ProjectNotFoundError</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 15:54:46 GMT-0500 (Eastern Standard Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

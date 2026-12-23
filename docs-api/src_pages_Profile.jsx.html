@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: src/pages/Profile.jsx</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: src/pages/Profile.jsx</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * Older profile page. Not currently imported anywhere; routes use profile/main.
+ * @module pages/Profile
+ */
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import ProfileAvatar from '../components/ProfileAvatar'
+import ProfileSkeleton from '../components/ProfileSkeleton';
+import RoleBadges from '../components/RoleBadges'
+import FlagForm from '../components/FlagForm'
+import { useAuth } from '../lib/AuthContext'
+import { supabase } from '../lib/supabase'
+import pencil from '../assets/pencil.png';
+import FlagIcon from '@mui/icons-material/Flag';
+
+/**
+ * Subscriber count.
+ * @param {Object} props
+ * @function SubscriberIcon
+ * @memberof module:pages/Profile~
+ */
+function SubscriberIcon({isOwnProfile, subscribers}) {
+  return (&lt;div className='profile-subscribers'>
+    &lt;span className='material-symbols-outlined'>group&lt;/span>
+    &lt;span className='subscribers-count'>{subscribers}&lt;/span>
+  &lt;/div>)
+}
+/**
+ * @param {Object} props
+ * @function SubscribeButton
+ * @memberof module:pages/Profile~
+ */
+function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
+  const [isHovered, setIsHovered] = useState(false);
+  const disabled = subscribed;
+  const label = subscribed ? "Subscribed!" : "Subscribe"
+
+  return (
+    !isOwnProfile &amp;&amp; &lt;button
+      className="button-primary profile-subscribe"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      disabled={disabled}
+      onClick={handleSubscribe}
+    >
+      {label}
+    &lt;/button>
+  );
+}
+
+/**
+ * Profile page.
+ * @function Profile
+ * @memberof module:pages/Profile~
+ */
+export default function Profile() {
+  const { id } = useParams()
+  const { session } = useAuth()
+  const [profile, setProfile] = useState(null)
+  const [projects, setProjects] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [subscribers, setSubscribers] = useState(0)
+  const [subscribed, setSubscribed] = useState(false)
+  const [error, setError] = useState('')
+  const [loadedId, setLoadedId] = useState()
+  // The selected tab belongs to one profile; visiting another profile falls back to 'all'.
+  const [tabState, setTabState] = useState({ id, tab: 'all' })
+  const projectTab = tabState.id === id ? tabState.tab : 'all'
+  const setProjectTab = tab => setTabState({ id, tab })
+  const [starredProjects, setStarredProjects] = useState([])
+  const [contributingProjects, setContributingProjects] = useState([])
+  const [flagFormOpen, setFlagFormOpen] = useState(false);
+
+
+  /**
+   * Subscribes the viewer to this profile.
+   * @function handleSubscribe
+   * @memberof module:pages/Profile~
+   */
+  async function handleSubscribe () {
+    if (!session) {
+      alert('You must be logged in to subscribe.')
+      return
+    }
+
+    if (session?.user.id === profile?.id) {
+      alert('You cannot subscribe to your own profile.')
+      return
+    }
+
+    try {
+      const { data, error: subscribeError } = await supabase.rpc('subscribe_to_profile', {
+        subscriber_id: session.user.id,
+        profile_id: profile.id
+      })
+      if (subscribeError) {
+        // Not setError(): that would replace the whole profile page with the error
+        alert(subscribeError.message)
+        return
+      }
+      setSubscribers(data.subscriber_count)
+      setSubscribed(data.is_subscribed)
+    } catch {
+      alert('Failed to subscribe.')
+    }
+  }
+
+  useEffect(() => {
+    let active = true;
+
+    /**
+     * Loads the profile and its projects.
+     * @function loadProfile
+     * @memberof module:pages/Profile~
+     */
+    async function loadProfile() {
+      try {
+        if (!id) {
+          setError('This profile link is missing an ID.');
+          setLoading(false);
+          setLoadedId(id);
+          return;
+        }
+
+        const { data, error: profileError } = await supabase.from('profiles')
+          .select('id,username,bio,avatar_url,project_moderators(role)')
+          .eq('id', id)
+          .maybeSingle();
+
+        if (!active) return;
+        if (profileError) {
+          setError(profileError.message);
+          setLoading(false);
+          setLoadedId(id);
+          return;
+        }
+        if (!data) {
+          setError('This profile could not be found.');
+          setLoading(false);
+          setLoadedId(id);
+          return;
+        }
+
+        setProfile(data)
+
+        // Subscriber count, and whether the signed-in user is already subscribed
+        const { data: subscription } = await supabase.rpc('get_profile_subscription', { profile_id: id })
+        if (!active) return;
+        setSubscribers(subscription?.subscriber_count ?? 0)
+        setSubscribed(Boolean(subscription?.is_subscribed))
+
+        let projectData, projectError;
+
+        if (session?.user.id === id) {
+          ({ data: projectData, error: projectError } = await supabase.from('projects')
+            .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
+            .eq('author_id', id)
+            .order('created_at', { ascending: false })
+          );
+        } else {
+          ({ data: projectData, error: projectError } = await supabase.from('projects')
+            .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
+            .eq('author_id', id)
+            .eq('is_published', true)
+            .order('created_at', { ascending: false })
+          );
+        }
+
+        if (!active) return;
+        let loadError = projectError?.message ?? '';
+        if (projectError) {
+          setError(projectError.message);
+        } else {
+          setProjects(projectData ?? []);
+        }
+
+        if (session?.user.id === id) {
+          const { data: favoriteRows, error: favoriteError } = await supabase.from('project_favorites')
+            .select('project_id')
+            .eq('user_id', id)
+            .order('created_at', { ascending: false });
+
+          if (!active) return;
+          if (favoriteError) {
+            loadError = favoriteError.message;
+            setError(favoriteError.message);
+          } else {
+            const favoriteIds = (favoriteRows ?? []).map(row => row.project_id);
+            if (favoriteIds.length === 0) {
+              setStarredProjects([]);
+            } else {
+              const { data: favoriteProjects, error: favoriteProjectsError } = await supabase.from('projects')
+                .select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
+                .in('id', favoriteIds)
+                .eq('is_published', true);
+
+              if (!active) return;
+              if (favoriteProjectsError) {
+                loadError = favoriteProjectsError.message;
+                setError(favoriteProjectsError.message);
+              } else {
+                setStarredProjects(favoriteProjects ?? []);
+              }
+            }
+          }
+        } else {
+          setStarredProjects([]);
+        }
+
+        const { data: contributorRows, error: contributorRowsError } = await supabase
+          .from('project_contributors')
+          .select('project_id')
+          .eq('user_id', id)
+          .order('created_at', { ascending: false });
+
+        if (!active) return;
+        if (contributorRowsError) {
+          loadError = contributorRowsError.message;
+          setError(contributorRowsError.message);
+        } else {
+          const contributedIds = [...new Set((contributorRows ?? []).map(row => row.project_id))];
+          if (contributedIds.length === 0) {
+            setContributingProjects([]);
+          } else {
+            let contributedQuery = supabase
+              .from('projects')
+              .select('id,title,is_published,vote_count,created_at,thumbnail:code->>thumbnail')
+              .in('id', contributedIds)
+              .order('created_at', { ascending: false });
+
+            if (session?.user.id !== id) {
+              contributedQuery = contributedQuery.eq('is_published', true);
+            }
+
+            const { data: contributedProjects, error: contributedProjectsError } = await contributedQuery;
+            if (!active) return;
+            if (contributedProjectsError) {
+              loadError = contributedProjectsError.message;
+              setError(contributedProjectsError.message);
+            } else {
+              setContributingProjects(contributedProjects ?? []);
+            }
+          }
+        }
+
+        setError(loadError);
+        setLoading(false);
+        setLoadedId(id);
+      } catch (loadError) {
+        if (!active) return;
+        setError(`Couldn’t load profile: ${loadError instanceof Error ? loadError.message : String(loadError)}`);
+        setLoading(false);
+        setLoadedId(id);
+      }
+    }
+
+    void loadProfile();
+    return () => { active = false; };
+  }, [id, session]);
+
+  if (loading || loadedId !== id) {
+    return &lt;ProfileSkeleton />;
+  }
+  if (error || !profile) {
+    return (
+      &lt;main className="profile-page">
+        &lt;p className="state-message state-error" role="alert">{error || 'This profile could not be found.'}&lt;/p>
+      &lt;/main>
+    );
+  }
+
+  const isOwnProfile = session?.user.id === profile.id;
+
+  const [visibleProjects, emptyProjectMessage] = (() => {
+    if (projectTab === "published") 
+      return [projects.filter(project => project.is_published), "No published programs."];
+
+    else if (projectTab === 'unpublished') 
+      return [projects.filter(project => !project.is_published), "No unpublished programs."];
+
+    else if (projectTab === 'starred') 
+      return [starredProjects, "No starred programs."];
+
+    else if (projectTab === 'contributing') 
+      return [contributingProjects, "Not contributing to any programs."];
+
+    else return [projects, "No programs."];
+  })();
+
+  return (
+    &lt;main className="profile-page">
+      &lt;section className="profile-wrapper">
+        &lt;section className="profile-hero">
+          &lt;ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
+          &lt;div className="profile-details">
+            &lt;h1>
+              {profile.username || 'New creator'}
+              &lt;RoleBadges roles={profile.project_moderators} />
+            &lt;/h1>
+            {profile.bio &amp;&amp; &lt;p className="profile-bio">{profile.bio}&lt;/p>}
+            &lt;div className="profile-subscribing">
+              &lt;SubscriberIcon isOwnProfile={isOwnProfile} subscribers={subscribers} />
+              &lt;SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={handleSubscribe} />
+              {isOwnProfile &amp;&amp; &lt;Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions&lt;/Link>}
+            &lt;/div>
+          &lt;/div>
+          {session?.user.id === profile.id &amp;&amp;
+            &lt;Link className="button-secondary profile-edit-link" to="/profile/edit">&lt;img src={pencil} alt="Edit profile" style={{ width: '20px' }} />&lt;/Link>}
+          {session?.user.id !== profile.id &amp;&amp;
+            &lt;button className='report-user' onClick={() => setFlagFormOpen(true)}>&lt;FlagIcon /> Report User&lt;/button>
+          }
+        &lt;/section>
+        &lt;section className="profile-projects">
+          &lt;div className="section-heading">
+            &lt;h2>Programs&lt;/h2>
+          &lt;/div>
+          {isOwnProfile &amp;&amp; (
+          &lt;div className="profile-project-tabs" role="tablist" aria-label="Program visibility">
+            &lt;button
+              type="button"
+              className={`profile-project-tab${projectTab === 'all' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'all'}
+              onClick={() => setProjectTab('all')}
+            >
+              All
+            &lt;/button>
+            &lt;button
+              type="button"
+              className={`profile-project-tab${projectTab === 'published' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'published'}
+              onClick={() => setProjectTab('published')}
+            >
+              Published
+            &lt;/button>
+            
+              &lt;button
+                type="button"
+                className={`profile-project-tab${projectTab === 'unpublished' ? ' is-active' : ''}`}
+                role="tab"
+                aria-selected={projectTab === 'unpublished'}
+                onClick={() => setProjectTab('unpublished')}
+              >
+                Unpublished
+              &lt;/button>
+            &lt;button
+              type="button"
+              className={`profile-project-tab${projectTab === 'starred' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'starred'}
+              onClick={() => setProjectTab('starred')}
+            >
+              Starred
+
+            &lt;/button>
+            &lt;button
+              type="button"
+              className={`profile-project-tab${projectTab === 'contributing' ? ' is-active' : ''}`}
+              role="tab"
+              aria-selected={projectTab === 'contributing'}
+              onClick={() => setProjectTab('contributing')}
+            >
+              Contributing
+            
+            &lt;/button>
+          &lt;/div>
+          )}
+          {visibleProjects.length === 0
+            ? &lt;p className="state-message" role="tabpanel">{emptyProjectMessage}&lt;/p>
+            : &lt;div className="project-grid">
+              {visibleProjects.map(project => (
+                &lt;article className="project-card" key={project.id}>
+                  {project.tags &amp;&amp; project.tags.toLowerCase() !== 'other' &amp;&amp; (
+                    &lt;span className="project-card-tag" title={project.tags}>
+                      {project.tags.toUpperCase()}
+                    &lt;/span>
+                  )}
+                  &lt;Link className="project-card-preview" to={`/project/${project.id}`} aria-label={project.title}>
+                    {project.thumbnail &amp;&amp; &lt;img src={project.thumbnail} alt="" loading="lazy" />}
+                  &lt;/Link>
+                  &lt;div className="project-card-details">
+                    {session?.user.id === profile.id &amp;&amp; !project.is_published &amp;&amp; (
+                      &lt;span className="unpublished-badge" title="This project is not visible to the public. Go into the project and into to the settings to publish it!">Unpublished&lt;/span>
+                    )}
+                    {session?.user.id === profile.id &amp;&amp; project.is_published &amp;&amp; (
+                      &lt;span className="published-badge" title="This project is visible to the public.">Published&lt;/span>
+                    )}
+                    &lt;div className="project-card-title-row">
+                      &lt;h2>&lt;Link to={`/project/${project.id}`}>{project.title}&lt;/Link>&lt;/h2>
+                      &lt;span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
+                        {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
+                      &lt;/span>
+                    &lt;/div>
+                    &lt;div className="project-card-meta" aria-label="Program stats">
+                      {project.created_at &amp;&amp; (
+                        &lt;time dateTime={project.created_at}>
+                          {new Date(project.created_at).toLocaleDateString(undefined, {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        &lt;/time>
+                      )}
+                    &lt;/div>
+                  &lt;/div>
+                &lt;/article>
+              ))}
+            &lt;/div>}
+        &lt;/section>
+      &lt;/section>
+
+      {flagFormOpen &amp;&amp; &lt;FlagForm targetType='user' target={profile} setFlagFormIsOpen={setFlagFormOpen} />}
+    &lt;/main>
+  );
+}</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-App.html">App</a></li><li><a href="module-components_AudioCredits.html">components/AudioCredits</a></li><li><a href="module-components_CloverLoading.html">components/CloverLoading</a></li><li><a href="module-components_CodeEditor_ActionBar.html">components/CodeEditor/ActionBar</a></li><li><a href="module-components_CodeEditor_CollabButton.html">components/CodeEditor/CollabButton</a></li><li><a href="module-components_CodeEditor_ConsolePanel.html">components/CodeEditor/ConsolePanel</a></li><li><a href="module-components_CodeEditor_FullscreenButton.html">components/CodeEditor/FullscreenButton</a></li><li><a href="module-components_CodeEditor_Heading.html">components/CodeEditor/Heading</a></li><li><a href="module-components_CodeEditor_HelpRequestButton.html">components/CodeEditor/HelpRequestButton</a></li><li><a href="module-components_CodeEditor_RestartButton.html">components/CodeEditor/RestartButton</a></li><li><a href="module-components_CodeEditor_SaveButton.html">components/CodeEditor/SaveButton</a></li><li><a href="module-components_CodeEditor_SettingsButton.html">components/CodeEditor/SettingsButton</a></li><li><a href="module-components_CodeEditor_SpinoffButton.html">components/CodeEditor/SpinoffButton</a></li><li><a href="module-components_CodeEditor_Workspace.html">components/CodeEditor/Workspace</a></li><li><a href="module-components_CodeEditor_main.html">components/CodeEditor/main</a></li><li><a href="module-components_CodeEditor_save-program.html">components/CodeEditor/save-program</a></li><li><a href="module-components_Comment.html">components/Comment</a></li><li><a href="module-components_CommentThread.html">components/CommentThread</a></li><li><a href="module-components_DarkModeButton.html">components/DarkModeButton</a></li><li><a href="module-components_DocumentationEditor.html">components/DocumentationEditor</a></li><li><a href="module-components_DocumentationIllustration.html">components/DocumentationIllustration</a></li><li><a href="module-components_DocumentationSections.html">components/DocumentationSections</a></li><li><a href="module-components_EditProfileIcon.html">components/EditProfileIcon</a></li><li><a href="module-components_EditProfileSkeleton.html">components/EditProfileSkeleton</a></li><li><a href="module-components_FlagButton.html">components/FlagButton</a></li><li><a href="module-components_FlagForm.html">components/FlagForm</a></li><li><a href="module-components_Guidelines.html">components/Guidelines</a></li><li><a href="module-components_HamburgerMenu.html">components/HamburgerMenu</a></li><li><a href="module-components_Home_SearchOpener.html">components/Home/SearchOpener</a></li><li><a href="module-components_MentionText.html">components/MentionText</a></li><li><a href="module-components_MentionTextarea.html">components/MentionTextarea</a></li><li><a href="module-components_Nav.html">components/Nav</a></li><li><a href="module-components_NewProgramGate.html">components/NewProgramGate</a></li><li><a href="module-components_ProcessingDocumentation.html">components/ProcessingDocumentation</a></li><li><a href="module-components_ProfileAvatar.html">components/ProfileAvatar</a></li><li><a href="module-components_ProfileProjectsSkeleton.html">components/ProfileProjectsSkeleton</a></li><li><a href="module-components_ProfileSkeleton.html">components/ProfileSkeleton</a></li><li><a href="module-components_RoleBadges.html">components/RoleBadges</a></li><li><a href="module-components_RouteFallback.html">components/RouteFallback</a></li><li><a href="module-components_SandboxPreview.html">components/SandboxPreview</a></li><li><a href="module-lib_AuthContext.html">lib/AuthContext</a></li><li><a href="module-lib_JSCodeBuilder.html">lib/JSCodeBuilder</a></li><li><a href="module-lib_avatars.html">lib/avatars</a></li><li><a href="module-lib_canvasDimensions.html">lib/canvasDimensions</a></li><li><a href="module-lib_comment-actions.html">lib/comment-actions</a></li><li><a href="module-lib_comment-votes.html">lib/comment-votes</a></li><li><a href="module-lib_community-comments.html">lib/community-comments</a></li><li><a href="module-lib_compilePjs.html">lib/compilePjs</a></li><li><a href="module-lib_consoleBridge.html">lib/consoleBridge</a></li><li><a href="module-lib_content-api.html">lib/content-api</a></li><li><a href="module-lib_documentationSections.html">lib/documentationSections</a></li><li><a href="module-lib_editorCommentFolding.html">lib/editorCommentFolding</a></li><li><a href="module-lib_editorControlIcon.html">lib/editorControlIcon</a></li><li><a href="module-lib_editorFoldPersistence.html">lib/editorFoldPersistence</a></li><li><a href="module-lib_editorSearch.html">lib/editorSearch</a></li><li><a href="module-lib_editorValueTools.html">lib/editorValueTools</a></li><li><a href="module-lib_editorValueToolsExtension.html">lib/editorValueToolsExtension</a></li><li><a href="module-lib_errorBuddy.html">lib/errorBuddy</a></li><li><a href="module-lib_loadProject.html">lib/loadProject</a></li><li><a href="module-lib_notification-compat.html">lib/notification-compat</a></li><li><a href="module-lib_previewLoading.html">lib/previewLoading</a></li><li><a href="module-lib_processingDocs.html">lib/processingDocs</a></li><li><a href="module-lib_programImages.html">lib/programImages</a></li><li><a href="module-lib_programMusic.html">lib/programMusic</a></li><li><a href="module-lib_programSounds.html">lib/programSounds</a></li><li><a href="module-lib_project-storage.html">lib/project-storage</a></li><li><a href="module-lib_projectFiles.html">lib/projectFiles</a></li><li><a href="module-lib_projectSettings.html">lib/projectSettings</a></li><li><a href="module-lib_shaderProject.html">lib/shaderProject</a></li><li><a href="module-lib_signedImageUpload.html">lib/signedImageUpload</a></li><li><a href="module-lib_storage.html">lib/storage</a></li><li><a href="module-lib_supabase.html">lib/supabase</a></li><li><a href="module-lib_useEditorTheme.html">lib/useEditorTheme</a></li><li><a href="module-lib_useUnsavedWarning.html">lib/useUnsavedWarning</a></li><li><a href="module-main.html">main</a></li><li><a href="module-pages_AuthPage.html">pages/AuthPage</a></li><li><a href="module-pages_Documentation.html">pages/Documentation</a></li><li><a href="module-pages_EditProfile.html">pages/EditProfile</a></li><li><a href="module-pages_Editor.html">pages/Editor</a></li><li><a href="module-pages_EditorJS.html">pages/EditorJS</a></li><li><a href="module-pages_EditorPJS.html">pages/EditorPJS</a></li><li><a href="module-pages_EditorShader.html">pages/EditorShader</a></li><li><a href="module-pages_Home.html">pages/Home</a></li><li><a href="module-pages_ModCenter.html">pages/ModCenter</a></li><li><a href="module-pages_NotFound.html">pages/NotFound</a></li><li><a href="module-pages_Notifications.html">pages/Notifications</a></li><li><a href="module-pages_Profile.html">pages/Profile</a></li><li><a href="module-pages_Project.html">pages/Project</a></li><li><a href="module-pages_Subscriptions.html">pages/Subscriptions</a></li><li><a href="module-pages_profile_ProfileHero.html">pages/profile/ProfileHero</a></li><li><a href="module-pages_profile_ProfileProjects.html">pages/profile/ProfileProjects</a></li><li><a href="module-pages_profile_ProfileTabs.html">pages/profile/ProfileTabs</a></li><li><a href="module-pages_profile_ProfileUpdates.html">pages/profile/ProfileUpdates</a></li><li><a href="module-pages_profile_buttons_EditButton.html">pages/profile/buttons/EditButton</a></li><li><a href="module-pages_profile_buttons_SubscribeButton.html">pages/profile/buttons/SubscribeButton</a></li><li><a href="module-pages_profile_main.html">pages/profile/main</a></li><li><a href="module-pages_profile_subscribe.html">pages/profile/subscribe</a></li><li><a href="module-pages_project-editor_ProjectLowerSection.html">pages/project-editor/ProjectLowerSection</a></li><li><a href="module-preview_cover-editor.html">preview/cover-editor</a></li><li><a href="module-preview_exporter.html">preview/exporter</a></li><li><a href="module-preview_shader-runtime.html">preview/shader-runtime</a></li></ul><h3>Classes</h3><ul><li><a href="module-lib_editorSearch-EditorSearchPanel.html">EditorSearchPanel</a></li><li><a href="module-lib_editorValueToolsExtension-ValueTools.html">ValueTools</a></li><li><a href="module-lib_loadProject.ProjectNotFoundError.html">ProjectNotFoundError</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 15:54:46 GMT-0500 (Eastern Standard Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

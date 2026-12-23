@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: src/pages/AuthPage.jsx</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: src/pages/AuthPage.jsx</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * Log in and sign up.
+ * @module pages/AuthPage
+ */
+import { useState } from 'react';
+import { Link, Navigate, useLocation } from 'react-router-dom';
+import { supabase } from '../lib/supabase';
+import { signIn, useAuth } from '../lib/AuthContext';
+
+const GITHUB_ICON = 'https://cdn.simpleicons.org/github/000000';
+const GOOGLE_ICON = 'https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fupload.wikimedia.org%2Fwikipedia%2Fcommons%2Fthumb%2Fc%2Fc1%2FGoogle_%2522G%2522_logo.svg%2F3840px-Google_%2522G%2522_logo.svg.png&amp;f=1&amp;nofb=1&amp;ipt=188cde6c3b2fdc642030d86f4f0b521faa4c9c4668fc939d18a7cc878efee324&amp;ipo=images';
+
+/**
+ * @param {Object} props `signup`, `active` and `returnTo`.
+ * @function AuthPanel
+ * @memberof module:pages/AuthPage~
+ */
+function AuthPanel({ signup, active, returnTo }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const id = signup ? 'signup' : 'login';
+  const action = signup ? 'Sign up' : 'Log in';
+
+  /**
+   * Runs an auth request and shows its error or notice.
+   * @param {Function} request
+   * @function run
+   * @memberof module:pages/AuthPage~
+   */
+  async function run(request) {
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      const { data, error: authError } = await request();
+      if (authError) setError(authError.message);
+      // A new account without a session still has to confirm its email.
+      else if (signup &amp;&amp; data.user &amp;&amp; !data.session) setNotice('Check your email to finish signing up.');
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : String(requestError));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * @param {Event} event
+   * @function submit
+   * @memberof module:pages/AuthPage~
+   */
+  function submit(event) {
+    event.preventDefault();
+    const credentials = { email: email.trim(), password };
+    void run(() => signup
+      ? supabase.auth.signUp({
+          ...credentials,
+          options: { emailRedirectTo: window.location.origin + import.meta.env.BASE_URL + 'app/' },
+        })
+      : supabase.auth.signInWithPassword(credentials));
+  }
+
+  const emailField = (
+    &lt;div className="text-box">
+      &lt;label htmlFor={`${id}-email`}>{signup ? 'Email address' : 'Email'}&lt;/label>
+      &lt;input id={`${id}-email`} type="email" autoComplete="email" spellCheck="false" required
+        placeholder={signup ? 'Enter your email address' : 'Email'}
+        value={email} onChange={event => setEmail(event.target.value)} />
+    &lt;/div>
+  );
+  const passwordField = (
+    &lt;div className="text-box">
+      &lt;label htmlFor={`${id}-password`}>Password&lt;/label>
+      &lt;input id={`${id}-password`} type="password" required
+        autoComplete={signup ? 'new-password' : 'current-password'}
+        minLength={signup ? 6 : undefined} placeholder="Password"
+        value={password} onChange={event => setPassword(event.target.value)} />
+    &lt;/div>
+  );
+
+  return (
+    &lt;section className={`panel ${signup ? 'right' : 'left'}`} inert={!active}>
+      &lt;h3>clovercode&lt;/h3>
+      &lt;h2>{signup ? 'Get Started' : 'Welcome Back'}&lt;/h2>
+      &lt;form className="form" onSubmit={submit}>
+        &lt;>{emailField}{passwordField}&lt;/>
+        &lt;button className="submit" type="submit" disabled={busy}>
+          {signup ? 'Create Account' : 'Log In'}
+        &lt;/button>
+      &lt;/form>
+      {error &amp;&amp; &lt;p className="message error" role="alert">{error}&lt;/p>}
+      {notice &amp;&amp; &lt;p className="message" role="status">{notice}&lt;/p>}
+      &lt;p className="line">Or&lt;/p>
+      &lt;div className="btns">
+        &lt;button type="button" disabled={busy} onClick={() => void run(() => signIn('github'))}>
+          &lt;img className="github-icon" src={GITHUB_ICON} alt="" />
+          &lt;span>{action}&lt;br />with GitHub&lt;/span>
+        &lt;/button>
+        &lt;button type="button" disabled={busy} onClick={() => void run(() => signIn('google'))}>
+          &lt;img src={GOOGLE_ICON} alt="" />
+          &lt;span>{action}&lt;br />with Google&lt;/span>
+        &lt;/button>
+      &lt;/div>
+      &lt;p>
+        {signup ? 'Already have an account? ' : "Don't have an account? "}
+        &lt;Link to={signup ? '/login' : '/register'} state={{ returnTo }}>{signup ? 'Log in' : 'Sign up'}&lt;/Link>
+      &lt;/p>
+    &lt;/section>
+  );
+}
+
+/**
+ * Redirects signed-in users to an allowed `returnTo` path.
+ * @function AuthPage
+ * @memberof module:pages/AuthPage~
+ */
+export default function AuthPage() {
+  const { session } = useAuth();
+  const location = useLocation();
+  const signup = location.pathname === '/register';
+  const returnTo = /^\/new\/(html|js|pjs|shader)$/.test(location.state?.returnTo ?? '')
+    ? location.state.returnTo
+    : '/';
+
+  if (session) return &lt;Navigate to={returnTo} replace />;
+
+  return (
+    &lt;main className="auth-page">
+      &lt;div className="auth-frame">
+        &lt;div className="inner">
+          &lt;div className={`forms${signup ? ' show-signup' : ''}`}>
+            &lt;AuthPanel active={!signup} returnTo={returnTo} />
+            &lt;div className="divider" aria-hidden="true" />
+            &lt;AuthPanel signup active={signup} returnTo={returnTo} />
+          &lt;/div>
+        &lt;/div>
+      &lt;/div>
+    &lt;/main>
+  );
+}
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-App.html">App</a></li><li><a href="module-components_AudioCredits.html">components/AudioCredits</a></li><li><a href="module-components_CloverLoading.html">components/CloverLoading</a></li><li><a href="module-components_CodeEditor_ActionBar.html">components/CodeEditor/ActionBar</a></li><li><a href="module-components_CodeEditor_CollabButton.html">components/CodeEditor/CollabButton</a></li><li><a href="module-components_CodeEditor_ConsolePanel.html">components/CodeEditor/ConsolePanel</a></li><li><a href="module-components_CodeEditor_FullscreenButton.html">components/CodeEditor/FullscreenButton</a></li><li><a href="module-components_CodeEditor_Heading.html">components/CodeEditor/Heading</a></li><li><a href="module-components_CodeEditor_HelpRequestButton.html">components/CodeEditor/HelpRequestButton</a></li><li><a href="module-components_CodeEditor_RestartButton.html">components/CodeEditor/RestartButton</a></li><li><a href="module-components_CodeEditor_SaveButton.html">components/CodeEditor/SaveButton</a></li><li><a href="module-components_CodeEditor_SettingsButton.html">components/CodeEditor/SettingsButton</a></li><li><a href="module-components_CodeEditor_SpinoffButton.html">components/CodeEditor/SpinoffButton</a></li><li><a href="module-components_CodeEditor_Workspace.html">components/CodeEditor/Workspace</a></li><li><a href="module-components_CodeEditor_main.html">components/CodeEditor/main</a></li><li><a href="module-components_CodeEditor_save-program.html">components/CodeEditor/save-program</a></li><li><a href="module-components_Comment.html">components/Comment</a></li><li><a href="module-components_CommentThread.html">components/CommentThread</a></li><li><a href="module-components_DarkModeButton.html">components/DarkModeButton</a></li><li><a href="module-components_DocumentationEditor.html">components/DocumentationEditor</a></li><li><a href="module-components_DocumentationIllustration.html">components/DocumentationIllustration</a></li><li><a href="module-components_DocumentationSections.html">components/DocumentationSections</a></li><li><a href="module-components_EditProfileIcon.html">components/EditProfileIcon</a></li><li><a href="module-components_EditProfileSkeleton.html">components/EditProfileSkeleton</a></li><li><a href="module-components_FlagButton.html">components/FlagButton</a></li><li><a href="module-components_FlagForm.html">components/FlagForm</a></li><li><a href="module-components_Guidelines.html">components/Guidelines</a></li><li><a href="module-components_HamburgerMenu.html">components/HamburgerMenu</a></li><li><a href="module-components_Home_SearchOpener.html">components/Home/SearchOpener</a></li><li><a href="module-components_MentionText.html">components/MentionText</a></li><li><a href="module-components_MentionTextarea.html">components/MentionTextarea</a></li><li><a href="module-components_Nav.html">components/Nav</a></li><li><a href="module-components_NewProgramGate.html">components/NewProgramGate</a></li><li><a href="module-components_ProcessingDocumentation.html">components/ProcessingDocumentation</a></li><li><a href="module-components_ProfileAvatar.html">components/ProfileAvatar</a></li><li><a href="module-components_ProfileProjectsSkeleton.html">components/ProfileProjectsSkeleton</a></li><li><a href="module-components_ProfileSkeleton.html">components/ProfileSkeleton</a></li><li><a href="module-components_RoleBadges.html">components/RoleBadges</a></li><li><a href="module-components_RouteFallback.html">components/RouteFallback</a></li><li><a href="module-components_SandboxPreview.html">components/SandboxPreview</a></li><li><a href="module-lib_AuthContext.html">lib/AuthContext</a></li><li><a href="module-lib_JSCodeBuilder.html">lib/JSCodeBuilder</a></li><li><a href="module-lib_avatars.html">lib/avatars</a></li><li><a href="module-lib_canvasDimensions.html">lib/canvasDimensions</a></li><li><a href="module-lib_comment-actions.html">lib/comment-actions</a></li><li><a href="module-lib_comment-votes.html">lib/comment-votes</a></li><li><a href="module-lib_community-comments.html">lib/community-comments</a></li><li><a href="module-lib_compilePjs.html">lib/compilePjs</a></li><li><a href="module-lib_consoleBridge.html">lib/consoleBridge</a></li><li><a href="module-lib_content-api.html">lib/content-api</a></li><li><a href="module-lib_documentationSections.html">lib/documentationSections</a></li><li><a href="module-lib_editorCommentFolding.html">lib/editorCommentFolding</a></li><li><a href="module-lib_editorControlIcon.html">lib/editorControlIcon</a></li><li><a href="module-lib_editorFoldPersistence.html">lib/editorFoldPersistence</a></li><li><a href="module-lib_editorSearch.html">lib/editorSearch</a></li><li><a href="module-lib_editorValueTools.html">lib/editorValueTools</a></li><li><a href="module-lib_editorValueToolsExtension.html">lib/editorValueToolsExtension</a></li><li><a href="module-lib_errorBuddy.html">lib/errorBuddy</a></li><li><a href="module-lib_loadProject.html">lib/loadProject</a></li><li><a href="module-lib_notification-compat.html">lib/notification-compat</a></li><li><a href="module-lib_previewLoading.html">lib/previewLoading</a></li><li><a href="module-lib_processingDocs.html">lib/processingDocs</a></li><li><a href="module-lib_programImages.html">lib/programImages</a></li><li><a href="module-lib_programMusic.html">lib/programMusic</a></li><li><a href="module-lib_programSounds.html">lib/programSounds</a></li><li><a href="module-lib_project-storage.html">lib/project-storage</a></li><li><a href="module-lib_projectFiles.html">lib/projectFiles</a></li><li><a href="module-lib_projectSettings.html">lib/projectSettings</a></li><li><a href="module-lib_shaderProject.html">lib/shaderProject</a></li><li><a href="module-lib_signedImageUpload.html">lib/signedImageUpload</a></li><li><a href="module-lib_storage.html">lib/storage</a></li><li><a href="module-lib_supabase.html">lib/supabase</a></li><li><a href="module-lib_useEditorTheme.html">lib/useEditorTheme</a></li><li><a href="module-lib_useUnsavedWarning.html">lib/useUnsavedWarning</a></li><li><a href="module-main.html">main</a></li><li><a href="module-pages_AuthPage.html">pages/AuthPage</a></li><li><a href="module-pages_Documentation.html">pages/Documentation</a></li><li><a href="module-pages_EditProfile.html">pages/EditProfile</a></li><li><a href="module-pages_Editor.html">pages/Editor</a></li><li><a href="module-pages_EditorJS.html">pages/EditorJS</a></li><li><a href="module-pages_EditorPJS.html">pages/EditorPJS</a></li><li><a href="module-pages_EditorShader.html">pages/EditorShader</a></li><li><a href="module-pages_Home.html">pages/Home</a></li><li><a href="module-pages_ModCenter.html">pages/ModCenter</a></li><li><a href="module-pages_NotFound.html">pages/NotFound</a></li><li><a href="module-pages_Notifications.html">pages/Notifications</a></li><li><a href="module-pages_Profile.html">pages/Profile</a></li><li><a href="module-pages_Project.html">pages/Project</a></li><li><a href="module-pages_Subscriptions.html">pages/Subscriptions</a></li><li><a href="module-pages_profile_ProfileHero.html">pages/profile/ProfileHero</a></li><li><a href="module-pages_profile_ProfileProjects.html">pages/profile/ProfileProjects</a></li><li><a href="module-pages_profile_ProfileTabs.html">pages/profile/ProfileTabs</a></li><li><a href="module-pages_profile_ProfileUpdates.html">pages/profile/ProfileUpdates</a></li><li><a href="module-pages_profile_buttons_EditButton.html">pages/profile/buttons/EditButton</a></li><li><a href="module-pages_profile_buttons_SubscribeButton.html">pages/profile/buttons/SubscribeButton</a></li><li><a href="module-pages_profile_main.html">pages/profile/main</a></li><li><a href="module-pages_profile_subscribe.html">pages/profile/subscribe</a></li><li><a href="module-pages_project-editor_ProjectLowerSection.html">pages/project-editor/ProjectLowerSection</a></li><li><a href="module-preview_cover-editor.html">preview/cover-editor</a></li><li><a href="module-preview_exporter.html">preview/exporter</a></li><li><a href="module-preview_shader-runtime.html">preview/shader-runtime</a></li></ul><h3>Classes</h3><ul><li><a href="module-lib_editorSearch-EditorSearchPanel.html">EditorSearchPanel</a></li><li><a href="module-lib_editorValueToolsExtension-ValueTools.html">ValueTools</a></li><li><a href="module-lib_loadProject.ProjectNotFoundError.html">ProjectNotFoundError</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 15:54:46 GMT-0500 (Eastern Standard Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

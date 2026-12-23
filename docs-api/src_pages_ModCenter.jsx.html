@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: src/pages/ModCenter.jsx</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: src/pages/ModCenter.jsx</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * Moderator report queue.
+ * @module pages/ModCenter
+ */
+/**
+ * todo:
+    - look up individual users
+    - search up comments
+    - suspend [DONE] / ban
+    - hide comments
+**/
+// a "target" refers to the program, user, or post being resolved
+
+import { useState, useEffect } from 'react'
+import { supabase } from '../lib/supabase'
+import { useAuth } from '../lib/AuthContext'
+import ProfileAvatar from '../components/ProfileAvatar'
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import { contentId, contentPages, contentRequest } from '../lib/content-api'
+
+/**
+ * Confirmation dialog for a moderator action.
+ * @param {Object} props `actionName`, `action` and `setVerifyOpen`.
+ * @function VerificationPopup
+ * @memberof module:pages/ModCenter~
+ */
+const VerificationPopup = ({ actionName, action, setVerifyOpen }) => {
+    return (
+        &lt;section className='mod-action-verify-cover'>
+            &lt;h1>Are you sure you want to proceed ({actionName})?&lt;/h1>
+            &lt;div>
+                &lt;button className='verify-cancel' onClick={() => setVerifyOpen(false)}>Cancel&lt;/button>
+                &lt;button className='verify-confirm' onClick={() => action()}>Yes, {actionName}&lt;/button>
+            &lt;/div>
+        &lt;/section>
+    );
+};
+
+/**
+ * Actions for resolving a report.
+ * @param {Object} props The report, its target and callbacks.
+ * @function ResolveForm
+ * @memberof module:pages/ModCenter~
+ */
+const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onCommentRemoved }) => {
+    const [verifyOpen, setVerifyOpen] = useState(false);
+    const { session } = useAuth();
+    const [actionError, setActionError] = useState('');
+    /**
+     * Records the outcome in whichever store holds the report.
+     * @param {string} resolution
+     * @function resolveReport
+     * @memberof module:pages/ModCenter~
+     */
+    const resolveReport = async (resolution) => {
+        if (report.source === 'v2') {
+            await contentRequest(`/api/v2/mod/reports/${contentId(report.id)}/resolve`, {
+                method: 'POST', session, body: { resolution },
+            });
+        } else {
+            const { error } = await supabase.from('reports')
+                .update({ status: `resolved:${resolution}`, resolved_by: session.user.id,
+                    resolved_at: new Date().toISOString() })
+                .eq('id', report.id);
+            if (error) throw error;
+        }
+        onResolved(report.id, report.source === 'v2' ? 'resolved' : `resolved:${resolution}`);
+        setResolveFormOpen(false);
+    };
+    /**
+     * Unpublishes a program and resolves the report.
+     * @param {string} id
+     * @function hideProgram
+     * @memberof module:pages/ModCenter~
+     */
+    const hideProgram = async (id) => {
+        const { error: hideError } = await supabase.from('projects')
+            .update({
+                'is_published': false,
+                'is_hidden': false,
+                updated_at: new Date().toISOString()
+            })
+            .eq('id', id);
+
+        if (hideError) throw hideError;
+        await resolveReport('hidden');
+    };
+    /**
+     * Changes a user's standing and resolves the report.
+     * @param {string} id
+     * @param {string} newStanding
+     * @function punishUser
+     * @memberof module:pages/ModCenter~
+     */
+    const punishUser = async (id, newStanding) => {
+        const { error } = await supabase.rpc('set_user_standing', {
+            target_id: id,
+            new_standing: newStanding,
+        });
+        if (error) throw error;
+        await resolveReport(newStanding);
+    };
+    /**
+     * Deletes the reported comment after confirmation.
+     * @function removeComment
+     * @memberof module:pages/ModCenter~
+     */
+    const removeComment = async () => {
+        if (!window.confirm('Remove this comment and its replies?')) return;
+        await contentRequest(`/api/v2/comments/${contentId(report.target_id)}`, {
+            method: 'DELETE', session,
+        });
+        onCommentRemoved();
+        await resolveReport('removed');
+    };
+    /**
+     * Runs an action and shows any error.
+     * @param {Function} action
+     * @function perform
+     * @memberof module:pages/ModCenter~
+     */
+    const perform = async (action) => {
+        try { setActionError(''); await action(); }
+        catch (error) { setActionError(error.message ?? String(error)); }
+    };
+
+    const baseURL = `${import.meta.env.BASE_URL}app/#/`;
+    const targetHref = report.target_type === 'program'
+        ? `${baseURL}project/${report.target_id}`
+        : report.target_type === 'user'
+          ? `${baseURL}profile/${report.target_id}`
+          : null;
+    const targetName = target.title ?? target.username ?? (report.target_type === 'post' ? 'comment' : 'Reported content');
+    return (
+        &lt;section className='resolve-form-cover'>
+            &lt;div className='resolve-form'>
+                &lt;button type="button" className='close-resolve-form' aria-label="Close resolve report dialog"
+                    onClick={() => setResolveFormOpen(false)}>
+                    &lt;svg xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                        &lt;line x1="18" y1="6" x2="6" y2="18">&lt;/line>
+                        &lt;line x1="6" y1="6" x2="18" y2="18">&lt;/line>
+                    &lt;/svg>
+                &lt;/button>
+                &lt;h2>Resolve report on {report.target_type}
+                    {' '}{targetHref
+                        ? &lt;a target="_blank" rel="noreferrer" href={targetHref}>{targetName}&lt;/a>
+                        : targetName}
+                    &lt;span style={{ color: "var(--muted)", fontSize: "0.7rem" }}>&lt;br>&lt;/br>Report ID: {report.id}&lt;/span>
+                &lt;/h2>
+                &lt;h4>{report.profiles?.username ?? 'Member'} reported for &lt;span style={{ color: "var(--primary)" }}>{report.reason}&lt;/span>&lt;/h4>
+                &lt;i style={{ color: "var(--muted)", marginBottom: "1rem" }}>{report.notes || "They did not provide any additional reasoning"}&lt;/i>
+                {report.target_type === 'post' &amp;&amp; (
+                    &lt;div className='reported-comment'>
+                        &lt;p>{target.body ?? 'Comment content is unavailable.'}&lt;/p>
+                        {target.projectId &amp;&amp; &lt;a href={`${baseURL}project/${target.projectId}`} target="_blank" rel="noreferrer">View program&lt;/a>}
+                        {target.authorId &amp;&amp; &lt;a href={`${baseURL}profile/${target.authorId}`} target="_blank" rel="noreferrer">View author&lt;/a>}
+                        {target.category &amp;&amp; &lt;span>Category: {target.category}&lt;/span>}
+                        {target.deletedAt &amp;&amp; &lt;span>Comment already removed&lt;/span>}
+                    &lt;/div>
+                )}
+                {report.target_type === 'user' &amp;&amp;
+                    &lt;i style={{ color: "var(--muted)", marginBottom: "1rem" }}>Recommended action:
+                        {' '}&lt;span style={{ fontWeight: 'bold' }}>
+                            {target.standing === 'outstanding' ? 'Suspend' : (target.standing === 'suspended' || target.standing === 'banned' ? 'Ban' : 'Suspend')}
+                        &lt;/span>
+                    &lt;/i>}
+                &lt;div className='resolve-options'>
+                    &lt;button className='resolve-dismiss'
+                        onClick={() => {
+                            setVerifyOpen(true);
+                            setActionError('');
+                        }}>
+                        Dismiss
+                    &lt;/button>
+                    {report.target_type === "program" &amp;&amp;
+                        &lt;button onClick={() => void perform(() => hideProgram(target.id))}>
+                            Hide Program
+                        &lt;/button>
+                    }
+                    {report.target_type === "user" &amp;&amp; (
+                        &lt;>
+                            &lt;button onClick={() => void perform(() => punishUser(target.id, 'suspended'))}>
+                                Suspend User
+                            &lt;/button>
+                            &lt;button onClick={() => void perform(() => punishUser(target.id, 'banned'))}>
+                                Ban User
+                            &lt;/button>
+                        &lt;/>
+                    )}
+                    {report.source === 'v2' &amp;&amp; report.target_type === 'post' &amp;&amp; report.status === 'unresolved' &amp;&amp; target.id &amp;&amp; !target.deletedAt &amp;&amp; (
+                        &lt;button onClick={() => void perform(removeComment)}>Remove Comment&lt;/button>
+                    )}
+                &lt;/div>
+                {verifyOpen &amp;&amp; &lt;VerificationPopup actionName='dismiss' action={() => void perform(() => resolveReport('dismissed'))} setVerifyOpen={setVerifyOpen} />}
+                {actionError &amp;&amp; &lt;p role='alert'>{actionError}&lt;/p>}
+            &lt;/div>
+        &lt;/section>
+    );
+};
+
+const reportsPerPage = 20;
+/**
+ * The report queue page.
+ * @function ModCenter
+ * @memberof module:pages/ModCenter~
+ */
+const ModCenter = () => {
+    const { session } = useAuth();
+    const [reports, setReports] = useState([]);
+    const [targets, setTargets] = useState([]); // Reported users, programs, or comments
+    const [error, setError] = useState("");
+    const [resolveFormOpen, setResolveFormOpen] = useState(false);
+    const [selectedReportIndex, setSelectedReportIndex] = useState(0);
+    const [curPage, setCurPage] = useState(0);
+    const [totalReports, setTotalReports] = useState(0);
+    const [inputPage, setInputPage] = useState(curPage);
+    const [category, setCategory] = useState('program');
+    const [loading, setLoading] = useState(true);
+
+    useEffect(() => {
+        setCurPage(0);
+        setInputPage(0);
+    }, [category]);
+    useEffect(() => {
+        let active = true;
+        /**
+         * Loads unresolved reports from both stores.
+         * @function fetchReports
+         * @memberof module:pages/ModCenter~
+         */
+        const fetchReports = async () => {
+            try {
+                setLoading(true);
+                if (!session) return;
+                const legacy = [];
+                for (let offset = 0; ; offset += 500) {
+                    const { data, error } = await supabase.from('reports')
+                        .select('*, profiles!reports_reporter_id_fkey(*)')
+                        .eq('status', 'unresolved')
+                        .order('created_at', { ascending: false })
+                        .range(offset, offset + 499);
+                    if (error) throw error;
+                    legacy.push(...(data ?? []));
+                    if ((data?.length ?? 0) &lt; 500) break;
+                }
+                const fresh = await contentPages('/api/v2/mod/reports', session);
+                const reporterIds = [...new Set(fresh.map(row => row.reporterId))];
+                const profiles = reporterIds.length ? await supabase.from('profiles')
+                    .select('id,username,avatar_url').in('id', reporterIds) : { data: [], error: null };
+                if (profiles.error) throw profiles.error;
+                const byId = new Map((profiles.data ?? []).map(row => [row.id, row]));
+                const combined = [
+                    ...legacy.map(row => ({ ...row, source: 'legacy' })),
+                    ...fresh.map(row => ({
+                        id: row.id, reporter_id: row.reporterId,
+                        target_type: row.targetType === 'comment' ? 'post' : row.targetType,
+                        target_id: row.targetId, reason: row.reason, notes: row.notes,
+                        status: row.status, created_at: row.createdAt,
+                        profiles: byId.get(row.reporterId) ?? {}, source: 'v2',
+                        comment: row.comment,
+                    })),
+                ].filter(row => row.target_type === category &amp;&amp; row.status === 'unresolved')
+                    .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
+                const data = combined.slice(curPage * reportsPerPage, (curPage + 1) * reportsPerPage);
+                const fetchedTargets = await Promise.all(data.map(report => fetchTarget(report.target_type, report.target_id)));
+                if (!active) return;
+                setTargets(fetchedTargets);
+                setTotalReports(combined.length);
+                setInputPage(curPage + 1);
+                setLoading(false);
+                setReports(data);
+                setError("");
+            } catch (err) {
+                if (!active) return;
+                setError(err);
+                setLoading(false);
+                console.error(err);
+            }
+        };
+        void fetchReports();
+        return () => { active = false; };
+    }, [curPage, category, session]);
+
+    /**
+     * Loads the reported program, user or comment.
+     * @param {string} targetType
+     * @param {string} targetId
+     * @function fetchTarget
+     * @memberof module:pages/ModCenter~
+     */
+    const fetchTarget = async (targetType, targetId) => {
+        try {
+            let data = [];
+            let fetchError = "";
+            switch (targetType) {
+                case 'program':
+                    const { data: programData, error: fetchProgramError } = await supabase.from('projects')
+                        .select('*')
+                        .eq('id', targetId);
+
+                    if (fetchProgramError) {
+                        console.error(fetchProgramError)
+                        return [];
+                    }
+                    data = programData?.[0];
+                    break;
+                case 'user':
+                    const { data: userData, error: fetchUserError } = await supabase.from('profiles')
+                        .select('*')
+                        .eq('id', targetId);
+                    if (fetchUserError) {
+                        console.error(fetchUserError)
+                        return [];
+                    }
+                    data = userData?.[0];
+                    break;
+                case 'post':
+                    const postData = await contentRequest(`/api/v2/comments/${targetId}`, {
+                        method: 'GET'
+                    });
+                    data = postData;
+                    break;
+            }
+            return data;
+        } catch (err) {
+            console.error(err)
+        }
+    };
+
+    const LoadingScreen = &lt;div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "30vh" }}>
+        &lt;h1 style={{ color: "var(--muted)" }}>Loading...&lt;/h1>
+    &lt;/div>;
+
+    return (
+        &lt;main className='mod-center'>
+            &lt;nav className='mod-center-nav'>
+                &lt;h1>Mod Center&lt;/h1>
+                &lt;hr />
+                &lt;h2 aria-selected={category === 'program'} onClick={() => setCategory('program')}>Programs&lt;/h2>
+                &lt;h2 aria-selected={category === 'user'} onClick={() => setCategory('user')}>Users&lt;/h2>
+                &lt;h2 aria-selected={category === 'post'} onClick={() => setCategory('post')}>Posts&lt;/h2>
+            &lt;/nav>
+            &lt;section>
+                &lt;h2>{category[0].toUpperCase() + category.slice(1)} Reports&lt;/h2>
+                {loading &amp;&amp; LoadingScreen}
+                {error &amp;&amp; &lt;p className="state-error">{error.message ?? error}&lt;/p>}
+                &lt;div className='reports-wrapper'>
+                    {reports.map((report, index) => {
+                        const reporterProfile = report.profiles;
+                        const target = targets[index] ?? {};
+                        const targetHref = report.target_type === 'program'
+                            ? `${import.meta.env.BASE_URL}app/#/project/${report.target_id}`
+                            : report.target_type === 'user'
+                              ? `${import.meta.env.BASE_URL}app/#/profile/${report.target_id}`
+                              : null;
+                        const targetName = target.title ?? target.username ?? (report.target_type === 'post' ? 'comment' : 'Reported content');
+                        // console.log(target)
+                        return (
+                            &lt;div key={report.id} className='report-log'>
+                                &lt;div className='report-log-title'>
+                                    &lt;ProfileAvatar avatarUrl={reporterProfile?.avatar_url} />
+                                    &lt;h3>
+                                        &lt;a href={`${import.meta.env.BASE_URL}app/#/profile/${report.reporter_id}`}>{reporterProfile?.username ?? 'Member'}&lt;/a>
+                                        {' '}reported on {report.target_type}{' '}
+                                        {targetHref
+                                            ? &lt;a target="_blank" rel="noreferrer" href={targetHref}>{targetName}&lt;/a>
+                                            : targetName}
+                                    &lt;/h3>
+                                &lt;/div>
+                                &lt;h4>Reason: &lt;span style={{ color: "var(--primary)", fontWeight: "normal" }}>{report.reason}&lt;/span>&lt;/h4>
+                                &lt;p>&lt;span style={{ fontWeight: "bold" }}>Additional Info&lt;/span>: {report.notes ?? "None provided"}&lt;/p>
+                                {report.target_type === 'post' &amp;&amp; (
+                                    &lt;p className="reported-comment-preview">{target.body ? `${target.body.slice(0, 20)}...` : 'Comment content is unavailable.'}&lt;/p>
+                                )}
+                                &lt;div className='report-actions'>
+                                    &lt;button onClick={() => {
+                                        setResolveFormOpen(true);
+                                        setSelectedReportIndex(index);
+                                    }}>
+                                        Resolve
+                                    &lt;/button>
+                                &lt;/div>
+                            &lt;/div>
+                        );
+                    })}
+                &lt;/div>
+
+                {loading &amp;&amp; totalReports > 12 &amp;&amp; LoadingScreen}
+                &lt;div className='reports-nav'>
+                    &lt;button onClick={() => setCurPage(cur => Math.max(cur - 1, 0))}
+                        disabled={curPage === 0}>
+                        &lt;ArrowBackIcon />
+                    &lt;/button>
+                    &lt;p>Page &lt;/p>
+                    &lt;input
+                        type='number'
+                        min={1}
+                        value={inputPage}
+                        max={Math.max(1, Math.ceil(totalReports / reportsPerPage))}
+                        onChange={(e) => setInputPage(e.target.value)}
+                        onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                                setCurPage(Math.max(0, Math.min(Number(e.target.value) - 1, Math.ceil(totalReports / reportsPerPage) - 1)));
+                            }
+                        }} />
+                    &lt;p>of {Math.max(1, Math.ceil(totalReports / reportsPerPage))}&lt;/p>
+                    &lt;button onClick={() => setCurPage(cur => Math.min(cur + 1, Math.max(0, Math.ceil(totalReports / reportsPerPage) - 1)))}
+                        disabled={curPage >= Math.ceil(totalReports / reportsPerPage) - 1}>
+                        &lt;ArrowForwardIcon />
+                    &lt;/button>
+                &lt;/div>
+            &lt;/section>
+            {resolveFormOpen &amp;&amp;
+                reports.length > 0 &amp;&amp;
+                targets.length > 0 &amp;&amp;
+                &lt;ResolveForm
+                    report={reports[selectedReportIndex]}
+                    target={targets[selectedReportIndex] ?? {}}
+                    setResolveFormOpen={setResolveFormOpen}
+                    onResolved={(reportId, status) => setReports(current => current.map(item =>
+                        item.id === reportId ? { ...item, status } : item))}
+                    onCommentRemoved={() => setTargets(current => current.map((target, index) =>
+                        index === selectedReportIndex &amp;&amp; target
+                            ? { ...target, deletedAt: new Date().toISOString() }
+                            : target
+                    ))}
+                />}
+        &lt;/main>
+    );
+};
+
+export default ModCenter;
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-App.html">App</a></li><li><a href="module-components_AudioCredits.html">components/AudioCredits</a></li><li><a href="module-components_CloverLoading.html">components/CloverLoading</a></li><li><a href="module-components_CodeEditor_ActionBar.html">components/CodeEditor/ActionBar</a></li><li><a href="module-components_CodeEditor_CollabButton.html">components/CodeEditor/CollabButton</a></li><li><a href="module-components_CodeEditor_ConsolePanel.html">components/CodeEditor/ConsolePanel</a></li><li><a href="module-components_CodeEditor_FullscreenButton.html">components/CodeEditor/FullscreenButton</a></li><li><a href="module-components_CodeEditor_Heading.html">components/CodeEditor/Heading</a></li><li><a href="module-components_CodeEditor_HelpRequestButton.html">components/CodeEditor/HelpRequestButton</a></li><li><a href="module-components_CodeEditor_RestartButton.html">components/CodeEditor/RestartButton</a></li><li><a href="module-components_CodeEditor_SaveButton.html">components/CodeEditor/SaveButton</a></li><li><a href="module-components_CodeEditor_SettingsButton.html">components/CodeEditor/SettingsButton</a></li><li><a href="module-components_CodeEditor_SpinoffButton.html">components/CodeEditor/SpinoffButton</a></li><li><a href="module-components_CodeEditor_Workspace.html">components/CodeEditor/Workspace</a></li><li><a href="module-components_CodeEditor_main.html">components/CodeEditor/main</a></li><li><a href="module-components_CodeEditor_save-program.html">components/CodeEditor/save-program</a></li><li><a href="module-components_Comment.html">components/Comment</a></li><li><a href="module-components_CommentThread.html">components/CommentThread</a></li><li><a href="module-components_DarkModeButton.html">components/DarkModeButton</a></li><li><a href="module-components_DocumentationEditor.html">components/DocumentationEditor</a></li><li><a href="module-components_DocumentationIllustration.html">components/DocumentationIllustration</a></li><li><a href="module-components_DocumentationSections.html">components/DocumentationSections</a></li><li><a href="module-components_EditProfileIcon.html">components/EditProfileIcon</a></li><li><a href="module-components_EditProfileSkeleton.html">components/EditProfileSkeleton</a></li><li><a href="module-components_FlagButton.html">components/FlagButton</a></li><li><a href="module-components_FlagForm.html">components/FlagForm</a></li><li><a href="module-components_Guidelines.html">components/Guidelines</a></li><li><a href="module-components_HamburgerMenu.html">components/HamburgerMenu</a></li><li><a href="module-components_Home_SearchOpener.html">components/Home/SearchOpener</a></li><li><a href="module-components_MentionText.html">components/MentionText</a></li><li><a href="module-components_MentionTextarea.html">components/MentionTextarea</a></li><li><a href="module-components_Nav.html">components/Nav</a></li><li><a href="module-components_NewProgramGate.html">components/NewProgramGate</a></li><li><a href="module-components_ProcessingDocumentation.html">components/ProcessingDocumentation</a></li><li><a href="module-components_ProfileAvatar.html">components/ProfileAvatar</a></li><li><a href="module-components_ProfileProjectsSkeleton.html">components/ProfileProjectsSkeleton</a></li><li><a href="module-components_ProfileSkeleton.html">components/ProfileSkeleton</a></li><li><a href="module-components_RoleBadges.html">components/RoleBadges</a></li><li><a href="module-components_RouteFallback.html">components/RouteFallback</a></li><li><a href="module-components_SandboxPreview.html">components/SandboxPreview</a></li><li><a href="module-lib_AuthContext.html">lib/AuthContext</a></li><li><a href="module-lib_JSCodeBuilder.html">lib/JSCodeBuilder</a></li><li><a href="module-lib_avatars.html">lib/avatars</a></li><li><a href="module-lib_canvasDimensions.html">lib/canvasDimensions</a></li><li><a href="module-lib_comment-actions.html">lib/comment-actions</a></li><li><a href="module-lib_comment-votes.html">lib/comment-votes</a></li><li><a href="module-lib_community-comments.html">lib/community-comments</a></li><li><a href="module-lib_compilePjs.html">lib/compilePjs</a></li><li><a href="module-lib_consoleBridge.html">lib/consoleBridge</a></li><li><a href="module-lib_content-api.html">lib/content-api</a></li><li><a href="module-lib_documentationSections.html">lib/documentationSections</a></li><li><a href="module-lib_editorCommentFolding.html">lib/editorCommentFolding</a></li><li><a href="module-lib_editorControlIcon.html">lib/editorControlIcon</a></li><li><a href="module-lib_editorFoldPersistence.html">lib/editorFoldPersistence</a></li><li><a href="module-lib_editorSearch.html">lib/editorSearch</a></li><li><a href="module-lib_editorValueTools.html">lib/editorValueTools</a></li><li><a href="module-lib_editorValueToolsExtension.html">lib/editorValueToolsExtension</a></li><li><a href="module-lib_errorBuddy.html">lib/errorBuddy</a></li><li><a href="module-lib_loadProject.html">lib/loadProject</a></li><li><a href="module-lib_notification-compat.html">lib/notification-compat</a></li><li><a href="module-lib_previewLoading.html">lib/previewLoading</a></li><li><a href="module-lib_processingDocs.html">lib/processingDocs</a></li><li><a href="module-lib_programImages.html">lib/programImages</a></li><li><a href="module-lib_programMusic.html">lib/programMusic</a></li><li><a href="module-lib_programSounds.html">lib/programSounds</a></li><li><a href="module-lib_project-storage.html">lib/project-storage</a></li><li><a href="module-lib_projectFiles.html">lib/projectFiles</a></li><li><a href="module-lib_projectSettings.html">lib/projectSettings</a></li><li><a href="module-lib_shaderProject.html">lib/shaderProject</a></li><li><a href="module-lib_signedImageUpload.html">lib/signedImageUpload</a></li><li><a href="module-lib_storage.html">lib/storage</a></li><li><a href="module-lib_supabase.html">lib/supabase</a></li><li><a href="module-lib_useEditorTheme.html">lib/useEditorTheme</a></li><li><a href="module-lib_useUnsavedWarning.html">lib/useUnsavedWarning</a></li><li><a href="module-main.html">main</a></li><li><a href="module-pages_AuthPage.html">pages/AuthPage</a></li><li><a href="module-pages_Documentation.html">pages/Documentation</a></li><li><a href="module-pages_EditProfile.html">pages/EditProfile</a></li><li><a href="module-pages_Editor.html">pages/Editor</a></li><li><a href="module-pages_EditorJS.html">pages/EditorJS</a></li><li><a href="module-pages_EditorPJS.html">pages/EditorPJS</a></li><li><a href="module-pages_EditorShader.html">pages/EditorShader</a></li><li><a href="module-pages_Home.html">pages/Home</a></li><li><a href="module-pages_ModCenter.html">pages/ModCenter</a></li><li><a href="module-pages_NotFound.html">pages/NotFound</a></li><li><a href="module-pages_Notifications.html">pages/Notifications</a></li><li><a href="module-pages_Profile.html">pages/Profile</a></li><li><a href="module-pages_Project.html">pages/Project</a></li><li><a href="module-pages_Subscriptions.html">pages/Subscriptions</a></li><li><a href="module-pages_profile_ProfileHero.html">pages/profile/ProfileHero</a></li><li><a href="module-pages_profile_ProfileProjects.html">pages/profile/ProfileProjects</a></li><li><a href="module-pages_profile_ProfileTabs.html">pages/profile/ProfileTabs</a></li><li><a href="module-pages_profile_ProfileUpdates.html">pages/profile/ProfileUpdates</a></li><li><a href="module-pages_profile_buttons_EditButton.html">pages/profile/buttons/EditButton</a></li><li><a href="module-pages_profile_buttons_SubscribeButton.html">pages/profile/buttons/SubscribeButton</a></li><li><a href="module-pages_profile_main.html">pages/profile/main</a></li><li><a href="module-pages_profile_subscribe.html">pages/profile/subscribe</a></li><li><a href="module-pages_project-editor_ProjectLowerSection.html">pages/project-editor/ProjectLowerSection</a></li><li><a href="module-preview_cover-editor.html">preview/cover-editor</a></li><li><a href="module-preview_exporter.html">preview/exporter</a></li><li><a href="module-preview_shader-runtime.html">preview/shader-runtime</a></li></ul><h3>Classes</h3><ul><li><a href="module-lib_editorSearch-EditorSearchPanel.html">EditorSearchPanel</a></li><li><a href="module-lib_editorValueToolsExtension-ValueTools.html">ValueTools</a></li><li><a href="module-lib_loadProject.ProjectNotFoundError.html">ProjectNotFoundError</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 15:54:46 GMT-0500 (Eastern Standard Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

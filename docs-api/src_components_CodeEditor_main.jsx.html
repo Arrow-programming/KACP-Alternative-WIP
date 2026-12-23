@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: src/components/CodeEditor/main.jsx</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: src/components/CodeEditor/main.jsx</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * The editor: file state, preview source and saving.
+ * @module components/CodeEditor/main
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import buildJs, { getJsRenderer, setJsRenderer } from '../../lib/JSCodeBuilder';
+import useUnsavedWarning from "../../lib/useUnsavedWarning";
+import {
+  bundleProjectFiles,
+  getStarterContent,
+  isHtmlFile,
+  normalizeFileName,
+  parseHtmlProjectFiles,
+  sortFilesForTabs,
+} from '../../lib/projectFiles';
+import {
+  getShaderPassStarter,
+  getShaderProjectFiles,
+  getShaderRuntimeUrl,
+  DEFAULT_SHADER_BUFFER_OPTIONS,
+  SHADER_ASSETS,
+} from '../../lib/shaderProject';
+
+import { useAuth } from '../../lib/AuthContext';
+import { supabase } from '../../lib/supabase';
+import { uploadDataUrl } from '../../lib/storage';
+import { getCanvasDimension } from '../../lib/canvasDimensions';
+import { getDocumentationSection } from '../../lib/documentationSections';
+
+// Components
+import Heading from './Heading';
+import ActionBar from './ActionBar';
+import Workspace from './Workspace';
+
+// Save
+import saveProgram from './save-program';
+
+/**
+ * Converts older html/css/js code into one HTML page.
+ * @param {Object} code
+ * @returns {string}
+ * @function toSingleHtml
+ * @memberof module:components/CodeEditor/main~
+ */
+function toSingleHtml(code) {
+  if (code?.format === 'single') return code?.source;
+  return `&lt;!doctype html>
+&lt;html>
+  &lt;head>
+    &lt;meta charset="utf-8">
+    &lt;style>
+      ${code?.css ?? ""}
+    &lt;/style>
+  &lt;/head>
+  &lt;body>
+    ${code?.html ?? ""}
+    &lt;script>
+    ${code?.js ?? ""}
+    &lt;/script>
+  &lt;/body>
+&lt;/html>`;
+}
+
+/**
+ * Recovers the sketch from any saved format, including wrapped PJS pages. Falls back to the sample.
+ * @param {Object|string} code
+ * @returns {string}
+ * @function getJsSource
+ * @memberof module:components/CodeEditor/main~
+ */
+function getJsSource(code) {
+  if (typeof code === "string") return code;
+  if (code?.format === "pjs" &amp;&amp; typeof code.source === "string") return code.source;
+  if (code?.format === "single" &amp;&amp; typeof code.source === "string") {
+    const scriptMatch = [...code.source.matchAll(/&lt;script\b[^>]*>([\s\S]*?)&lt;\/script>/gi)].at(-1);
+    if (!scriptMatch) return code.source;
+
+    const wrappedCode = scriptMatch[1].trim();
+    const pjsMatch = wrappedCode.match(/^const\s+Program\s*=\s*\(\)\s*=>\s*\{([\s\S]*)\};\s*try\s*\{\s*runPJS\(Program(?:\)|,)/);
+    if (pjsMatch) return pjsMatch[1].trim();
+    return wrappedCode;
+  }
+  return sampleP5;
+}
+
+/**
+ * @param {Object} code
+ * @returns {boolean}
+ * @function isPjsCode
+ * @memberof module:components/CodeEditor/main~
+ */
+function isPjsCode(code) {
+  if (code?.format === 'multifile') return false;
+  return code?.format === 'pjs'
+    || (code?.format === 'single' &amp;&amp; typeof code.source === 'string'
+      &amp;&amp; (/processing\.js/.test(code.source) || /runPJS\(Program\)/.test(code.source)));
+}
+
+const sampleP5 = `// you can load fonts using "///font:font name" (case sensitive).
+// ANY font from Google Fonts is supported.
+///font:Jura
+
+// setup runs once on program start
+function setup() {
+  createCanvas(400, 400);
+  textAlign(LEFT, TOP);
+  textFont("Jura", 20)
+}
+
+// draw runs once per frame
+function draw() {
+  background(0, 0, 0);
+  fill(255, 0, 0);
+  ellipse(200, 200, 100, 100);
+  fill(255);
+  text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
+}`;
+
+/**
+ * @param {Object} props Project, current user, dialog openers and documentation entry.
+ * @function CodeEditor
+ * @memberof module:components/CodeEditor/main~
+ */
+export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab, documentation, onDocumentationSectionChange }) {
+  const { session } = useAuth();
+  const navigate = useNavigate();
+  const isShaderMode = project?.type === 'shader' || project?.code?.kind === 'shader';
+  const projectType = isShaderMode ? 'shader' : project?.type ?? (isPjsCode(project?.code) ? 'js' : 'html');
+  const editorReady = Boolean(project);
+  const canvasWidth = getCanvasDimension(project?.canvas_width ?? project?.code?.canvasWidth);
+  const canvasHeight = getCanvasDimension(project?.canvas_height ?? project?.code?.canvasHeight);
+
+  const initialHtmlState = useMemo(() => parseHtmlProjectFiles(project?.code), [project?.code]);
+  const [files, setFiles] = useState(initialHtmlState.files);
+  const [entryFile, setEntryFile] = useState(initialHtmlState.entry);
+  const [activeFileName, setActiveFileName] = useState(() => (
+    isShaderMode &amp;&amp; initialHtmlState.files.some(file => file.name === 'image.glsl')
+      ? 'image.glsl'
+      : initialHtmlState.entry
+  ));
+  const [previewEntry, setPreviewEntry] = useState(initialHtmlState.entry);
+
+  const [editedSource, setEditedSource] = useState(() =>
+    projectType === 'js' ? getJsSource(project?.code) : ''
+  );
+
+  const [savingProject, setSavingProject] = useState(false);
+  const [editorTitle, setEditorTitle] = useState(project?.title ?? 'New Project');
+  const previewRef = useRef(null);
+  const [previewVersion, setPreviewVersion] = useState(0);
+  const [saveProjectError, setSaveProjectError] = useState('');
+  const [saveProjectStatus, setSaveProjectStatus] = useState('');
+  const [shaderBufferOptions, setShaderBufferOptions] = useState(
+    () => project?.code?.shaderBufferOptions ?? {},
+  );
+  const [shaderPaused, setShaderPaused] = useState(false);
+
+  const jsRenderer = projectType === 'js' ? getJsRenderer(editedSource) : 'p5';
+  const documentationSection = getDocumentationSection(project, {
+    renderer: projectType === 'js' ? jsRenderer : undefined,
+    activeFileName,
+  });
+  useEffect(() => {
+    onDocumentationSectionChange?.(documentationSection);
+  }, [documentationSection, onDocumentationSectionChange]);
+  const shaderFiles = useMemo(
+    () => isShaderMode
+      ? files.filter(file => file.name.toLowerCase().endsWith('.glsl')).map(file => file.name)
+      : [],
+    [files, isShaderMode],
+  );
+  const hiddenFileNames = isShaderMode
+    ? files.filter(file => !file.name.toLowerCase().endsWith('.glsl')).map(file => file.name)
+    : [];
+  const shaderRuntimeUrl = useMemo(
+    () => getShaderRuntimeUrl(window.location.origin, import.meta.env.BASE_URL),
+    [],
+  );
+  const liveShaderProjectFiles = useMemo(
+    () => isShaderMode ? getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl) : files,
+    [files, isShaderMode, shaderFiles, shaderRuntimeUrl],
+  );
+  const savedShaderProjectFiles = useMemo(
+    () => isShaderMode
+      ? getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl, shaderBufferOptions)
+      : files,
+    [files, isShaderMode, shaderBufferOptions, shaderFiles, shaderRuntimeUrl],
+  );
+
+  const safePreviewEntry = useMemo(() => {
+    if (projectType !== 'html') return entryFile;
+    if (files.some(file => file.name.toLowerCase() === previewEntry.toLowerCase() &amp;&amp; isHtmlFile(file.name))) {
+      return files.find(file => file.name.toLowerCase() === previewEntry.toLowerCase()).name;
+    }
+    return entryFile;
+  }, [entryFile, files, previewEntry, projectType]);
+
+  const liveCode = useMemo(() => ({
+    format: 'single',
+    source: projectType === 'js'
+      ? buildJs(canvasWidth, canvasHeight, editorTitle, editedSource)
+      : bundleProjectFiles(
+        isShaderMode ? liveShaderProjectFiles : files,
+        safePreviewEntry,
+      ),
+  }), [canvasHeight, canvasWidth, editedSource, editorTitle, files, isShaderMode, liveShaderProjectFiles, projectType, safePreviewEntry]);
+
+  // null means "take a fresh snapshot of the saved code on the next render"
+  const snapshot = JSON.stringify([editedSource, files, shaderBufferOptions]);
+  const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
+  if (savedSnapshot === null) setSavedSnapshot(snapshot);
+  useUnsavedWarning(savedSnapshot !== null &amp;&amp; snapshot !== savedSnapshot);
+
+  // Keep local editor state in step with the `project` prop. This runs during render
+  // (React's "adjusting state when a prop changes" pattern) instead of in an effect, so
+  // the editor never paints one frame of stale files.
+  const projectKey = project?.id ?? (project?.newly_made ? '__new__' : '');
+  const [syncedTitle, setSyncedTitle] = useState(project?.title);
+  if (syncedTitle !== project?.title) {
+    setSyncedTitle(project?.title);
+    setEditorTitle(project?.title || 'New Project');
+  }
+
+  const [syncedProject, setSyncedProject] = useState({
+    key: projectKey,
+    code: project?.code,
+    type: projectType,
+  });
+  if (
+    syncedProject.key !== projectKey
+    || syncedProject.code !== project?.code
+    || syncedProject.type !== projectType
+  ) {
+    const switchedProject = syncedProject.key !== projectKey;
+    setSyncedProject({ key: projectKey, code: project?.code, type: projectType });
+    setShaderBufferOptions(project?.code?.shaderBufferOptions ?? {});
+    setShaderPaused(false);
+    setSavedSnapshot(null);
+
+    if (projectType === 'js') {
+      setEditedSource(getJsSource(project?.code));
+    } else {
+      const parsed = parseHtmlProjectFiles(project?.code);
+      const defaultActiveFile = isShaderMode
+        ? parsed.files.find(file => file.name === 'image.glsl')?.name ?? parsed.entry
+        : parsed.entry;
+      const keepName = (current, predicate = () => true, fallback = defaultActiveFile) => {
+        const match = parsed.files.find(file =>
+          file.name.toLowerCase() === current.toLowerCase() &amp;&amp; predicate(file));
+        return !switchedProject &amp;&amp; match ? match.name : fallback;
+      };
+      setFiles(parsed.files);
+      setEntryFile(parsed.entry);
+      setActiveFileName(current => keepName(current));
+      setPreviewEntry(current => keepName(current, file => isHtmlFile(file.name), parsed.entry));
+    }
+  }
+
+  // Allow clicking local &lt;a href="about.html"> links inside the HTML preview iframe
+  useEffect(() => {
+    if (projectType !== 'html') return undefined;
+
+    /**
+     * Follows links between HTML files clicked in the preview.
+     * @param {MessageEvent} event
+     * @function handlePreviewMessage
+     * @memberof module:components/CodeEditor/main~
+     */
+    function handlePreviewMessage(event) {
+      if (!previewRef.current?.isMessageFromPreview(event.source)) return;
+      if (!event.data || event.data.type !== 'kacl:navigate-file') return;
+      const targetName = event.data.file;
+      if (typeof targetName !== 'string') return;
+      const match = files.find(file => file.name.toLowerCase() === targetName.toLowerCase() &amp;&amp; isHtmlFile(file.name));
+      if (match) {
+        setPreviewEntry(match.name);
+        setPreviewVersion(version => version + 1);
+      }
+    }
+
+    window.addEventListener('message', handlePreviewMessage);
+    return () => window.removeEventListener('message', handlePreviewMessage);
+  }, [files, projectType]);
+
+  /**
+   * Clears the save error and status messages.
+   * @function clearSaveNotices
+   * @memberof module:components/CodeEditor/main~
+   */
+  function clearSaveNotices() {
+    setSaveProjectError('');
+    setSaveProjectStatus('');
+  }
+
+  /**
+   * @param {string} fileName
+   * @param {string} content
+   * @function updateFileContent
+   * @memberof module:components/CodeEditor/main~
+   */
+  function updateFileContent(fileName, content) {
+    setFiles(current => current.map(file => (file.name === fileName ? { ...file, content } : file)));
+    clearSaveNotices();
+  }
+
+  /**
+   * Adds a file. Shader projects accept only .glsl.
+   * @param {string} rawName
+   * @returns {Object} `ok` with `name` or `error`.
+   * @function addFile
+   * @memberof module:components/CodeEditor/main~
+   */
+  function addFile(rawName) {
+    if (isShaderMode &amp;&amp; !/\.glsl$/i.test(rawName.trim())) {
+      return { ok: false, error: 'Shader passes must use the .glsl file extension.' };
+    }
+
+    const normalized = normalizeFileName(rawName);
+    if (!normalized.ok) return normalized;
+
+    const exists = files.some(file => file.name.toLowerCase() === normalized.name.toLowerCase());
+    if (exists) {
+      return { ok: false, error: `A file named "${normalized.name}" already exists.` };
+    }
+
+    const newFile = {
+      name: normalized.name,
+      content: isShaderMode
+        ? getShaderPassStarter(normalized.name)
+        : getStarterContent(normalized.name),
+    };
+    setFiles(current => sortFilesForTabs([...current, newFile], entryFile));
+    setActiveFileName(newFile.name);
+    clearSaveNotices();
+    return { ok: true, name: newFile.name };
+  }
+
+  /**
+   * Renames a file. The entry file cannot be renamed.
+   * @param {string} oldName
+   * @param {string} rawNewName
+   * @returns {Object} `ok` with `name` or `error`.
+   * @function renameFile
+   * @memberof module:components/CodeEditor/main~
+   */
+  function renameFile(oldName, rawNewName) {
+
+    //Check this before any possible ok returns.  Note to Bearkirb: If statement forest could be trimmed later.
+    if (isShaderMode &amp;&amp; !/\.glsl$/i.test(rawNewName.trim())) {
+      return { ok: false, error: 'Shader passes must use the .glsl file extension.' };
+    }
+
+    if (oldName.toLowerCase() === entryFile.toLowerCase()) {
+      return { ok: false, error: `The entry file "${entryFile}" cannot be renamed.` };
+    }
+
+    const normalized = normalizeFileName(rawNewName);
+    if (!normalized.ok) return normalized;
+
+    if (normalized.name.toLowerCase() === oldName.toLowerCase() &amp;&amp; normalized.name === oldName) {
+      return { ok: true, name: oldName };
+    }
+
+    const conflict = files.some(
+      file => file.name !== oldName &amp;&amp; file.name.toLowerCase() === normalized.name.toLowerCase(),
+    );
+    if (conflict) {
+      return { ok: false, error: `A file named "${normalized.name}" already exists.` };
+    }
+
+    
+
+    setFiles(current =>
+      sortFilesForTabs(
+        current.map(file => (file.name === oldName ? { ...file, name: normalized.name } : file)),
+        entryFile,
+      ),
+    );
+    if (activeFileName === oldName) setActiveFileName(normalized.name);
+    if (previewEntry === oldName) {
+      setPreviewEntry(isHtmlFile(normalized.name) ? normalized.name : entryFile);
+    }
+    clearSaveNotices();
+    return { ok: true, name: normalized.name };
+  }
+
+  /**
+   * Deletes a file. The entry file cannot be deleted.
+   * @param {string} fileName
+   * @returns {Object} `ok`, and `error` on failure.
+   * @function deleteFile
+   * @memberof module:components/CodeEditor/main~
+   */
+  function deleteFile(fileName) {
+    if (fileName.toLowerCase() === entryFile.toLowerCase()) {
+      return { ok: false, error: `The entry file "${entryFile}" cannot be deleted.` };
+    }
+
+    const index = files.findIndex(file => file.name === fileName);
+    if (index === -1) return { ok: true };
+    const next = files.filter(file => file.name !== fileName);
+
+    setFiles(next);
+    if (activeFileName === fileName) {
+      const fallback = next[Math.max(0, index - 1)] ?? next[0];
+      setActiveFileName(fallback ? fallback.name : entryFile);
+    }
+    if (previewEntry === fileName) {
+      setPreviewEntry(entryFile);
+    }
+    clearSaveNotices();
+    return { ok: true };
+  }
+
+  /**
+   * @param {'p5'|'pjs'} nextRenderer
+   * @function changeJsRenderer
+   * @memberof module:components/CodeEditor/main~
+   */
+  function changeJsRenderer(nextRenderer) {
+    if (projectType !== 'js') return;
+    const normalized = nextRenderer === 'pjs' ? 'pjs' : 'p5';
+    setEditedSource(current => setJsRenderer(current, normalized));
+    setPreviewVersion(version => version + 1);
+    clearSaveNotices();
+  }
+
+  /**
+   * Reloads the preview.
+   * @function restartProgram
+   * @memberof module:components/CodeEditor/main~
+   */
+  function restartProgram() {
+    setPreviewVersion(version => version + 1);
+  }
+
+  /**
+   * @param {boolean} [spinoff] Save as a copy.
+   * @returns {Promise&lt;void>}
+   * @function save
+   * @memberof module:components/CodeEditor/main~
+   */
+  function save(spinoff = false) {
+    return saveProgram({
+      session, project, supabase,
+
+      previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
+
+      // Without these, saving an HTML project flattened every file into one bundled page.
+      editedFiles: projectType !== 'js' ? (isShaderMode ? savedShaderProjectFiles : files) : undefined,
+      shaderBufferOptions: isShaderMode ? shaderBufferOptions : undefined,
+      entryFile,
+
+      setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, setEditorTitle,
+      navigate: path => navigate(path, { state: { saved: true } }),
+    });
+  }
+
+  return (
+    &lt;div>
+      &lt;Heading project={project} documentation={documentation} />
+      &lt;Workspace
+        type={projectType}
+        data={{
+          editorTitle,
+          setEditorTitle,
+          editorReady,
+          editedSource,
+          setEditedSource,
+          setSaveProjectError,
+          setSaveProjectStatus,
+          previewVersion,
+          previewRef,
+          projectId: project?.id,
+          viewerId: currentUserId,
+          liveCode,
+          // HTML multi-file state
+          files,
+          entryFile,
+          activeFileName,
+          hiddenFileNames,
+          lockedFileNames: isShaderMode ? ['image.glsl'] : [],
+          allowFileAdd: true,
+          fileAddTitle: isShaderMode ? 'Add a GLSL buffer pass' : undefined,
+          fileNamePlaceholder: isShaderMode ? 'buffer-name.glsl' : undefined,
+          editorLabel: isShaderMode ? 'GLSL ES 3' : undefined,
+          shaderAssets: isShaderMode ? SHADER_ASSETS : [],
+          shaderBufferOptions,
+          setShaderBufferOptions,
+          shaderPaused,
+          setShaderPaused,
+          defaultShaderBufferOptions: DEFAULT_SHADER_BUFFER_OPTIONS,
+          setActiveFileName,
+          updateFileContent,
+          addFile,
+          renameFile,
+          deleteFile,
+          // JS renderer dropdown state
+          jsRenderer,
+          changeJsRenderer,
+          canvasWidth,
+          canvasHeight,
+        }}
+      />
+      &lt;ActionBar
+        data={{
+          currentUserId, project, openSettings, openHelpRequests, openCollab, savingProject, save, editorReady, restartProgram, documentation,
+        }}
+      />
+      {saveProjectError &amp;&amp; &lt;p className="editor-save-error" role="alert">{saveProjectError}&lt;/p>}
+      {saveProjectStatus &amp;&amp; &lt;p className="project-save-status" role="status">{saveProjectStatus}&lt;/p>}
+    &lt;/div>
+  );
+}
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-App.html">App</a></li><li><a href="module-components_AudioCredits.html">components/AudioCredits</a></li><li><a href="module-components_CloverLoading.html">components/CloverLoading</a></li><li><a href="module-components_CodeEditor_ActionBar.html">components/CodeEditor/ActionBar</a></li><li><a href="module-components_CodeEditor_CollabButton.html">components/CodeEditor/CollabButton</a></li><li><a href="module-components_CodeEditor_ConsolePanel.html">components/CodeEditor/ConsolePanel</a></li><li><a href="module-components_CodeEditor_FullscreenButton.html">components/CodeEditor/FullscreenButton</a></li><li><a href="module-components_CodeEditor_Heading.html">components/CodeEditor/Heading</a></li><li><a href="module-components_CodeEditor_HelpRequestButton.html">components/CodeEditor/HelpRequestButton</a></li><li><a href="module-components_CodeEditor_RestartButton.html">components/CodeEditor/RestartButton</a></li><li><a href="module-components_CodeEditor_SaveButton.html">components/CodeEditor/SaveButton</a></li><li><a href="module-components_CodeEditor_SettingsButton.html">components/CodeEditor/SettingsButton</a></li><li><a href="module-components_CodeEditor_SpinoffButton.html">components/CodeEditor/SpinoffButton</a></li><li><a href="module-components_CodeEditor_Workspace.html">components/CodeEditor/Workspace</a></li><li><a href="module-components_CodeEditor_main.html">components/CodeEditor/main</a></li><li><a href="module-components_CodeEditor_save-program.html">components/CodeEditor/save-program</a></li><li><a href="module-components_Comment.html">components/Comment</a></li><li><a href="module-components_CommentThread.html">components/CommentThread</a></li><li><a href="module-components_DarkModeButton.html">components/DarkModeButton</a></li><li><a href="module-components_DocumentationEditor.html">components/DocumentationEditor</a></li><li><a href="module-components_DocumentationIllustration.html">components/DocumentationIllustration</a></li><li><a href="module-components_DocumentationSections.html">components/DocumentationSections</a></li><li><a href="module-components_EditProfileIcon.html">components/EditProfileIcon</a></li><li><a href="module-components_EditProfileSkeleton.html">components/EditProfileSkeleton</a></li><li><a href="module-components_FlagButton.html">components/FlagButton</a></li><li><a href="module-components_FlagForm.html">components/FlagForm</a></li><li><a href="module-components_Guidelines.html">components/Guidelines</a></li><li><a href="module-components_HamburgerMenu.html">components/HamburgerMenu</a></li><li><a href="module-components_Home_SearchOpener.html">components/Home/SearchOpener</a></li><li><a href="module-components_MentionText.html">components/MentionText</a></li><li><a href="module-components_MentionTextarea.html">components/MentionTextarea</a></li><li><a href="module-components_Nav.html">components/Nav</a></li><li><a href="module-components_NewProgramGate.html">components/NewProgramGate</a></li><li><a href="module-components_ProcessingDocumentation.html">components/ProcessingDocumentation</a></li><li><a href="module-components_ProfileAvatar.html">components/ProfileAvatar</a></li><li><a href="module-components_ProfileProjectsSkeleton.html">components/ProfileProjectsSkeleton</a></li><li><a href="module-components_ProfileSkeleton.html">components/ProfileSkeleton</a></li><li><a href="module-components_RoleBadges.html">components/RoleBadges</a></li><li><a href="module-components_RouteFallback.html">components/RouteFallback</a></li><li><a href="module-components_SandboxPreview.html">components/SandboxPreview</a></li><li><a href="module-lib_AuthContext.html">lib/AuthContext</a></li><li><a href="module-lib_JSCodeBuilder.html">lib/JSCodeBuilder</a></li><li><a href="module-lib_avatars.html">lib/avatars</a></li><li><a href="module-lib_canvasDimensions.html">lib/canvasDimensions</a></li><li><a href="module-lib_comment-actions.html">lib/comment-actions</a></li><li><a href="module-lib_comment-votes.html">lib/comment-votes</a></li><li><a href="module-lib_community-comments.html">lib/community-comments</a></li><li><a href="module-lib_compilePjs.html">lib/compilePjs</a></li><li><a href="module-lib_consoleBridge.html">lib/consoleBridge</a></li><li><a href="module-lib_content-api.html">lib/content-api</a></li><li><a href="module-lib_documentationSections.html">lib/documentationSections</a></li><li><a href="module-lib_editorCommentFolding.html">lib/editorCommentFolding</a></li><li><a href="module-lib_editorControlIcon.html">lib/editorControlIcon</a></li><li><a href="module-lib_editorFoldPersistence.html">lib/editorFoldPersistence</a></li><li><a href="module-lib_editorSearch.html">lib/editorSearch</a></li><li><a href="module-lib_editorValueTools.html">lib/editorValueTools</a></li><li><a href="module-lib_editorValueToolsExtension.html">lib/editorValueToolsExtension</a></li><li><a href="module-lib_errorBuddy.html">lib/errorBuddy</a></li><li><a href="module-lib_loadProject.html">lib/loadProject</a></li><li><a href="module-lib_notification-compat.html">lib/notification-compat</a></li><li><a href="module-lib_previewLoading.html">lib/previewLoading</a></li><li><a href="module-lib_processingDocs.html">lib/processingDocs</a></li><li><a href="module-lib_programImages.html">lib/programImages</a></li><li><a href="module-lib_programMusic.html">lib/programMusic</a></li><li><a href="module-lib_programSounds.html">lib/programSounds</a></li><li><a href="module-lib_project-storage.html">lib/project-storage</a></li><li><a href="module-lib_projectFiles.html">lib/projectFiles</a></li><li><a href="module-lib_projectSettings.html">lib/projectSettings</a></li><li><a href="module-lib_shaderProject.html">lib/shaderProject</a></li><li><a href="module-lib_signedImageUpload.html">lib/signedImageUpload</a></li><li><a href="module-lib_storage.html">lib/storage</a></li><li><a href="module-lib_supabase.html">lib/supabase</a></li><li><a href="module-lib_useEditorTheme.html">lib/useEditorTheme</a></li><li><a href="module-lib_useUnsavedWarning.html">lib/useUnsavedWarning</a></li><li><a href="module-main.html">main</a></li><li><a href="module-pages_AuthPage.html">pages/AuthPage</a></li><li><a href="module-pages_Documentation.html">pages/Documentation</a></li><li><a href="module-pages_EditProfile.html">pages/EditProfile</a></li><li><a href="module-pages_Editor.html">pages/Editor</a></li><li><a href="module-pages_EditorJS.html">pages/EditorJS</a></li><li><a href="module-pages_EditorPJS.html">pages/EditorPJS</a></li><li><a href="module-pages_EditorShader.html">pages/EditorShader</a></li><li><a href="module-pages_Home.html">pages/Home</a></li><li><a href="module-pages_ModCenter.html">pages/ModCenter</a></li><li><a href="module-pages_NotFound.html">pages/NotFound</a></li><li><a href="module-pages_Notifications.html">pages/Notifications</a></li><li><a href="module-pages_Profile.html">pages/Profile</a></li><li><a href="module-pages_Project.html">pages/Project</a></li><li><a href="module-pages_Subscriptions.html">pages/Subscriptions</a></li><li><a href="module-pages_profile_ProfileHero.html">pages/profile/ProfileHero</a></li><li><a href="module-pages_profile_ProfileProjects.html">pages/profile/ProfileProjects</a></li><li><a href="module-pages_profile_ProfileTabs.html">pages/profile/ProfileTabs</a></li><li><a href="module-pages_profile_ProfileUpdates.html">pages/profile/ProfileUpdates</a></li><li><a href="module-pages_profile_buttons_EditButton.html">pages/profile/buttons/EditButton</a></li><li><a href="module-pages_profile_buttons_SubscribeButton.html">pages/profile/buttons/SubscribeButton</a></li><li><a href="module-pages_profile_main.html">pages/profile/main</a></li><li><a href="module-pages_profile_subscribe.html">pages/profile/subscribe</a></li><li><a href="module-pages_project-editor_ProjectLowerSection.html">pages/project-editor/ProjectLowerSection</a></li><li><a href="module-preview_cover-editor.html">preview/cover-editor</a></li><li><a href="module-preview_exporter.html">preview/exporter</a></li><li><a href="module-preview_shader-runtime.html">preview/shader-runtime</a></li></ul><h3>Classes</h3><ul><li><a href="module-lib_editorSearch-EditorSearchPanel.html">EditorSearchPanel</a></li><li><a href="module-lib_editorValueToolsExtension-ValueTools.html">ValueTools</a></li><li><a href="module-lib_loadProject.ProjectNotFoundError.html">ProjectNotFoundError</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 15:54:46 GMT-0500 (Eastern Standard Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

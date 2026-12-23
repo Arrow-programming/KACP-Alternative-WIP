@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: src/pages/profile/ProfileUpdates.jsx</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: src/pages/profile/ProfileUpdates.jsx</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * Profile update posts.
+ * @module pages/profile/ProfileUpdates
+ */
+import { useEffect, useRef, useState } from 'react';
+import { supabase } from '../../lib/supabase';
+import MentionText from '../../components/MentionText';
+import { contentId, contentRequest } from '../../lib/content-api';
+
+const MAX_UPDATE_LENGTH = 500;
+const PROFILE_UPDATES_PAGE_SIZE = 10;
+
+/**
+ * @param {Object} props `profile`, `initialPosts`, `initialHasMore` and `isOwnProfile`.
+ * @function ProfileUpdates
+ * @memberof module:pages/profile/ProfileUpdates~
+ */
+export default function ProfileUpdates({
+  profile,
+  initialPosts = [],
+  initialHasMore = false,
+  isOwnProfile,
+}) {
+  const [posts, setPosts] = useState(initialPosts);
+  const [body, setBody] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [saved, setSaved] = useState(false);
+  const [hasMore, setHasMore] = useState(initialHasMore);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [deletingPostId, setDeletingPostId] = useState('');
+  const [nextOffset, setNextOffset] = useState(initialPosts.length);
+  const [newCursor, setNewCursor] = useState(null);
+  const [newHasMore, setNewHasMore] = useState(false);
+  const loadingMoreRef = useRef(false);
+
+  useEffect(() => {
+    let active = true;
+    contentRequest(`/api/v2/profiles/${contentId(profile.id)}/posts?limit=100`)
+      .then(page => {
+        if (!active) return;
+        setPosts(current => {
+          const byId = new Map(current.map(post => [post.id, post]));
+          for (const item of page.items) byId.set(item.id, {
+            id: item.id, author_id: item.authorId, body: item.body,
+            created_at: item.createdAt, source: 'v2',
+          });
+          return [...byId.values()].sort((a, b) =>
+            b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+        });
+        setNewCursor(page.nextCursor);
+        setNewHasMore(Boolean(page.nextCursor));
+      })
+      .catch(loadError => { if (active) setError(loadError.message); });
+    return () => { active = false; };
+  }, [profile.id]);
+
+  /**
+   * Publishes a post.
+   * @param {Event} event
+   * @function submitUpdate
+   * @memberof module:pages/profile/ProfileUpdates~
+   */
+  async function submitUpdate(event) {
+    event.preventDefault();
+    const trimmedBody = body.trim();
+    if (!trimmedBody || saving || loadingMoreRef.current || deletingPostId) return;
+
+    setSaving(true);
+    setError('');
+    setSaved(false);
+    try {
+      const created = await contentRequest('/api/v2/me/profile-posts', {
+        method: 'POST', body: { body: trimmedBody },
+      });
+      const data = { id: created.id, author_id: created.authorId, body: created.body,
+        created_at: created.createdAt, source: 'v2' };
+
+      setPosts(current => [data, ...current.filter(post => post.id !== data.id)]);
+      setBody('');
+      setSaved(true);
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : String(submitError));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  /**
+   * Loads the next page from the newer or older store.
+   * @function loadMorePosts
+   * @memberof module:pages/profile/ProfileUpdates~
+   */
+  async function loadMorePosts() {
+    if (!(hasMore || newHasMore) || loadingMoreRef.current || saving || deletingPostId) return;
+
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    setError('');
+    try {
+      if (newHasMore) {
+        const page = await contentRequest(
+          `/api/v2/profiles/${contentId(profile.id)}/posts?limit=100&amp;cursor=${encodeURIComponent(newCursor)}`,
+        );
+        setPosts(current => {
+          const byId = new Map(current.map(post => [post.id, post]));
+          for (const item of page.items) byId.set(item.id, {
+            id: item.id, author_id: item.authorId, body: item.body,
+            created_at: item.createdAt, source: 'v2',
+          });
+          return [...byId.values()].sort((a, b) =>
+            b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id));
+        });
+        setNewCursor(page.nextCursor);
+        setNewHasMore(Boolean(page.nextCursor));
+        return;
+      }
+      const { data, error: queryError } = await supabase.from('profile_posts')
+        .select('id,author_id,body,created_at')
+        .eq('author_id', profile.id)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .range(nextOffset, nextOffset + PROFILE_UPDATES_PAGE_SIZE - 1);
+      if (queryError) throw new Error(queryError.message);
+
+      const nextPosts = data ?? [];
+      setPosts(current => [
+        ...current,
+        ...nextPosts.filter(post => !current.some(existing => existing.id === post.id)),
+      ]);
+      setNextOffset(current => current + nextPosts.length);
+      setHasMore(nextPosts.length === PROFILE_UPDATES_PAGE_SIZE);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : String(loadError));
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }
+
+  /**
+   * Deletes your own post. Only v2 posts can be deleted.
+   * @param {Object} post
+   * @function deletePost
+   * @memberof module:pages/profile/ProfileUpdates~
+   */
+  async function deletePost(post) {
+    if (post.source !== 'v2') return;
+    if (!isOwnProfile || loadingMoreRef.current || deletingPostId ||
+      !window.confirm('Delete this update? This cannot be undone.')) return;
+
+    setDeletingPostId(post.id);
+    setError('');
+    try {
+      await contentRequest(`/api/v2/me/profile-posts/${contentId(post.id)}`, { method: 'DELETE' });
+      setPosts(current => current.filter(item => item.id !== post.id));
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : String(deleteError));
+    } finally {
+      setDeletingPostId('');
+    }
+  }
+
+  /**
+   * Loads more near the bottom.
+   * @param {Event} event
+   * @function handlePostsScroll
+   * @memberof module:pages/profile/ProfileUpdates~
+   */
+  function handlePostsScroll(event) {
+    const element = event.currentTarget;
+    if (element.scrollTop + element.clientHeight >= element.scrollHeight - 60) {
+      void loadMorePosts();
+    }
+  }
+
+  if (!isOwnProfile &amp;&amp; posts.length === 0) return null;
+
+  return (
+    &lt;section className="profile-updates" aria-labelledby="profile-updates-heading">
+      &lt;div className="profile-updates-feed">
+        &lt;h2 id="profile-updates-heading">{isOwnProfile ? 'Your updates' : 'Creator updates'}&lt;/h2>
+        {posts.length > 0 ? (
+          &lt;>
+            &lt;ul
+              className="profile-update-list"
+              aria-label="Profile updates"
+              tabIndex={0}
+              onScroll={handlePostsScroll}
+            >
+              {posts.map(post => (
+                &lt;li className="profile-update" key={post.id}>
+                  &lt;p>&lt;MentionText body={post.body} />&lt;/p>
+                  &lt;div className="profile-update-meta">
+                    &lt;time dateTime={post.created_at}>{new Date(post.created_at).toLocaleString()}&lt;/time>
+                    {isOwnProfile &amp;&amp; post.source === 'v2' &amp;&amp; (
+                      &lt;button
+                        className="profile-update-delete"
+                        type="button"
+                        disabled={Boolean(deletingPostId) || loadingMore}
+                        onClick={() => void deletePost(post)}
+                      >
+                        {deletingPostId === post.id ? 'Deleting…' : 'Delete'}
+                      &lt;/button>
+                    )}
+                  &lt;/div>
+                &lt;/li>
+              ))}
+            &lt;/ul>
+            {(hasMore || newHasMore) &amp;&amp; (
+              &lt;button
+                className="profile-update-load-more"
+                type="button"
+                disabled={loadingMore || saving || Boolean(deletingPostId)}
+                onClick={() => void loadMorePosts()}
+              >
+                {loadingMore ? 'Loading…' : 'Load older updates'}
+              &lt;/button>
+            )}
+          &lt;/>
+        ) : (
+          &lt;p className="profile-updates-empty">Your subscriber updates will appear here.&lt;/p>
+        )}
+        {error &amp;&amp; &lt;p className="profile-update-message profile-update-error" role="alert">{error}&lt;/p>}
+      &lt;/div>
+
+      {isOwnProfile &amp;&amp; (
+        &lt;form className="profile-update-form" onSubmit={event => void submitUpdate(event)}>
+          &lt;label htmlFor="profile-update-body">Notify subscribers&lt;/label>
+          &lt;textarea
+            id="profile-update-body"
+            value={body}
+            onChange={event => {
+              setBody(event.target.value);
+              setSaved(false);
+            }}
+            maxLength={MAX_UPDATE_LENGTH}
+            rows={3}
+            placeholder="Share a short update with your subscribers…"
+          />
+          &lt;div className="profile-update-form-footer">
+            &lt;span>{body.length}/{MAX_UPDATE_LENGTH}&lt;/span>
+            &lt;button className="button-primary" type="submit" disabled={saving || loadingMore || Boolean(deletingPostId) || !body.trim()}>
+              {saving ? 'Posting…' : 'Post update'}
+            &lt;/button>
+          &lt;/div>
+          &lt;p className="profile-update-hint">Your update will appear here and notify your subscribers.&lt;/p>
+          {saved &amp;&amp; &lt;p className="profile-update-message" role="status">Update posted.&lt;/p>}
+        &lt;/form>
+      )}
+    &lt;/section>
+  );
+}
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-App.html">App</a></li><li><a href="module-components_AudioCredits.html">components/AudioCredits</a></li><li><a href="module-components_CloverLoading.html">components/CloverLoading</a></li><li><a href="module-components_CodeEditor_ActionBar.html">components/CodeEditor/ActionBar</a></li><li><a href="module-components_CodeEditor_CollabButton.html">components/CodeEditor/CollabButton</a></li><li><a href="module-components_CodeEditor_ConsolePanel.html">components/CodeEditor/ConsolePanel</a></li><li><a href="module-components_CodeEditor_FullscreenButton.html">components/CodeEditor/FullscreenButton</a></li><li><a href="module-components_CodeEditor_Heading.html">components/CodeEditor/Heading</a></li><li><a href="module-components_CodeEditor_HelpRequestButton.html">components/CodeEditor/HelpRequestButton</a></li><li><a href="module-components_CodeEditor_RestartButton.html">components/CodeEditor/RestartButton</a></li><li><a href="module-components_CodeEditor_SaveButton.html">components/CodeEditor/SaveButton</a></li><li><a href="module-components_CodeEditor_SettingsButton.html">components/CodeEditor/SettingsButton</a></li><li><a href="module-components_CodeEditor_SpinoffButton.html">components/CodeEditor/SpinoffButton</a></li><li><a href="module-components_CodeEditor_Workspace.html">components/CodeEditor/Workspace</a></li><li><a href="module-components_CodeEditor_main.html">components/CodeEditor/main</a></li><li><a href="module-components_CodeEditor_save-program.html">components/CodeEditor/save-program</a></li><li><a href="module-components_Comment.html">components/Comment</a></li><li><a href="module-components_CommentThread.html">components/CommentThread</a></li><li><a href="module-components_DarkModeButton.html">components/DarkModeButton</a></li><li><a href="module-components_DocumentationEditor.html">components/DocumentationEditor</a></li><li><a href="module-components_DocumentationIllustration.html">components/DocumentationIllustration</a></li><li><a href="module-components_DocumentationSections.html">components/DocumentationSections</a></li><li><a href="module-components_EditProfileIcon.html">components/EditProfileIcon</a></li><li><a href="module-components_EditProfileSkeleton.html">components/EditProfileSkeleton</a></li><li><a href="module-components_FlagButton.html">components/FlagButton</a></li><li><a href="module-components_FlagForm.html">components/FlagForm</a></li><li><a href="module-components_Guidelines.html">components/Guidelines</a></li><li><a href="module-components_HamburgerMenu.html">components/HamburgerMenu</a></li><li><a href="module-components_Home_SearchOpener.html">components/Home/SearchOpener</a></li><li><a href="module-components_MentionText.html">components/MentionText</a></li><li><a href="module-components_MentionTextarea.html">components/MentionTextarea</a></li><li><a href="module-components_Nav.html">components/Nav</a></li><li><a href="module-components_NewProgramGate.html">components/NewProgramGate</a></li><li><a href="module-components_ProcessingDocumentation.html">components/ProcessingDocumentation</a></li><li><a href="module-components_ProfileAvatar.html">components/ProfileAvatar</a></li><li><a href="module-components_ProfileProjectsSkeleton.html">components/ProfileProjectsSkeleton</a></li><li><a href="module-components_ProfileSkeleton.html">components/ProfileSkeleton</a></li><li><a href="module-components_RoleBadges.html">components/RoleBadges</a></li><li><a href="module-components_RouteFallback.html">components/RouteFallback</a></li><li><a href="module-components_SandboxPreview.html">components/SandboxPreview</a></li><li><a href="module-lib_AuthContext.html">lib/AuthContext</a></li><li><a href="module-lib_JSCodeBuilder.html">lib/JSCodeBuilder</a></li><li><a href="module-lib_avatars.html">lib/avatars</a></li><li><a href="module-lib_canvasDimensions.html">lib/canvasDimensions</a></li><li><a href="module-lib_comment-actions.html">lib/comment-actions</a></li><li><a href="module-lib_comment-votes.html">lib/comment-votes</a></li><li><a href="module-lib_community-comments.html">lib/community-comments</a></li><li><a href="module-lib_compilePjs.html">lib/compilePjs</a></li><li><a href="module-lib_consoleBridge.html">lib/consoleBridge</a></li><li><a href="module-lib_content-api.html">lib/content-api</a></li><li><a href="module-lib_documentationSections.html">lib/documentationSections</a></li><li><a href="module-lib_editorCommentFolding.html">lib/editorCommentFolding</a></li><li><a href="module-lib_editorControlIcon.html">lib/editorControlIcon</a></li><li><a href="module-lib_editorFoldPersistence.html">lib/editorFoldPersistence</a></li><li><a href="module-lib_editorSearch.html">lib/editorSearch</a></li><li><a href="module-lib_editorValueTools.html">lib/editorValueTools</a></li><li><a href="module-lib_editorValueToolsExtension.html">lib/editorValueToolsExtension</a></li><li><a href="module-lib_errorBuddy.html">lib/errorBuddy</a></li><li><a href="module-lib_loadProject.html">lib/loadProject</a></li><li><a href="module-lib_notification-compat.html">lib/notification-compat</a></li><li><a href="module-lib_previewLoading.html">lib/previewLoading</a></li><li><a href="module-lib_processingDocs.html">lib/processingDocs</a></li><li><a href="module-lib_programImages.html">lib/programImages</a></li><li><a href="module-lib_programMusic.html">lib/programMusic</a></li><li><a href="module-lib_programSounds.html">lib/programSounds</a></li><li><a href="module-lib_project-storage.html">lib/project-storage</a></li><li><a href="module-lib_projectFiles.html">lib/projectFiles</a></li><li><a href="module-lib_projectSettings.html">lib/projectSettings</a></li><li><a href="module-lib_shaderProject.html">lib/shaderProject</a></li><li><a href="module-lib_signedImageUpload.html">lib/signedImageUpload</a></li><li><a href="module-lib_storage.html">lib/storage</a></li><li><a href="module-lib_supabase.html">lib/supabase</a></li><li><a href="module-lib_useEditorTheme.html">lib/useEditorTheme</a></li><li><a href="module-lib_useUnsavedWarning.html">lib/useUnsavedWarning</a></li><li><a href="module-main.html">main</a></li><li><a href="module-pages_AuthPage.html">pages/AuthPage</a></li><li><a href="module-pages_Documentation.html">pages/Documentation</a></li><li><a href="module-pages_EditProfile.html">pages/EditProfile</a></li><li><a href="module-pages_Editor.html">pages/Editor</a></li><li><a href="module-pages_EditorJS.html">pages/EditorJS</a></li><li><a href="module-pages_EditorPJS.html">pages/EditorPJS</a></li><li><a href="module-pages_EditorShader.html">pages/EditorShader</a></li><li><a href="module-pages_Home.html">pages/Home</a></li><li><a href="module-pages_ModCenter.html">pages/ModCenter</a></li><li><a href="module-pages_NotFound.html">pages/NotFound</a></li><li><a href="module-pages_Notifications.html">pages/Notifications</a></li><li><a href="module-pages_Profile.html">pages/Profile</a></li><li><a href="module-pages_Project.html">pages/Project</a></li><li><a href="module-pages_Subscriptions.html">pages/Subscriptions</a></li><li><a href="module-pages_profile_ProfileHero.html">pages/profile/ProfileHero</a></li><li><a href="module-pages_profile_ProfileProjects.html">pages/profile/ProfileProjects</a></li><li><a href="module-pages_profile_ProfileTabs.html">pages/profile/ProfileTabs</a></li><li><a href="module-pages_profile_ProfileUpdates.html">pages/profile/ProfileUpdates</a></li><li><a href="module-pages_profile_buttons_EditButton.html">pages/profile/buttons/EditButton</a></li><li><a href="module-pages_profile_buttons_SubscribeButton.html">pages/profile/buttons/SubscribeButton</a></li><li><a href="module-pages_profile_main.html">pages/profile/main</a></li><li><a href="module-pages_profile_subscribe.html">pages/profile/subscribe</a></li><li><a href="module-pages_project-editor_ProjectLowerSection.html">pages/project-editor/ProjectLowerSection</a></li><li><a href="module-preview_cover-editor.html">preview/cover-editor</a></li><li><a href="module-preview_exporter.html">preview/exporter</a></li><li><a href="module-preview_shader-runtime.html">preview/shader-runtime</a></li></ul><h3>Classes</h3><ul><li><a href="module-lib_editorSearch-EditorSearchPanel.html">EditorSearchPanel</a></li><li><a href="module-lib_editorValueToolsExtension-ValueTools.html">ValueTools</a></li><li><a href="module-lib_loadProject.ProjectNotFoundError.html">ProjectNotFoundError</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 15:54:46 GMT-0500 (Eastern Standard Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

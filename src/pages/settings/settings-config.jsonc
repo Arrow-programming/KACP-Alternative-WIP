@@ -13,7 +13,8 @@
 			"tab": "appearance",
 			"description": "",
 			"type": "toggle",
-			"allowedValues": [true, false]
+			"allowedValues": [true, false],
+			"default": false,
 		},
 		{
 			"id": "defaultlanguage",
@@ -21,7 +22,8 @@
 			"tab": "behavior",
 			"description": "test description",
 			"type": "select",
-			"allowedValues": ["HTML", "pjs", "p5.js", "glsl"]
+			"allowedValues": ["none", "HTML", "pjs", "p5.js", "glsl"],
+			"default": "none",
 		},
 		{
 			"id": "receivenotifications",
@@ -29,7 +31,8 @@
 			"tab": "behavior",
 			"description": "",
 			"type": "toggle",
-			"allowedValues": [true, false]
+			"allowedValues": [true, false],
+			"default": true
 		}
 	],
 	"checks": {

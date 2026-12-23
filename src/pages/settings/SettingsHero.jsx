@@ -1,2 +1,7 @@
 
-export default function SettingsHero () {}
+export default function SettingsHero () {
+
+	return (
+		<section className="settings-hero"></section>
+	)
+}

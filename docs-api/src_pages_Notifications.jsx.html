@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: src/pages/Notifications.jsx</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: src/pages/Notifications.jsx</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * Notifications panel.
+ * @module pages/Notifications
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import ProfileAvatar from '../components/ProfileAvatar';
+import { useAuth, signIn } from '../lib/AuthContext';
+import { supabase } from '../lib/supabase';
+import { contentId, contentPages, contentRequest } from '../lib/content-api';
+import { loadNotificationSources, markUnreadNotificationSources } from '../lib/notification-compat';
+
+/**
+ * @param {string} value
+ * @returns {string}
+ * @function timeAgo
+ * @memberof module:pages/Notifications~
+ */
+function timeAgo(value) {
+  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
+  if (!Number.isFinite(seconds)) return '';
+  if (seconds &lt; 60) return 'just now';
+  const [unit, duration] = seconds &lt; 3600
+    ? ['minute', 60]
+    : seconds &lt; 86400
+      ? ['hour', 3600]
+      : ['day', 86400];
+  const count = Math.floor(seconds / duration);
+  return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+}
+
+/**
+ * Lists notifications from both stores.
+ * @function Notifications
+ * @memberof module:pages/Notifications~
+ */
+export default function Notifications() {
+  const { session, loading: authLoading } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [notifications, setNotifications] = useState([]);
+  const [acceptedProjectIds, setAcceptedProjectIds] = useState([]);
+  const [respondingNotificationId, setRespondingNotificationId] = useState('');
+  const [error, setError] = useState('');
+  const [loadedForUser, setLoadedForUser] = useState(null);
+  const userId = session?.user.id;
+  const panelRef = useRef(null);
+  /**
+   * Returns to the page behind the panel.
+   * @function closeNotifications
+   * @memberof module:pages/Notifications~
+   */
+  const closeNotifications = useCallback(() => {
+    const background = location.state?.backgroundLocation;
+    navigate(background
+      ? `${background.pathname}${background.search || ''}${background.hash || ''}`
+      : '/',
+    { replace: true });
+  }, [location.state?.backgroundLocation, navigate]);
+
+  useEffect(() => {
+    /**
+     * Closes the panel on an outside click.
+     * @param {PointerEvent} event
+     * @function handlePointerDown
+     * @memberof module:pages/Notifications~
+     */
+    function handlePointerDown(event) {
+      if (panelRef.current &amp;&amp; !panelRef.current.contains(event.target)) {
+        closeNotifications();
+      }
+    }
+
+    document.addEventListener('pointerdown', handlePointerDown);
+    return () => document.removeEventListener('pointerdown', handlePointerDown);
+  }, [closeNotifications]);
+  useEffect(() => {
+    let active = true;
+    if (authLoading || !userId) return () => { active = false; };
+
+    /**
+     * Loads and merges notifications.
+     * @function loadNotifications
+     * @memberof module:pages/Notifications~
+     */
+    async function loadNotifications() {
+      try {
+        const { legacy: data, fresh, warning } = await loadNotificationSources(
+          supabase.from('project_notifications')
+            .select('id,actor_id,project_id,comment_id,profile_post_id,notification_type,created_at,read_at')
+            .eq('recipient_id', userId)
+            .order('created_at', { ascending: false }).limit(100),
+          contentPages('/api/v2/me/notifications', session),
+        );
+
+        const rows = [...(data ?? []).map(row => ({ ...row, source: 'legacy' })),
+          ...fresh.map(row => ({
+            id: row.id, actor_id: row.actorId, project_id: row.projectId,
+            comment_id: row.commentId, profile_post_id: row.profilePostId,
+            notification_type: row.notificationType, created_at: row.createdAt,
+            read_at: row.readAt, commentExcerpt: row.commentExcerpt,
+            commentCategory: row.commentCategory,
+            profilePostExcerpt: row.profilePostExcerpt, source: 'v2',
+          }))].sort((a, b) => b.created_at.localeCompare(a.created_at));
+        const actorIds = [...new Set(rows.map(item => item.actor_id))];
+        const projectIds = [...new Set(rows.map(item => item.project_id).filter(Boolean))];
+        const commentIds = [...new Set(rows.filter(item => item.source === 'legacy')
+          .map(item => item.comment_id).filter(Boolean))];
+        const profilePostIds = [...new Set(rows.filter(item => item.source === 'legacy')
+          .map(item => item.profile_post_id).filter(Boolean))];
+        const [actorsResult, projectsResult, commentsResult, profilePostsResult] = await Promise.all([
+          actorIds.length
+            ? supabase.from('profiles').select('id,username,avatar_url').in('id', actorIds)
+            : Promise.resolve({ data: [], error: null }),
+          projectIds.length
+            ? supabase.from('projects').select('id,title').in('id', projectIds)
+            : Promise.resolve({ data: [], error: null }),
+          commentIds.length
+            ? supabase.from('project_comments').select('id,body,category').in('id', commentIds)
+            : Promise.resolve({ data: [], error: null }),
+          profilePostIds.length
+            ? supabase.from('profile_posts').select('id,body').in('id', profilePostIds)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+        const detailError = actorsResult.error || projectsResult.error || commentsResult.error || profilePostsResult.error;
+        if (detailError) throw new Error(detailError.message);
+
+        const inviteProjectIds = [...new Set(rows
+          .filter(item => item.notification_type === 'contributor_invite')
+          .map(item => item.project_id))];
+        let acceptedIds = [];
+        if (inviteProjectIds.length > 0) {
+          const { data: memberships, error: membershipError } = await supabase
+            .from('project_contributors')
+            .select('project_id')
+            .eq('user_id', userId)
+            .in('project_id', inviteProjectIds);
+          if (membershipError) throw new Error(membershipError.message);
+          acceptedIds = (memberships ?? []).map(membership => membership.project_id);
+        }
+
+        const actors = new Map((actorsResult.data ?? []).map(profile => [profile.id, profile]));
+        const projects = new Map((projectsResult.data ?? []).map(project => [project.id, project]));
+        const comments = new Map((commentsResult.data ?? []).map(comment => [comment.id, comment]));
+        const profilePosts = new Map((profilePostsResult.data ?? []).map(post => [post.id, post]));
+        const enriched = rows.map(item => ({
+          ...item,
+          actor: actors.get(item.actor_id),
+          project: projects.get(item.project_id),
+          comment: item.source === 'v2'
+            ? { body: item.commentExcerpt, category: item.commentCategory }
+            : comments.get(item.comment_id),
+          profilePost: item.source === 'v2'
+            ? { body: item.profilePostExcerpt }
+            : profilePosts.get(item.profile_post_id),
+        }));
+
+        if (!active) return;
+        setNotifications(enriched);
+        setAcceptedProjectIds(acceptedIds);
+        setError(warning);
+        setLoadedForUser(userId);
+      } catch (queryError) {
+        if (!active) return;
+        setError(queryError instanceof Error ? queryError.message : String(queryError));
+        setNotifications([]);
+        setLoadedForUser(userId);
+      }
+    }
+
+    loadNotifications();
+    const intervalId = window.setInterval(loadNotifications, 30000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [authLoading, userId, session]);
+
+  /**
+   * Marks a notification read and opens its page in a new tab.
+   * @param {Object} notification
+   * @function openNotification
+   * @memberof module:pages/Notifications~
+   */
+  async function openNotification(notification) {
+
+    /**
+     * @param {string} id Path inside the app.
+     * @function openPage
+     * @memberof module:pages/Notifications~
+     */
+    function openPage(id) {
+      window.open(import.meta.env.BASE_URL + "app/#/"+ id, "_blank", "noopener,noreferrer");
+    }
+
+    if (notification.notification_type === 'contributor_invite') {
+      openPage(`project/${notification.project_id}`);
+      return;
+    }
+
+    if (!notification.read_at) {
+      try {
+        const readAt = new Date().toISOString();
+        if (notification.source === 'v2') {
+          await contentRequest(`/api/v2/me/notifications/${contentId(notification.id)}/read`, {
+            method: 'PUT', session,
+          });
+        } else {
+          const { error: updateError } = await supabase.from('project_notifications')
+            .update({ read_at: readAt })
+            .eq('id', notification.id)
+            .eq('recipient_id', userId);
+          if (updateError) throw new Error(updateError.message);
+        }
+        setNotifications(items => items.map(item => item.id === notification.id
+          ? { ...item, read_at: readAt }
+          : item));
+      } catch (updateError) {
+        setError(`Couldn’t mark notification as read: ${updateError instanceof Error ? updateError.message : String(updateError)}`);
+      }
+    }
+    if (notification.notification_type === 'profile_post') {
+      openPage(`profile/${notification.actor_id}`);
+    } else {
+      openPage(`project/${notification.project_id}?comment=${notification.comment_id}`);
+    }
+  }
+
+  /**
+   * Accepts or declines a contributor invite.
+   * @param {Object} notification
+   * @param {boolean} accept
+   * @function respondToInvite
+   * @memberof module:pages/Notifications~
+   */
+  async function respondToInvite(notification, accept) {
+    if (respondingNotificationId) return;
+    setRespondingNotificationId(notification.id);
+    setError('');
+
+    try {
+      if (notification.source === 'v2') {
+        await contentRequest(`/api/v2/me/invitations/${contentId(notification.id)}/respond`, {
+          method: 'POST', session, body: { accept },
+        });
+      } else {
+        if (accept) {
+          const { error: insertError } = await supabase.from('project_contributors')
+            .insert({ project_id: notification.project_id, user_id: userId });
+          if (insertError &amp;&amp; insertError.code !== '23505') throw new Error(insertError.message);
+        }
+        const { error: readError } = await supabase.from('project_notifications')
+          .update({ read_at: new Date().toISOString() })
+          .eq('id', notification.id)
+          .eq('recipient_id', userId);
+        if (readError) throw new Error(readError.message);
+      }
+      if (accept) setAcceptedProjectIds(items => [...new Set([...items, notification.project_id])]);
+      const readAt = new Date().toISOString();
+      setNotifications(items => items.map(item => item.id === notification.id
+        ? { ...item, read_at: readAt }
+        : item));
+    } catch (responseError) {
+      setError(responseError instanceof Error ? responseError.message : String(responseError));
+    } finally {
+      setRespondingNotificationId('');
+    }
+  }
+
+  if (authLoading || (session &amp;&amp; loadedForUser !== userId)) {
+    return (
+      &lt;main className="notifications-page" ref={panelRef}>
+        &lt;section className="notifications-card">
+          &lt;header className="notifications-heading">
+            &lt;button className="notifications-back" aria-label="Go back" onClick={closeNotifications}>
+              &lt;svg aria-hidden="true" viewBox="0 0 24 24">&lt;path d="m15 5-7 7 7 7M8 12h12" />&lt;/svg>
+            &lt;/button>
+            &lt;h1>Notifications&lt;/h1>
+            &lt;span />
+          &lt;/header>
+          &lt;p className="notifications-empty">Loading notifications…&lt;/p>
+        &lt;/section>
+      &lt;/main>
+    );
+  }
+  if (!session) {
+    return (
+      &lt;main className="notifications-page" ref={panelRef}>
+        &lt;section className="notifications-card notifications-empty">
+          &lt;header className="notifications-heading">
+            &lt;button className="notifications-back" aria-label="Go back" onClick={closeNotifications}>
+              &lt;svg aria-hidden="true" viewBox="0 0 24 24">&lt;path d="m15 5-7 7 7 7M8 12h12" />&lt;/svg>
+            &lt;/button>
+            &lt;h1>Notifications&lt;/h1>
+            &lt;span />
+          &lt;/header>
+          &lt;p>Sign in to view your notifications.&lt;/p>
+          &lt;button className="button-primary" onClick={() => signIn('github')}>Sign in&lt;/button>
+        &lt;/section>
+      &lt;/main>
+    );
+  }
+
+  return (
+    &lt;main className="notifications-page" ref={panelRef}>
+      &lt;section className="notifications-card">
+        &lt;header className="notifications-heading">
+          &lt;button className="notifications-back" aria-label="Go back" onClick={closeNotifications}>
+            &lt;svg aria-hidden="true" viewBox="0 0 24 24">&lt;path d="m15 5-7 7 7 7M8 12h12" />&lt;/svg>
+          &lt;/button>
+          &lt;h1>Notifications&lt;/h1>
+          {notifications.some(item => !item.read_at &amp;&amp; item.notification_type !== 'contributor_invite')
+            ? (
+            &lt;button
+              className="notifications-mark-all"
+              onClick={async () => {
+                try {
+                  const readAt = new Date().toISOString();
+                  await markUnreadNotificationSources(notifications, async () => {
+                    const { error: updateError } = await supabase.from('project_notifications')
+                      .update({ read_at: readAt })
+                      .eq('recipient_id', userId)
+                      .neq('notification_type', 'contributor_invite')
+                      .is('read_at', null);
+                    if (updateError) throw new Error(updateError.message);
+                  }, () => contentRequest('/api/v2/me/notifications/mark-read', {
+                      method: 'POST', session, body: { excludeInvites: true },
+                    }), source => setNotifications(items => items.map(item => item.source === source
+                      &amp;&amp; item.notification_type !== 'contributor_invite'
+                      ? { ...item, read_at: item.read_at || readAt } : item)));
+                } catch (updateError) {
+                  setError(`Couldn’t mark notifications as read: ${updateError instanceof Error ? updateError.message : String(updateError)}`);
+                }
+              }}
+            >
+              Mark all read
+            &lt;/button>
+            )
+            : &lt;span />}
+        &lt;/header>
+        {error &amp;&amp; &lt;p className="discussion-error" role="alert">{error}&lt;/p>}
+        {notifications.length === 0 &amp;&amp; !error
+          ? &lt;p className="notifications-empty">You’re all caught up.&lt;/p>
+          : &lt;ul className="notification-list">
+              {notifications.map(notification => {
+                const actor = notification.actor;
+                const project = notification.project;
+                const comment = notification.comment;
+                const profilePost = notification.profilePost;
+                const isProfilePost = notification.notification_type === 'profile_post';
+                const action = notification.notification_type === 'contributor_invite'
+                  ? 'invited you to collaborate on'
+                  : isProfilePost
+                    ? 'posted an update on their profile'
+                  : notification.notification_type === 'new_program'
+                    ? 'published'
+                    : notification.notification_type === 'mention'
+                      ? 'mentioned you in a discussion on'
+                      : notification.notification_type === 'reply'
+                        ? 'replied in a discussion on'
+                        : comment?.category === 'questions'
+                          ? 'asked a question on'
+                          : comment?.category === 'help'
+                            ? 'posted a help request on'
+                            : 'commented on';
+                return (
+                  &lt;li className={`notification-item${notification.read_at ? '' : ' is-unread'}`} key={notification.id}>
+                    &lt;button className="notification-open" onClick={() => void openNotification(notification)}>
+                      &lt;ProfileAvatar avatarUrl={actor?.avatar_url} size="small" />
+                      &lt;span className="notification-copy">
+                        &lt;span>
+                          &lt;strong>{actor?.username || 'A member'}&lt;/strong> {action}
+                          {!isProfilePost &amp;&amp; &lt;> &lt;strong>{project?.title || 'a program'}&lt;/strong>&lt;/>}
+                        &lt;/span>
+                        {(profilePost?.body || comment?.body) &amp;&amp; (
+                          &lt;span className="notification-excerpt">{profilePost?.body || comment?.body}&lt;/span>
+                        )}
+                        &lt;time dateTime={notification.created_at}>{timeAgo(notification.created_at)}&lt;/time>
+                      &lt;/span>
+                      {!notification.read_at &amp;&amp; &lt;span className="notification-unread-dot" aria-label="Unread" />}
+                    &lt;/button>
+                    {notification.notification_type === 'contributor_invite' &amp;&amp; (
+                      &lt;div className="notification-invite-actions">
+                        {!notification.read_at ? (
+                          &lt;>
+                            &lt;button
+                              type="button"
+                              className="button-primary"
+                              disabled={respondingNotificationId === notification.id}
+                              onClick={() => void respondToInvite(notification, true)}
+                            >
+                              Accept
+                            &lt;/button>
+                            &lt;button
+                              type="button"
+                              className="button-secondary"
+                              disabled={respondingNotificationId === notification.id}
+                              onClick={() => void respondToInvite(notification, false)}
+                            >
+                              Deny
+                            &lt;/button>
+                          &lt;/>
+                        ) : (
+                          &lt;span className="notification-invite-status">
+                            {acceptedProjectIds.includes(notification.project_id) ? 'Accepted' : 'Denied'}
+                          &lt;/span>
+                        )}
+                      &lt;/div>
+                    )}
+                  &lt;/li>
+                );
+              })}
+            &lt;/ul>}
+      &lt;/section>
+    &lt;/main>
+  );
+}
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-App.html">App</a></li><li><a href="module-components_AudioCredits.html">components/AudioCredits</a></li><li><a href="module-components_CloverLoading.html">components/CloverLoading</a></li><li><a href="module-components_CodeEditor_ActionBar.html">components/CodeEditor/ActionBar</a></li><li><a href="module-components_CodeEditor_CollabButton.html">components/CodeEditor/CollabButton</a></li><li><a href="module-components_CodeEditor_ConsolePanel.html">components/CodeEditor/ConsolePanel</a></li><li><a href="module-components_CodeEditor_FullscreenButton.html">components/CodeEditor/FullscreenButton</a></li><li><a href="module-components_CodeEditor_Heading.html">components/CodeEditor/Heading</a></li><li><a href="module-components_CodeEditor_HelpRequestButton.html">components/CodeEditor/HelpRequestButton</a></li><li><a href="module-components_CodeEditor_RestartButton.html">components/CodeEditor/RestartButton</a></li><li><a href="module-components_CodeEditor_SaveButton.html">components/CodeEditor/SaveButton</a></li><li><a href="module-components_CodeEditor_SettingsButton.html">components/CodeEditor/SettingsButton</a></li><li><a href="module-components_CodeEditor_SpinoffButton.html">components/CodeEditor/SpinoffButton</a></li><li><a href="module-components_CodeEditor_Workspace.html">components/CodeEditor/Workspace</a></li><li><a href="module-components_CodeEditor_main.html">components/CodeEditor/main</a></li><li><a href="module-components_CodeEditor_save-program.html">components/CodeEditor/save-program</a></li><li><a href="module-components_Comment.html">components/Comment</a></li><li><a href="module-components_CommentThread.html">components/CommentThread</a></li><li><a href="module-components_DarkModeButton.html">components/DarkModeButton</a></li><li><a href="module-components_DocumentationEditor.html">components/DocumentationEditor</a></li><li><a href="module-components_DocumentationIllustration.html">components/DocumentationIllustration</a></li><li><a href="module-components_DocumentationSections.html">components/DocumentationSections</a></li><li><a href="module-components_EditProfileIcon.html">components/EditProfileIcon</a></li><li><a href="module-components_EditProfileSkeleton.html">components/EditProfileSkeleton</a></li><li><a href="module-components_FlagButton.html">components/FlagButton</a></li><li><a href="module-components_FlagForm.html">components/FlagForm</a></li><li><a href="module-components_Guidelines.html">components/Guidelines</a></li><li><a href="module-components_HamburgerMenu.html">components/HamburgerMenu</a></li><li><a href="module-components_Home_SearchOpener.html">components/Home/SearchOpener</a></li><li><a href="module-components_MentionText.html">components/MentionText</a></li><li><a href="module-components_MentionTextarea.html">components/MentionTextarea</a></li><li><a href="module-components_Nav.html">components/Nav</a></li><li><a href="module-components_NewProgramGate.html">components/NewProgramGate</a></li><li><a href="module-components_ProcessingDocumentation.html">components/ProcessingDocumentation</a></li><li><a href="module-components_ProfileAvatar.html">components/ProfileAvatar</a></li><li><a href="module-components_ProfileProjectsSkeleton.html">components/ProfileProjectsSkeleton</a></li><li><a href="module-components_ProfileSkeleton.html">components/ProfileSkeleton</a></li><li><a href="module-components_RoleBadges.html">components/RoleBadges</a></li><li><a href="module-components_RouteFallback.html">components/RouteFallback</a></li><li><a href="module-components_SandboxPreview.html">components/SandboxPreview</a></li><li><a href="module-lib_AuthContext.html">lib/AuthContext</a></li><li><a href="module-lib_JSCodeBuilder.html">lib/JSCodeBuilder</a></li><li><a href="module-lib_avatars.html">lib/avatars</a></li><li><a href="module-lib_canvasDimensions.html">lib/canvasDimensions</a></li><li><a href="module-lib_comment-actions.html">lib/comment-actions</a></li><li><a href="module-lib_comment-votes.html">lib/comment-votes</a></li><li><a href="module-lib_community-comments.html">lib/community-comments</a></li><li><a href="module-lib_compilePjs.html">lib/compilePjs</a></li><li><a href="module-lib_consoleBridge.html">lib/consoleBridge</a></li><li><a href="module-lib_content-api.html">lib/content-api</a></li><li><a href="module-lib_documentationSections.html">lib/documentationSections</a></li><li><a href="module-lib_editorCommentFolding.html">lib/editorCommentFolding</a></li><li><a href="module-lib_editorControlIcon.html">lib/editorControlIcon</a></li><li><a href="module-lib_editorFoldPersistence.html">lib/editorFoldPersistence</a></li><li><a href="module-lib_editorSearch.html">lib/editorSearch</a></li><li><a href="module-lib_editorValueTools.html">lib/editorValueTools</a></li><li><a href="module-lib_editorValueToolsExtension.html">lib/editorValueToolsExtension</a></li><li><a href="module-lib_errorBuddy.html">lib/errorBuddy</a></li><li><a href="module-lib_loadProject.html">lib/loadProject</a></li><li><a href="module-lib_notification-compat.html">lib/notification-compat</a></li><li><a href="module-lib_previewLoading.html">lib/previewLoading</a></li><li><a href="module-lib_processingDocs.html">lib/processingDocs</a></li><li><a href="module-lib_programImages.html">lib/programImages</a></li><li><a href="module-lib_programMusic.html">lib/programMusic</a></li><li><a href="module-lib_programSounds.html">lib/programSounds</a></li><li><a href="module-lib_project-storage.html">lib/project-storage</a></li><li><a href="module-lib_projectFiles.html">lib/projectFiles</a></li><li><a href="module-lib_projectSettings.html">lib/projectSettings</a></li><li><a href="module-lib_shaderProject.html">lib/shaderProject</a></li><li><a href="module-lib_signedImageUpload.html">lib/signedImageUpload</a></li><li><a href="module-lib_storage.html">lib/storage</a></li><li><a href="module-lib_supabase.html">lib/supabase</a></li><li><a href="module-lib_useEditorTheme.html">lib/useEditorTheme</a></li><li><a href="module-lib_useUnsavedWarning.html">lib/useUnsavedWarning</a></li><li><a href="module-main.html">main</a></li><li><a href="module-pages_AuthPage.html">pages/AuthPage</a></li><li><a href="module-pages_Documentation.html">pages/Documentation</a></li><li><a href="module-pages_EditProfile.html">pages/EditProfile</a></li><li><a href="module-pages_Editor.html">pages/Editor</a></li><li><a href="module-pages_EditorJS.html">pages/EditorJS</a></li><li><a href="module-pages_EditorPJS.html">pages/EditorPJS</a></li><li><a href="module-pages_EditorShader.html">pages/EditorShader</a></li><li><a href="module-pages_Home.html">pages/Home</a></li><li><a href="module-pages_ModCenter.html">pages/ModCenter</a></li><li><a href="module-pages_NotFound.html">pages/NotFound</a></li><li><a href="module-pages_Notifications.html">pages/Notifications</a></li><li><a href="module-pages_Profile.html">pages/Profile</a></li><li><a href="module-pages_Project.html">pages/Project</a></li><li><a href="module-pages_Subscriptions.html">pages/Subscriptions</a></li><li><a href="module-pages_profile_ProfileHero.html">pages/profile/ProfileHero</a></li><li><a href="module-pages_profile_ProfileProjects.html">pages/profile/ProfileProjects</a></li><li><a href="module-pages_profile_ProfileTabs.html">pages/profile/ProfileTabs</a></li><li><a href="module-pages_profile_ProfileUpdates.html">pages/profile/ProfileUpdates</a></li><li><a href="module-pages_profile_buttons_EditButton.html">pages/profile/buttons/EditButton</a></li><li><a href="module-pages_profile_buttons_SubscribeButton.html">pages/profile/buttons/SubscribeButton</a></li><li><a href="module-pages_profile_main.html">pages/profile/main</a></li><li><a href="module-pages_profile_subscribe.html">pages/profile/subscribe</a></li><li><a href="module-pages_project-editor_ProjectLowerSection.html">pages/project-editor/ProjectLowerSection</a></li><li><a href="module-preview_cover-editor.html">preview/cover-editor</a></li><li><a href="module-preview_exporter.html">preview/exporter</a></li><li><a href="module-preview_shader-runtime.html">preview/shader-runtime</a></li></ul><h3>Classes</h3><ul><li><a href="module-lib_editorSearch-EditorSearchPanel.html">EditorSearchPanel</a></li><li><a href="module-lib_editorValueToolsExtension-ValueTools.html">ValueTools</a></li><li><a href="module-lib_loadProject.ProjectNotFoundError.html">ProjectNotFoundError</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 15:54:46 GMT-0500 (Eastern Standard Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

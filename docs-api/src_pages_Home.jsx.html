@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>JSDoc: Source: src/pages/Home.jsx</title>
+
+    <script src="scripts/prettify/prettify.js"> </script>
+    <script src="scripts/prettify/lang-css.js"> </script>
+    <!--[if lt IE 9]>
+      <script src="//html5shiv.googlecode.com/svn/trunk/html5.js"></script>
+    <![endif]-->
+    <link type="text/css" rel="stylesheet" href="styles/prettify-tomorrow.css">
+    <link type="text/css" rel="stylesheet" href="styles/jsdoc-default.css">
+</head>
+
+<body>
+
+<div id="main">
+
+    <h1 class="page-title">Source: src/pages/Home.jsx</h1>
+
+    
+
+
+
+    
+    <section>
+        <article>
+            <pre class="prettyprint source linenums"><code>/**
+ * Home page: project browsing and search.
+ * @module pages/Home
+ */
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import RoleBadges from '../components/RoleBadges';
+import { contentRequest } from '../lib/content-api';
+
+const PAGE_SIZE = 12;
+
+const sortTabs = [
+  {id: "hot", label: "Hot"},
+  {id: "recent", label: "Recent"},
+  {id: "votes", label: "Popular"}
+]
+
+/**
+ * @param {Object} filters Page, search, category, sort and range.
+ * @param {AbortSignal} signal
+ * @returns {Promise&lt;Object>} `data`, `count` and `error`; it does not reject.
+ * @function fetchProjectsPage
+ * @memberof module:pages/Home~
+ */
+function fetchProjectsPage({ page, term, searchType, category, sort, range, rangeStart, rangeEnd }, signal) {
+  const query = new URLSearchParams({ page, term, searchType, category, sort, range, rangeStart, rangeEnd });
+  return contentRequest(`/api/v2/discovery/projects?${query}`, { signal })
+    .then(({ items, total }) => ({ data: items, count: total, error: null }))
+    .catch(error => ({ data: null, count: 0, error }));
+}
+/**
+ * Date range filter.
+ * @param {Object} props
+ * @function DateRange
+ * @memberof module:pages/Home~
+ */
+function DateRange({ rangeStart, rangeEnd, onStartChange, onEndChange }) {
+  return (
+    &lt;>
+      &lt;label className="range-control">
+        &lt;span>From&lt;/span>
+        &lt;input
+          className="range-element"
+          type="date"
+          value={rangeStart}
+          max={rangeEnd}
+          aria-label="Start date"
+          onChange={event => onStartChange(event.target.value)}
+        />
+      &lt;/label>
+      &lt;label className="range-control">
+        &lt;span>To&lt;/span>
+        &lt;input
+          className="range-element"
+          type="date"
+          value={rangeEnd}
+          min={rangeStart}
+          aria-label="End date"
+          onChange={event => onEndChange(event.target.value)}
+        />
+      &lt;/label>
+    &lt;/>
+  );
+}
+
+/**
+ * Age filter.
+ * @param {Object} props
+ * @function AgeRange
+ * @memberof module:pages/Home~
+ */
+function AgeRange({ rangeStart, onChange }) {
+  return (
+    &lt;select
+      className="range-element"
+      aria-label="Filter for age"
+      value={rangeStart}
+      onChange={event => onChange(event.target.value)}
+    >
+      &lt;option value="minute">Last Minute&lt;/option>
+      &lt;option value="hour">Last Hour&lt;/option>
+      &lt;option value="day">Last Day&lt;/option>
+      &lt;option value="week">Last Week&lt;/option>
+      &lt;option value="month">Last Month&lt;/option>
+      &lt;option value="year">Last Year&lt;/option>
+    &lt;/select>
+  );
+}
+
+/**
+ * Vote count filter.
+ * @param {Object} props
+ * @function VotesRange
+ * @memberof module:pages/Home~
+ */
+function VotesRange({ rangeStart, rangeEnd, onStartChange, onEndChange }) {
+  return (
+    &lt;>
+      &lt;label className="range-control">
+        &lt;span>At least&lt;/span>
+        &lt;input
+          className="range-element"
+          type="number"
+          placeholder="Any"
+          min="0"
+          max={rangeEnd}
+          aria-label="Minimum votes"
+          value={rangeStart}
+          onChange={event => onStartChange(event.target.value)}
+        />
+      &lt;/label>
+      &lt;label className="range-control">
+        &lt;span>No more than&lt;/span>
+        &lt;input
+          className="range-element"
+          type="number"
+          placeholder="Any"
+          min={rangeStart}
+          max="1000000"
+          aria-label="Maximum votes"
+          value={rangeEnd}
+          onChange={event => onEndChange(event.target.value)}
+        />
+      &lt;/label>
+    &lt;/>
+  );
+}
+
+/**
+ * Project list with search, filters and loading more on scroll.
+ * @function Home
+ * @memberof module:pages/Home~
+ */
+export default function Home() {
+  const [results, setResults] = useState(null);
+  const [sort, setSort] = useState('hot');
+  const [request, setRequest] = useState(null);
+  const [search, setSearch] = useState('');
+  const [term, setTerm] = useState(''); // search text after a short typing pause
+  const [searchType, setSearchType] = useState('project');
+  const [category, setCategory] = useState('all');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [range, setRange] = useState('none');
+  const [rangeStart, setRangeStart] = useState('');
+  const [rangeEnd, setRangeEnd] = useState('');
+  const latestRequest = useRef(0);
+  const loadMoreRef = useRef(null);
+  const filterKey = JSON.stringify([term, searchType, category, sort, range, rangeStart, rangeEnd]);
+  const page = request?.filterKey === filterKey ? request.page : 1;
+  const attempt = request?.filterKey === filterKey ? request.attempt : 0;
+  const requestKey = JSON.stringify([filterKey, page, attempt]);
+  const projects = results?.filterKey === filterKey ? results.projects : [];
+  const total = results?.filterKey === filterKey ? results.total : 0;
+  const loading = results?.requestKey !== requestKey;
+  const error = !loading ? results.error : '';
+  const hasMore = results?.filterKey === filterKey &amp;&amp; results.hasMore;
+
+  // Wait for a pause in typing so we don't query on every keystroke
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setTerm(search.trim());
+      setRequest(null);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    const requestId = ++latestRequest.current;
+    const controller = new AbortController();
+    const filters = { page, term, searchType, category, sort, range, rangeStart, rangeEnd };
+
+    fetchProjectsPage(filters, controller.signal).then(result => {
+      if (requestId !== latestRequest.current) return; // a newer request replaced this one
+
+      const { data, count, error: queryError } = result;
+
+      setResults(previous => {
+        const existing = previous?.filterKey === filterKey ? previous.projects : [];
+        const items = data ?? [];
+        const seen = new Set(existing.map(project => project.id));
+        return {
+          filterKey,
+          requestKey,
+          projects: queryError ? existing : page === 1 ? items : [
+            ...existing, ...items.filter(project => !seen.has(project.id)),
+          ],
+          total: queryError ? (previous?.filterKey === filterKey ? previous.total : 0) : count ?? 0,
+          error: queryError ? queryError.message : '',
+          hasMore: !queryError &amp;&amp; items.length > 0 &amp;&amp; page * PAGE_SIZE &lt; (count ?? 0),
+        };
+      });
+    });
+
+    return () => {
+      latestRequest.current++;
+      controller.abort();
+    };
+  }, [page, term, searchType, category, sort, range, rangeStart, rangeEnd, filterKey, requestKey]);
+
+  useEffect(() => {
+    if (loading || error || !hasMore || !loadMoreRef.current || !('IntersectionObserver' in window)) return;
+
+    const preloadDistance = Math.max(800, window.innerHeight);
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      setRequest({ filterKey, page: page + 1, attempt: 0 });
+    }, { rootMargin: `0px 0px ${preloadDistance}px 0px` });
+    observer.observe(loadMoreRef.current);
+    return () => observer.disconnect();
+  }, [loading, error, hasMore, filterKey, page]);
+  const filtering = term !== '' || category !== 'all' || range !== 'none';
+  const activeSortTab = sortTabs.findIndex(tab => tab.id === sort);
+
+  return (
+    &lt;main className="home-page">
+        &lt;section className="project-list-section">
+          &lt;div className="program-discovery">
+            &lt;div className="program-discovery-heading">
+              &lt;h1>Programs&lt;/h1>
+            &lt;/div>
+            &lt;div className="program-search-panel">
+              &lt;div className="program-search-row">
+                &lt;div className="program-search-input">
+                  &lt;span className="material-symbols-outlined" aria-hidden="true">search&lt;/span>
+                  &lt;input
+                    id="program-search"
+                    type="search"
+                    placeholder={
+                      searchType === 'author'
+                        ? 'Search by author'
+                        : searchType === 'tag'
+                          ? 'Search by tag'
+                          : 'Search by title'
+                    }
+                    aria-label="Search programs"
+                    value={search}
+                    onChange={event => {
+                      setSearch(event.target.value);
+                    }}
+                  />
+                &lt;/div>
+                &lt;label className="program-search-scope">
+                  &lt;span className="sr-only">Search by&lt;/span>
+                  &lt;select
+                    aria-label="Search type"
+                    value={searchType}
+                    onChange={event => {
+                      setSearchType(event.target.value);
+                      setRequest(null);
+                    }}
+                  >
+                    &lt;option value="project">Title&lt;/option>
+                    &lt;option value="author">Author&lt;/option>
+                    &lt;option value="tag">Tag&lt;/option>
+                  &lt;/select>
+                  &lt;/label>
+                &lt;button
+                  className={`advanced-filter-toggle${advancedOpen ? ' is-open' : ''}`}
+                  type="button"
+                  aria-expanded={advancedOpen}
+                  aria-controls="advanced-program-filters"
+                  onClick={() => setAdvancedOpen(open => !open)}
+                >
+                  &lt;span className="material-symbols-outlined" aria-hidden="true">tune&lt;/span>
+                  Advanced filters
+                  &lt;span className="material-symbols-outlined advanced-filter-chevron" aria-hidden="true">
+                    expand_more
+                  &lt;/span>
+                &lt;/button>
+              &lt;/div>
+                &lt;div
+                  className="advanced-filter-grid"
+                  id="advanced-program-filters"
+                  hidden={!advancedOpen}
+                >
+                  &lt;label className="program-filter-field">
+                    &lt;span>Category&lt;/span>
+                    &lt;select
+                      aria-label="Filter category"
+                      value={category}
+                      onChange={event => {
+                        setCategory(event.target.value);
+                        setRequest(null);
+                      }}
+                    >
+                      &lt;option value="all">All programs&lt;/option>
+                      &lt;option value="regular">Non-contest programs&lt;/option>
+                      &lt;option value="contests">Contest entries&lt;/option>
+                    &lt;/select>
+                  &lt;/label>
+                  &lt;label className="program-filter-field">
+                    &lt;span>Sort by&lt;/span>
+                    &lt;select
+                      aria-label="Sort programs"
+                      value={sort}
+                      onChange={event => {
+                        setSort(event.target.value);
+                        setRequest(null);
+                      }}
+                    >
+                      &lt;option value="hot">Hot&lt;/option>
+                      &lt;option value="recent">Recent&lt;/option>
+                      &lt;option value="votes">Popular&lt;/option>
+                      &lt;option value="oldest">Oldest&lt;/option>
+                      &lt;option value="title">Title (A–Z)&lt;/option>
+                    &lt;/select>
+                  &lt;/label>
+                  &lt;label className="program-filter-field">
+                    &lt;span>Filter by&lt;/span>
+                    &lt;select
+                      aria-label="Filter results by"
+                      value={range}
+                      onChange={event => {
+                        setRange(event.target.value);
+                        setRangeStart(event.target.value === 'age' ? 'week' : '');
+                        setRangeEnd('');
+                        setRequest(null);
+                      }}
+                    >
+                      &lt;option value="none">No additional filter&lt;/option>
+                      &lt;option value="date">Date range&lt;/option>
+                      &lt;option value="age">Created within&lt;/option>
+                      &lt;option value="votes">Vote count&lt;/option>
+                    &lt;/select>
+                  &lt;/label>
+                  {range === 'date' &amp;&amp; (
+                    &lt;div className="program-filter-field program-range-field">
+                      &lt;span>Date range&lt;/span>
+                      &lt;DateRange
+                        rangeStart={rangeStart}
+                        rangeEnd={rangeEnd}
+                        onStartChange={value => {
+                          setRangeStart(value);
+                          setRequest(null);
+                        }}
+                        onEndChange={value => {
+                          setRangeEnd(value);
+                          setRequest(null);
+                        }}
+                      />
+                    &lt;/div>
+                  )}
+                  {range === 'age' &amp;&amp; (
+                    &lt;label className="program-filter-field">
+                      &lt;span>Created within&lt;/span>
+                      &lt;AgeRange
+                        rangeStart={rangeStart}
+                        onChange={value => {
+                          setRangeStart(value);
+                          setRequest(null);
+                        }}
+                      />
+                    &lt;/label>
+                  )}
+                  {range === 'votes' &amp;&amp; (
+                    &lt;div className="program-filter-field program-range-field">
+                      &lt;span>Vote count&lt;/span>
+                      &lt;VotesRange
+                        rangeStart={rangeStart}
+                        rangeEnd={rangeEnd}
+                        onStartChange={value => {
+                          setRangeStart(value);
+                          setRequest(null);
+                        }}
+                        onEndChange={value => {
+                          setRangeEnd(value);
+                          setRequest(null);
+                        }}
+                      />
+                    &lt;/div>
+                  )}
+                &lt;/div>
+            &lt;/div>
+          &lt;/div>
+          &lt;div id="home-page-tab-content">
+          &lt;div className="section-heading">
+            &lt;div className="program-results-heading">
+              &lt;h2>Browse programs&lt;/h2>
+              {(!loading || projects.length > 0) &amp;&amp; !error &amp;&amp; &lt;span>{total.toLocaleString()} {total === 1 ? 'program' : 'programs'}&lt;/span>}
+            &lt;/div>
+            &lt;div className="project-controls">
+              &lt;div
+                className="home-page-main-tabs"
+                data-active-index={activeSortTab}
+                role="tablist"
+                aria-label="Project sort"
+              >
+                {sortTabs.map(tab => (
+                  &lt;button
+                    className={`home-page-main-tab${sort === tab.id ? ' is-active' : ''}`}
+                    id={`home-page-tab-${tab.id}`}
+                    key={tab.id}
+                    onClick={() => {
+                      setSort(tab.id);
+                      setRequest(null);
+                    }}
+                    role="tab"
+                    aria-selected={sort === tab.id}
+                    aria-controls="home-page-tab-content"
+                  >
+                    {tab.label}
+                  &lt;/button>
+              ))}
+            &lt;/div>
+            &lt;/div>
+
+          &lt;/div>
+        {loading &amp;&amp; projects.length === 0 &amp;&amp; &lt;div className="project-grid">{
+          (() => {
+            const out = []
+
+            for (let i = 0; i &lt; PAGE_SIZE; i++) {
+              out.push(&lt;article
+                className="project-card" key={i}>
+                &lt;div className='project-card-preview loading' aria-label='loading'>&lt;/div>
+                &lt;div className='project-card-details'>
+                  &lt;h2 className='loading loading-text'>&lt;/h2>
+                  &lt;div className="project-card-author-row">
+                    &lt;span className='project-card-author loading loading-text loading-author'>&lt;/span>
+                    &lt;span className='project-card-votes loading loading-text loading-votes'>&lt;/span>
+                  &lt;/div>
+                &lt;/div>
+              &lt;/article>)
+            }
+            return out
+          })()}&lt;/div>}
+          {error &amp;&amp; &lt;p className="state-message state-error" role="alert">{error}&lt;/p>}
+          {!loading &amp;&amp; !error &amp;&amp; projects.length === 0 &amp;&amp; (
+            &lt;p className="state-message">{filtering ? 'No matching programs.' : 'No programs.'}&lt;/p>
+          )}
+
+
+          &lt;div className="project-grid">
+            {projects.map(project => {
+              const profile = Array.isArray(project.profiles) ? project.profiles[0] : project.profiles;
+              const username = profile?.username || 'Member';
+
+              return (
+                &lt;article className="project-card" key={project.id}>
+                  {project.tags &amp;&amp; project.tags.toLowerCase() !== 'other' &amp;&amp; (
+                    &lt;span className="project-card-tag" title={project.tags}>
+                      {project.tags.toUpperCase()}
+                    &lt;/span>
+                  )}
+                  &lt;Link
+                    className="project-card-preview"
+                    to={`/project/${project.id}`}
+                    aria-label={project.title}
+                  >
+                    {project.thumbnail &amp;&amp; &lt;img src={project.thumbnail} alt="" loading="lazy" />}
+                  &lt;/Link>
+                  &lt;div className="project-card-details">
+                    &lt;h2>&lt;Link to={`/project/${project.id}`}>{project.title}&lt;/Link>&lt;/h2>
+                    &lt;div className="project-card-author-row">
+                      {profile?.id
+                        ? &lt;Link className="project-card-author" to={`/profile/${profile.id}`}>
+                            {username}
+                            &lt;RoleBadges roles={profile.project_moderators} />
+                          &lt;/Link>
+                        : &lt;span className="project-card-author">{username}&lt;/span>}
+                      &lt;span className="project-card-votes" title={`${project.vote_count ?? 0} ${(project.vote_count ?? 0) === 1 ? 'vote' : 'votes'}`}>
+                        {project.vote_count ?? 0} {(project.vote_count ?? 0) === 1 ? 'Vote' : 'Votes'}
+                      &lt;/span>
+                    &lt;/div>
+                  &lt;/div>
+                &lt;/article>
+              );
+            })}
+          &lt;/div>
+
+          &lt;div className="project-load-more" ref={loadMoreRef}>
+            &lt;span role="status">{loading &amp;&amp; projects.length > 0 ? 'Loading more programs…' : ''}&lt;/span>
+            {!loading &amp;&amp; (error || hasMore) &amp;&amp; (
+              &lt;button
+                className="button-secondary"
+                type="button"
+                disabled={loading}
+                onClick={() => setRequest({
+                  filterKey,
+                  page: error ? page : page + 1,
+                  attempt: error ? attempt + 1 : 0,
+                })}
+              >
+                {error &amp;&amp; projects.length === 0 ? 'Retry' : 'Load more'}
+              &lt;/button>
+            )}
+          &lt;/div>
+          &lt;/div>
+        &lt;/section>
+    &lt;/main>
+  );
+}
+</code></pre>
+        </article>
+    </section>
+
+
+
+
+</div>
+
+<nav>
+    <h2><a href="index.html">Home</a></h2><h3>Modules</h3><ul><li><a href="module-App.html">App</a></li><li><a href="module-components_AudioCredits.html">components/AudioCredits</a></li><li><a href="module-components_CloverLoading.html">components/CloverLoading</a></li><li><a href="module-components_CodeEditor_ActionBar.html">components/CodeEditor/ActionBar</a></li><li><a href="module-components_CodeEditor_CollabButton.html">components/CodeEditor/CollabButton</a></li><li><a href="module-components_CodeEditor_ConsolePanel.html">components/CodeEditor/ConsolePanel</a></li><li><a href="module-components_CodeEditor_FullscreenButton.html">components/CodeEditor/FullscreenButton</a></li><li><a href="module-components_CodeEditor_Heading.html">components/CodeEditor/Heading</a></li><li><a href="module-components_CodeEditor_HelpRequestButton.html">components/CodeEditor/HelpRequestButton</a></li><li><a href="module-components_CodeEditor_RestartButton.html">components/CodeEditor/RestartButton</a></li><li><a href="module-components_CodeEditor_SaveButton.html">components/CodeEditor/SaveButton</a></li><li><a href="module-components_CodeEditor_SettingsButton.html">components/CodeEditor/SettingsButton</a></li><li><a href="module-components_CodeEditor_SpinoffButton.html">components/CodeEditor/SpinoffButton</a></li><li><a href="module-components_CodeEditor_Workspace.html">components/CodeEditor/Workspace</a></li><li><a href="module-components_CodeEditor_main.html">components/CodeEditor/main</a></li><li><a href="module-components_CodeEditor_save-program.html">components/CodeEditor/save-program</a></li><li><a href="module-components_Comment.html">components/Comment</a></li><li><a href="module-components_CommentThread.html">components/CommentThread</a></li><li><a href="module-components_DarkModeButton.html">components/DarkModeButton</a></li><li><a href="module-components_DocumentationEditor.html">components/DocumentationEditor</a></li><li><a href="module-components_DocumentationIllustration.html">components/DocumentationIllustration</a></li><li><a href="module-components_DocumentationSections.html">components/DocumentationSections</a></li><li><a href="module-components_EditProfileIcon.html">components/EditProfileIcon</a></li><li><a href="module-components_EditProfileSkeleton.html">components/EditProfileSkeleton</a></li><li><a href="module-components_FlagButton.html">components/FlagButton</a></li><li><a href="module-components_FlagForm.html">components/FlagForm</a></li><li><a href="module-components_Guidelines.html">components/Guidelines</a></li><li><a href="module-components_HamburgerMenu.html">components/HamburgerMenu</a></li><li><a href="module-components_Home_SearchOpener.html">components/Home/SearchOpener</a></li><li><a href="module-components_MentionText.html">components/MentionText</a></li><li><a href="module-components_MentionTextarea.html">components/MentionTextarea</a></li><li><a href="module-components_Nav.html">components/Nav</a></li><li><a href="module-components_NewProgramGate.html">components/NewProgramGate</a></li><li><a href="module-components_ProcessingDocumentation.html">components/ProcessingDocumentation</a></li><li><a href="module-components_ProfileAvatar.html">components/ProfileAvatar</a></li><li><a href="module-components_ProfileProjectsSkeleton.html">components/ProfileProjectsSkeleton</a></li><li><a href="module-components_ProfileSkeleton.html">components/ProfileSkeleton</a></li><li><a href="module-components_RoleBadges.html">components/RoleBadges</a></li><li><a href="module-components_RouteFallback.html">components/RouteFallback</a></li><li><a href="module-components_SandboxPreview.html">components/SandboxPreview</a></li><li><a href="module-lib_AuthContext.html">lib/AuthContext</a></li><li><a href="module-lib_JSCodeBuilder.html">lib/JSCodeBuilder</a></li><li><a href="module-lib_avatars.html">lib/avatars</a></li><li><a href="module-lib_canvasDimensions.html">lib/canvasDimensions</a></li><li><a href="module-lib_comment-actions.html">lib/comment-actions</a></li><li><a href="module-lib_comment-votes.html">lib/comment-votes</a></li><li><a href="module-lib_community-comments.html">lib/community-comments</a></li><li><a href="module-lib_compilePjs.html">lib/compilePjs</a></li><li><a href="module-lib_consoleBridge.html">lib/consoleBridge</a></li><li><a href="module-lib_content-api.html">lib/content-api</a></li><li><a href="module-lib_documentationSections.html">lib/documentationSections</a></li><li><a href="module-lib_editorCommentFolding.html">lib/editorCommentFolding</a></li><li><a href="module-lib_editorControlIcon.html">lib/editorControlIcon</a></li><li><a href="module-lib_editorFoldPersistence.html">lib/editorFoldPersistence</a></li><li><a href="module-lib_editorSearch.html">lib/editorSearch</a></li><li><a href="module-lib_editorValueTools.html">lib/editorValueTools</a></li><li><a href="module-lib_editorValueToolsExtension.html">lib/editorValueToolsExtension</a></li><li><a href="module-lib_errorBuddy.html">lib/errorBuddy</a></li><li><a href="module-lib_loadProject.html">lib/loadProject</a></li><li><a href="module-lib_notification-compat.html">lib/notification-compat</a></li><li><a href="module-lib_previewLoading.html">lib/previewLoading</a></li><li><a href="module-lib_processingDocs.html">lib/processingDocs</a></li><li><a href="module-lib_programImages.html">lib/programImages</a></li><li><a href="module-lib_programMusic.html">lib/programMusic</a></li><li><a href="module-lib_programSounds.html">lib/programSounds</a></li><li><a href="module-lib_project-storage.html">lib/project-storage</a></li><li><a href="module-lib_projectFiles.html">lib/projectFiles</a></li><li><a href="module-lib_projectSettings.html">lib/projectSettings</a></li><li><a href="module-lib_shaderProject.html">lib/shaderProject</a></li><li><a href="module-lib_signedImageUpload.html">lib/signedImageUpload</a></li><li><a href="module-lib_storage.html">lib/storage</a></li><li><a href="module-lib_supabase.html">lib/supabase</a></li><li><a href="module-lib_useEditorTheme.html">lib/useEditorTheme</a></li><li><a href="module-lib_useUnsavedWarning.html">lib/useUnsavedWarning</a></li><li><a href="module-main.html">main</a></li><li><a href="module-pages_AuthPage.html">pages/AuthPage</a></li><li><a href="module-pages_Documentation.html">pages/Documentation</a></li><li><a href="module-pages_EditProfile.html">pages/EditProfile</a></li><li><a href="module-pages_Editor.html">pages/Editor</a></li><li><a href="module-pages_EditorJS.html">pages/EditorJS</a></li><li><a href="module-pages_EditorPJS.html">pages/EditorPJS</a></li><li><a href="module-pages_EditorShader.html">pages/EditorShader</a></li><li><a href="module-pages_Home.html">pages/Home</a></li><li><a href="module-pages_ModCenter.html">pages/ModCenter</a></li><li><a href="module-pages_NotFound.html">pages/NotFound</a></li><li><a href="module-pages_Notifications.html">pages/Notifications</a></li><li><a href="module-pages_Profile.html">pages/Profile</a></li><li><a href="module-pages_Project.html">pages/Project</a></li><li><a href="module-pages_Subscriptions.html">pages/Subscriptions</a></li><li><a href="module-pages_profile_ProfileHero.html">pages/profile/ProfileHero</a></li><li><a href="module-pages_profile_ProfileProjects.html">pages/profile/ProfileProjects</a></li><li><a href="module-pages_profile_ProfileTabs.html">pages/profile/ProfileTabs</a></li><li><a href="module-pages_profile_ProfileUpdates.html">pages/profile/ProfileUpdates</a></li><li><a href="module-pages_profile_buttons_EditButton.html">pages/profile/buttons/EditButton</a></li><li><a href="module-pages_profile_buttons_SubscribeButton.html">pages/profile/buttons/SubscribeButton</a></li><li><a href="module-pages_profile_main.html">pages/profile/main</a></li><li><a href="module-pages_profile_subscribe.html">pages/profile/subscribe</a></li><li><a href="module-pages_project-editor_ProjectLowerSection.html">pages/project-editor/ProjectLowerSection</a></li><li><a href="module-preview_cover-editor.html">preview/cover-editor</a></li><li><a href="module-preview_exporter.html">preview/exporter</a></li><li><a href="module-preview_shader-runtime.html">preview/shader-runtime</a></li></ul><h3>Classes</h3><ul><li><a href="module-lib_editorSearch-EditorSearchPanel.html">EditorSearchPanel</a></li><li><a href="module-lib_editorValueToolsExtension-ValueTools.html">ValueTools</a></li><li><a href="module-lib_loadProject.ProjectNotFoundError.html">ProjectNotFoundError</a></li></ul>
+</nav>
+
+<br class="clear">
+
+<footer>
+    Documentation generated by <a href="https://github.com/jsdoc/jsdoc">JSDoc 4.0.5</a> on Wed Dec 23 2026 15:54:46 GMT-0500 (Eastern Standard Time)
+</footer>
+
+<script> prettyPrint(); </script>
+<script src="scripts/linenumber.js"> </script>
+</body>
+</html>

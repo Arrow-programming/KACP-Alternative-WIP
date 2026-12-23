@@ -1,8 +1,9 @@
 
-import useLocalStorage for './use-local-storage';
+import useLocalStorage from './use-local-storage';
 
 export default function loadSettings (userId) {
-	const [settings, setSettings] = useLocalStorage("settings-" + userId, {})
+	
+	const settings = localStorage.getItem("settings-" + userId);
 
 	return Promise.resolve(settings);
 }

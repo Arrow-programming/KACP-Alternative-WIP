@@ -1,13 +1,16 @@
 
+import { useState } from 'react';
+import { useAuth } from '../../lib/AuthContext'
+
 import SettingsHero from './SettingsHero';
 import SettingsTabBar from './SettingsTabBar';
 import SettingsOptions from './SettingsOptions';
 
-export default function Settings ({ data }) {
+export default function Settings () {
 	
-	const {
-		session
-	} = data;
+	const { session } = useAuth();
+
+	const [currentTab, setCurrentTab] = useState("all");
 
 	return (
 
@@ -15,7 +18,10 @@ export default function Settings ({ data }) {
 			
 			<SettingsHero />
 			<SettingsTabBar />
-			<SettingsOptions />
+			<SettingsOptions 
+				session={session}
+				currentTab={currentTab}
+			/>
 
 		</main>
 
