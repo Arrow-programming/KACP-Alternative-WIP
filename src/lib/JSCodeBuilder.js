@@ -1,4 +1,5 @@
 import { programImageSources } from './programImages.js';
+import { compilePjs } from './compilePjs.js';
 
 function parseDirectives(baseCode) {
     const directives = [];
@@ -144,7 +145,7 @@ export default function buildJs(width, height, title, baseCode) {
             ${baseCode}
         };
         try {
-            runPJS(Program);
+            runPJS(Program, ${JSON.stringify(compilePjs(baseCode))});
         } catch (err) {
             console.error(err);
         }`;

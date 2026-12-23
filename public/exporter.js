@@ -179,6 +179,7 @@ SOFTWARE.
 	// Initializes the program to make it load
 	window.importerKA = function(processing, canvas) {
 		const layout = (function(canvas) {
+			let lastWidth, lastHeight, lastScale;
 			// Updates the scale of the canvas to fit its parent element
 			function updateScaling() {
 				var parent = canvas.parentElement;
@@ -189,10 +190,18 @@ SOFTWARE.
 				var scaleX = parentWidth / canvas.width;
 				var scaleY = parentHeight / canvas.height;
 
-				canvas.style.width = canvas.width + "px";
-				canvas.style.height = canvas.height + "px";
-				canvas.style.transformOrigin = "top left";
-				canvas.style.scale = Math.min(scaleX, scaleY);
+				const scale = Math.min(scaleX, scaleY);
+				if (canvas.width !== lastWidth || canvas.height !== lastHeight) {
+					canvas.style.width = canvas.width + "px";
+					canvas.style.height = canvas.height + "px";
+					canvas.style.transformOrigin = "top left";
+					lastWidth = canvas.width;
+					lastHeight = canvas.height;
+				}
+				if (scale !== lastScale) {
+					canvas.style.scale = scale;
+					lastScale = scale;
+				}
 			}
 
 			return {
@@ -201,8 +210,13 @@ SOFTWARE.
 				},
 			};
 		})(canvas);
+		if (typeof ResizeObserver === "function") {
+			const observer = new ResizeObserver(layout.update);
+			observer.observe(canvas.parentElement);
+			window.addEventListener("pagehide", () => observer.disconnect(), { once: true });
+		}
 		// Subsribe to various events to update the layout.
-		screen.orientation.addEventListener("change", layout.update);
+		screen.orientation?.addEventListener("change", layout.update);
 		window.addEventListener("resize", layout.update);
 		window.addEventListener("load", layout.update);
 		// To fix an issue where Processing.js throws an error on mobile and breaks the layout
@@ -370,7 +384,7 @@ SOFTWARE.
 	}
 
 	let pjsInstanceCount = 0;
-	window.runPJS = async function(program) {
+	window.runPJS = async function(program, compiledProgram = null) {
 
 		const programString = program.toString();
 		// Find all getImage() or loadImage() calls to preload before the program starts
@@ -893,25 +907,29 @@ SOFTWARE.
 				}
 			}
 		});
-		(function() {
+		canvas.addEventListener("keydown", event => {
+			if (event.key === "F11") __processing.fullscreen();
+		});
+		${compiledProgram ? `
+		(${compiledProgram}).call(__processing, __processing, window);
+		var sketchDraw = __processing.draw;
+		__processing.draw = function() {
+			window.__frameRate = __processing.__frameRate;
+			sketchDraw.call(__processing);
+		};
+		` : `(function() {
 			with (__processing) {
-				canvas.addEventListener("keydown", event => {
-					if (event.key === "F11") {
-						fullscreen();
-					}
-				});
 				${getFunctionBody(program)}
 				if (typeof draw !== "undefined") {
 				    var old = draw;
     					__processing.draw = function() {
 						window.__frameRate = processing.__frameRate;
-      						__processing.updateLayout();
       						old.call(__processing);
       					};
 				}
 				console.log("---Processing sketch sucessfully loaded---");
 			}
-		}).call(__processing);
+		}).call(__processing);`}
 				`;
 		script.type = "text/javascript";
 		document.body.appendChild(script);

@@ -59,7 +59,7 @@ function getJsSource(code) {
     if (!scriptMatch) return code.source;
 
     const wrappedCode = scriptMatch[1].trim();
-    const pjsMatch = wrappedCode.match(/^const\s+Program\s*=\s*\(\)\s*=>\s*\{([\s\S]*)\};\s*try\s*\{\s*runPJS\(Program\);/);
+    const pjsMatch = wrappedCode.match(/^const\s+Program\s*=\s*\(\)\s*=>\s*\{([\s\S]*)\};\s*try\s*\{\s*runPJS\(Program(?:\)|,)/);
     if (pjsMatch) return pjsMatch[1].trim();
     return wrappedCode;
   }

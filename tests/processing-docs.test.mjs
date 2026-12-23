@@ -235,7 +235,7 @@ test('each linked detail page starts with its own editable, sandboxed example; t
       assert.match(output, /<iframe/, `${item.id}: preview is mounted on page load`);
       assert.match(output, /sandbox="allow-scripts"/, `${item.id}: preview remains isolated`);
       assert.match(output, /srcDoc="/, `${item.id}: preview has a runnable document`);
-      assert.match(output, /runPJS\(Program\)/, `${item.id}: preview starts ProcessingJS`);
+      assert.match(output, /runPJS\(Program,/, `${item.id}: preview starts ProcessingJS`);
     }
     assert.match(render('missing'), /Documentation not found/);
     const { default: Heading } = await vite.ssrLoadModule('/src/components/CodeEditor/Heading.jsx');
