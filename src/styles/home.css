@@ -386,9 +386,9 @@
   }
 
   .program-results-heading {
-    align-items: flex-start;
+    align-items: center;
     flex-direction: column;
-    gap: 2px;
+    gap: 8px;
   }
 
   .project-controls {
