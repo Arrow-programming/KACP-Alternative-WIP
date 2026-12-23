@@ -1765,7 +1765,7 @@
   color: var(--ink);
 }
 
-.console-panel { grid-column: 1 / -1; min-width: 0; }
+.console-panel { margin-top: 14px; min-width: 0; }
 .console-bar { display: flex; align-items: center; gap: 4px; padding: 4px 8px; }
 .console-tab { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; }
 .console-tab:hover { background: var(--surface-hover); }

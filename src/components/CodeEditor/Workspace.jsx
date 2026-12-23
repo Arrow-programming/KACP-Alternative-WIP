@@ -279,6 +279,7 @@ export default function Workspace({ type, data }) {
   }
 
   return (
+    <>
     <section
       className={workspaceClassName}
       aria-label="Program"
@@ -875,8 +876,8 @@ export default function Workspace({ type, data }) {
           />
         </div>
       </section>
-
-      {hasConsole && <ConsolePanel ref={consoleRef} lintSource={lintSource} onJump={jumpToProblem} onCommand={code => previewRef.current?.runCommand(code)} />}
     </section>
+    {hasConsole && <ConsolePanel ref={consoleRef} lintSource={lintSource} onJump={jumpToProblem} onCommand={code => previewRef.current?.runCommand(code)} />}
+    </>
   );
 }
