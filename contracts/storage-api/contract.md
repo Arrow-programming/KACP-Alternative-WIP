@@ -88,6 +88,7 @@ The live policy can turn each kind's methods on or off, as well as the whole `co
 | Method and path | Request | Success |
 | --- | --- | --- |
 | `GET /api/v2/projects/{projectId}/comments?category=&limit=&cursor=` | `category`: `questions`, `help`, `tips`, `thanks`, or `tips_thanks` (the union of the last two) | `200` page of `Comment` |
+| `GET /api/v2/comments/{commentId}` | optional bearer; no query parameters | `200 Comment` when the project is readable; `404` for a missing, deleted, or inaccessible comment |
 | `POST /api/v2/projects/{projectId}/comments` | `{body,category,parentId?}` | `201 Comment` |
 | `PATCH /api/v2/comments/{commentId}` | `{body}` | `200 Comment` |
 | `PUT /api/v2/comments/{commentId}/pin` | owner bearer; `{pinned:boolean}` | `200 Comment` |
