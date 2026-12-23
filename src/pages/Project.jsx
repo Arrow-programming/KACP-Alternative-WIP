@@ -487,7 +487,7 @@ export default function Project() {
     }
   }
 
-  async function voteOnComment(comment, value) {
+  async function voteOnComment(comment, value, setCommentRefresh) {
     if (!session) {
       await startDiscussionSignIn();
       return;
@@ -497,7 +497,17 @@ export default function Project() {
     setDiscussionActionError('');
     try {
       await saveCommentVote(comment, value, session, supabase, contentRequest);
-      setDiscussionRefresh(version => version + 1);
+      const projectCommentVotes = comment.project_comment_votes;
+      const previousVote = projectCommentVotes?.[0]?.value ?? 0;
+      if (previousVote === 1) --comment.upvotes;
+      else if (previousVote === -1) --comment.downvotes;
+      if (value === 1) ++comment.upvotes;
+      else if (value === -1) ++comment.downvotes;
+
+      projectCommentVotes[0] = { value }; // update the vote number
+
+      console.log("yyyy")
+      setCommentRefresh(val => val + 1);
     } catch (voteError) {
       setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError));
     } finally {

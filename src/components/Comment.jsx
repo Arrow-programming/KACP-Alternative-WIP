@@ -93,12 +93,13 @@ export default function Comment({
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
   const [pinMenuOpen, setPinMenuOpen] = useState(false);
-  
-  // Updating `updateTrigger` forces the author info to update.
+
+  console.log(voteCount);
+
+  // Updating `commentRefresh` forces the author info to update.
   // Technically we could update the userInfoCache, but that would
   // rerender the entire discussion forums, which is super undesirable.
-  const [updateTrigger, setUpdateTrigger] = useState(0);
-  const forceUpdate = () => setUpdateTrigger(val => val + 1);
+  const [commentRefresh, setCommentRefresh] = useState(0);
 
   function loadData() {
     if (!(comment.author_id in userInfoCache)) {
@@ -112,7 +113,7 @@ export default function Comment({
       ]).then(([generalInfo, subInfo]) => {
         if (generalInfo.error) {
           userInfoCache[comment.author_id] = { error: true };
-          forceUpdate();
+          setCommentRefresh(val => val + 1);
           return;
         }
         userInfoCache[comment.author_id] = {
@@ -121,19 +122,19 @@ export default function Comment({
           isSubscribed: subInfo.viewerSubscribed,
           subscriberCount: subInfo.subscriberCount,
         };
-        forceUpdate();
+        setCommentRefresh(val => val + 1);
       }).catch(() => {
         userInfoCache[comment.author_id] = { error: true };
-        forceUpdate();
+        setCommentRefresh(val => val + 1);
       });
     } else {
-      forceUpdate();
+      setCommentRefresh(val => val + 1);
     }
   }
 
   function reloadData() {
     delete userInfoCache[comment.author_id];
-    forceUpdate();
+    setCommentRefresh(val => val + 1);
     loadData();
   }
 
@@ -141,7 +142,7 @@ export default function Comment({
     <div className="comment">
       <div className="comment-author-info-wrapper">
         <div className="comment-author-info">
-          { void updateTrigger /* This is why updateTrigger forces an update */ }
+          { void commentRefresh /* This is why commentRefresh forces an update */ }
           {userInfoCache[comment.author_id] ? (
             userInfoCache[comment.author_id].error ? (
               <>
@@ -261,7 +262,6 @@ export default function Comment({
                 aria-label="Upvote"
                 aria-pressed={vote === 1}
                 disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
-                onClick={() => onVote(comment, 1)}
               >
                 {/* upvote */}
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17L12 4Z" /></svg>
@@ -272,7 +272,7 @@ export default function Comment({
                 aria-label="Downvote"
                 aria-pressed={vote === -1}
                 disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
-                onClick={() => onVote(comment, -1)}
+                onClick={() => onVote(comment, -1, setCommentRefresh)}
               >
                 {/* downvote */}
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3.5 5 8.5 15L20.5 5h-17Z" /></svg>
