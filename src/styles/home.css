@@ -133,6 +133,8 @@
   font-weight: 700;
 }
 
+
+
 .advanced-filter-toggle:hover,
 .advanced-filter-toggle.is-open {
   border-color: var(--primary);
@@ -187,6 +189,18 @@
 .home-page-main-tab:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+.program-filter-field select:focus-visible,
+.program-search-scope:hover {
+  background: var(--primary-hover);
+  border-color: var(--muted);
+  border-radius: 6px;
+  background: var(--surface-hover);
+  box-shadow: 0 2px 5px var(--shadow);
+  transform: translateY(-1px);
+  filter: brightness(130%);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
 }
 
 .program-range-field {
@@ -346,6 +360,7 @@
     flex: 1 1 100%;
   }
 }
+
 
 @media (max-width: 520px) {
   .program-search-row {
