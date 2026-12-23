@@ -7,6 +7,8 @@ import { useState } from 'react';
 import { supabase } from "../lib/supabase";
 import { contentId, contentRequest } from '../lib/content-api';
 import { useEffect, useRef } from "react";
+import OutlinedFlagIcon from '@mui/icons-material/OutlinedFlag';
+import FlagForm from './FlagForm'
 
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
@@ -123,9 +125,9 @@ export default function Comment({
           .select('id,username,bio,project_moderators(role)')
           .eq('id', comment.author_id)
           .maybeSingle(),
-        contentRequest(`/api/v2/profiles/${contentId(comment.author_id)}/subscription`),
+        supabase.rpc('get_profile_subscription', { profile_id: comment.author_id })
       ]).then(([generalInfo, subInfo]) => {
-        if (generalInfo.error) {
+        if (generalInfo.error || subInfo.error) {
           userInfoCache[comment.author_id] = { error: true };
           forceUpdate();
           return;
@@ -133,8 +135,8 @@ export default function Comment({
         userInfoCache[comment.author_id] = {
           username: generalInfo.data.username,
           bio: generalInfo.data.bio,
-          isSubscribed: subInfo.viewerSubscribed,
-          subscriberCount: subInfo.subscriberCount,
+          isSubscribed: subInfo.data.is_subscribed,
+          subscriberCount: subInfo.data.subscriber_count,
         };
         forceUpdate();
       }).catch(() => {
@@ -152,6 +154,7 @@ export default function Comment({
     loadData();
   }
 
+  const [flagFormOpen, setFlagFormOpen] = useState(false);
   return (
     <div className={highlighted ? "focused-comment comment" : "comment"} ref={itemRef}>
       <div className="comment-author-info-wrapper">
@@ -283,7 +286,7 @@ export default function Comment({
               </button>
               <span className="comment-vote-total">{voteCount}</span>
               <button
-                className={`comment-vote${vote === -1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
+                className={`comment-vote${vote === -1 ? ' is-selected' : ''}`}
                 aria-label="Downvote"
                 aria-pressed={vote === -1}
                 disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
@@ -292,6 +295,8 @@ export default function Comment({
                 {/* downvote */}
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3.5 5 8.5 15L20.5 5h-17Z" /></svg>
               </button>
+
+              <OutlinedFlagIcon className="comment-flag" onClick={() => setFlagFormOpen(true)} />
             </div>
           )}
         </header>
@@ -358,6 +363,7 @@ export default function Comment({
           </div>
         }
       </div>
+      {flagFormOpen && <FlagForm target={{ ...comment }} targetType='comment' setFlagFormIsOpen={setFlagFormOpen} />}
     </div>
   );
 }

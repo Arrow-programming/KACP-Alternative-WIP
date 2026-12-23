@@ -526,6 +526,15 @@
   color: var(--primary);
 }
 
+.comment-flag {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.comment-flag:hover {
+  color: #FF5733;
+}
+
 .comment-vote svg {
   width: 21px;
   height: 21px;

@@ -3,6 +3,8 @@ import Comment from '../../components/Comment';
 import CommentThread from '../../components/CommentThread';
 import FlagButton from '../../components/FlagButton';
 import Guidelines from '../../components/Guidelines';
+import DocumentationSections from '../../components/DocumentationSections';
+import { getDocumentationSection } from '../../lib/documentationSections';
 import { supabase } from '../../lib/supabase';
 import SubscribeButton from '../profile/buttons/SubscribeButton';
 
@@ -50,6 +52,7 @@ const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
 // @copilot
 // theres no way i would be doin this manually -_-
 export default function ProjectLowerSection({
+  documentationSection,
   isNew,
   isPublished,
   identity: {
@@ -298,10 +301,8 @@ export default function ProjectLowerSection({
         </div>
       </section>}
       {projectTab === 'documentation' && (
-        <section className="project-tab-message">
-          <h2>Documentation</h2>
-          <p>No documentation has been added for this program yet.</p>
-        </section>
+        <DocumentationSections key={documentationSection ?? getDocumentationSection(project)}
+          initialSection={documentationSection ?? getDocumentationSection(project)} />
       )}
       {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}
       {projectTab === 'spin-offs' && (

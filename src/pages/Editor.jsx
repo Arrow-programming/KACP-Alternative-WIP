@@ -9,6 +9,7 @@ export default function Editor() {
   const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
   const [projectTab, setProjectTab] = useState('documentation');
+  const [documentationSection, setDocumentationSection] = useState();
 
   // `draft` is what the editor changes (title, saved code...). Who the author is comes
   // from the session, so it is layered on top here rather than copied into state.
@@ -34,8 +35,10 @@ export default function Editor() {
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false} />
+      <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false}
+        onDocumentationSectionChange={setDocumentationSection} />
       <ProjectLowerSection
+        documentationSection={documentationSection}
         isNew={true}
         isPublished={false}
         identity={{

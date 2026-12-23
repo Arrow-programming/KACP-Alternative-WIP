@@ -1662,8 +1662,8 @@
 
 .flag-form select::picker(select) {
   appearance: base-select;
-  width: 100%;
-  margin: 1rem 0;
+  width: fit-content;
+  margin: 0.5rem 0;
   border-radius: var(--radius);
   border: 1px solid var(--border);
   background-color: var(--surface);
@@ -1679,6 +1679,9 @@
 .flag-form select option {
   background: var(--surface);
   color: var(--ink);
+}
+.flag-form select option:hover {
+  background-color: var(--surface-hover);
 }
 .flag-form select option:checked {
   background-color: var(--primary);

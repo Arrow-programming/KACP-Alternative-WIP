@@ -1,4 +1,4 @@
-import { HashRouter, createHashRouter, RouterProvider, Routes, Route, Link, useLocation, useNavigate } from 'react-router-dom';
+import { HashRouter, createHashRouter, RouterProvider, Routes, Route, Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from './lib/supabase';
@@ -17,8 +17,10 @@ import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
 import NotFound from './pages/NotFound';
 import ModCenter from './pages/ModCenter'
+import Documentation from './pages/Documentation';
 import DarkModeBtn from './components/DarkModeButton';
 import HamburgerMenu from './components/HamburgerMenu';
+import logo from './assets/logo.png';
 
 export function useProfileStatus(userId) {
     const [profileStatus, setProfileStatus] = useState(null);
@@ -169,13 +171,17 @@ function Nav() {
   return (
     <>
       <header className="site-header">
-        <Link className="brand" to="/">CloverCode</Link>
+        <Link className="brand" to="/">
+          <img className="brand-logo" src={logo} alt="" width="32" height="32" />
+          CloverCode
+        </Link>
         <nav id="primary-nav"
           className={`site-nav${mobileMenuOpen ? ' is-open' : ''}`}
           aria-label="Main navigation">
           
-          {isModerator && <Link to='/mod-center'>Mod Center</Link>}
-          <Link to="/">Browse</Link>
+          {isModerator && <NavLink to='/mod-center'>Mod Center</NavLink>}
+          <NavLink to="/docs">Documentation</NavLink>
+          <NavLink to="/" end>Browse Projects</NavLink>
           {session && (
             <button
               className="nav-create"
@@ -184,7 +190,7 @@ function Nav() {
               aria-expanded={newMenuOpen}
               onClick={() => setNewMenuOpen(true)}
             >
-              New
+              New Program
             </button>
           )}
 
@@ -301,7 +307,7 @@ function Nav() {
                 </svg>
               </button>
             </div>
-            <p>Choose a language to start with.</p>
+            <p>Choose a program type.</p>
             <div className="new-project-options">
               <button
                 type="button"
@@ -320,8 +326,8 @@ function Nav() {
                   nav('/new/js');
                 }}
               >
-                <strong>JavaScript</strong>
-                <span>p5.js canvas</span>
+                <strong>p5.js</strong>
+                <span>JavaScript canvas</span>
               </button>
               <button
                 type="button"
@@ -330,8 +336,8 @@ function Nav() {
                   nav('/new/pjs');
                 }}
               >
-                <strong>Khan Processing</strong>
-                <span>KA-compatible Processing.js</span>
+                <strong>Clover Processing</strong>
+                <span>ProcessingJS canvas</span>
               </button>
               <button
                 type="button"
@@ -340,8 +346,8 @@ function Nav() {
                   nav('/new/shader');
                 }}
               >
-                <strong>Shadercode</strong>
-                <span>GLSL ES 3 multipass shader workspace</span>
+                <strong>GLSL / Shaders</strong>
+                <span>Multipass shader workspace</span>
               </button>
             </div>
           </section>
@@ -416,8 +422,10 @@ function AppContent() {
           <Route path="/profile/:id" element={<Profile />} />
           <Route path="/subscriptions/:id" element={<Subscriptions />} />
           <Route path="/mod-center" element={<ModCenter />} />
+          <Route path="/docs" element={<Documentation />} />
+          <Route path="/docs/:sectionId" element={<Documentation />} />
+          <Route path="/docs/:sectionId/:entryId" element={<Documentation />} />
           <Route path="*" element={<NotFound />} />
-
         </Routes>
       </div>
       {isNotificationsOpen && (
