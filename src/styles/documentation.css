@@ -17,6 +17,10 @@
   text-decoration: none;
 }
 
+a {
+  color: var(--primary);
+}
+
 .docs-section-nav [aria-current="page"],
 .docs-section-nav [aria-pressed="true"] {
   background: var(--primary);
