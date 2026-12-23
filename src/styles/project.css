@@ -826,11 +826,7 @@
   justify-content: space-between;
   gap: 12px;
   margin: 12px 0 26px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--bigger-radius);
-  background: var(--surface);
-  box-shadow: 0 2px 8px var(--shadow);
+  padding: 0;
 }
 
 .project-action-right {
