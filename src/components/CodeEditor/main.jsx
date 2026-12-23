@@ -420,8 +420,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
    */
   function changeJsRenderer(nextRenderer) {
     if (projectType !== 'js') return;
-    const normalized = nextRenderer === 'pjs' ? 'pjs' : 'p5';
-    setEditedSource(current => setJsRenderer(current, normalized));
+    setEditedSource(current => setJsRenderer(current, nextRenderer));
     setPreviewVersion(version => version + 1);
     clearSaveNotices();
   }
