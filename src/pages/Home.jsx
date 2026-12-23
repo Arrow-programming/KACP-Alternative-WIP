@@ -166,11 +166,12 @@ export default function Home() {
   useEffect(() => {
     if (loading || error || !hasMore || !loadMoreRef.current || !('IntersectionObserver' in window)) return;
 
+    const preloadDistance = Math.max(800, window.innerHeight);
     const observer = new IntersectionObserver(entries => {
       if (!entries.some(entry => entry.isIntersecting)) return;
       observer.disconnect();
       setRequest({ filterKey, page: page + 1, attempt: 0 });
-    }, { rootMargin: '300px 0px' });
+    }, { rootMargin: `0px 0px ${preloadDistance}px 0px` });
     observer.observe(loadMoreRef.current);
     return () => observer.disconnect();
   }, [loading, error, hasMore, filterKey, page]);
