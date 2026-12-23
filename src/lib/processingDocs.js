@@ -1,4 +1,3 @@
-// Original CloverCode examples. Keep IDs stable: documentation URLs use them.
 const entry = (id, signature, description, example, note = '') => ({ id, signature, description, example, note });
 
 export const processingCategories = [

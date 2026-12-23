@@ -39,7 +39,6 @@ export function scrubNumber(original, pixels, multiplier = 1) {
   return String(Number(next.toFixed(Math.min(decimals + (multiplier < 1 ? 1 : 0), 8))));
 }
 
-// Use the language parser, not text matching across strings or comments.
 export function valueToolTarget(state) {
   const selection = state.selection.main;
   if (!selection.empty) return null;
@@ -71,7 +70,7 @@ export function valueToolTarget(state) {
     if (!parts.every(part => /^\s*\d+(?:\.\d+)?\s*$/.test(part))) continue;
     const rgb = parts.slice(0, 3).map(Number);
     if (rgb.some(value => value < 0 || value > 255)) continue;
-    // Preserve alpha and its whitespace verbatim.
+    // leave alpha unchanged
     const rgbText = parts.slice(0, 3).join(',');
     return { kind: 'color', from: args.from + 1, to: args.from + 1 + rgbText.length, rgb };
   }

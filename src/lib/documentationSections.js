@@ -15,14 +15,19 @@ export function readDocumentationSection() {
   try {
     const saved = globalThis.sessionStorage?.getItem(SECTION_STORAGE_KEY);
     if (documentationSections.some(section => section.id === saved)) return saved;
-  } catch { /* Storage may be disabled. */ }
+  } catch {
+    // storage may be blocked
+  }
   return 'processingjs';
 }
 
 export function rememberDocumentationSection(id) {
   if (!documentationSections.some(section => section.id === id)) return;
-  try { globalThis.sessionStorage?.setItem(SECTION_STORAGE_KEY, id); }
-  catch { /* Navigation must work even when storage is disabled. */ }
+  try {
+    globalThis.sessionStorage?.setItem(SECTION_STORAGE_KEY, id);
+  } catch {
+    // storage may be blocked
+  }
 }
 
 export function getDocumentationSection(project, { renderer, activeFileName } = {}) {

@@ -1,5 +1,3 @@
-// Inline assets so images also work in opaque-origin sandbox frames and captures.
-// The same directory powers profile avatars; new files automatically join the library.
 let modules = {};
 try {
   modules = import.meta.glob(
@@ -7,7 +5,7 @@ try {
     { eager: true, query: '?inline', import: 'default' },
   );
 } catch {
-  // Plain Node imports (renderer detection tests) don't have Vite asset transforms.
+  // import.meta.glob isn't available outside vite
 }
 
 export const programImages = Object.entries(modules).map(([path, src]) => {
