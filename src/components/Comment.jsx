@@ -3,6 +3,9 @@ import MentionText from './MentionText';
 import MentionTextarea from './MentionTextarea';
 import RoleBadges from './RoleBadges';
 import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { supabase } from "../lib/supabase";
+import { contentId, contentRequest } from '../lib/content-api';
 
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
@@ -27,26 +30,160 @@ function formatTimeAgo(value) {
   return 'just now';
 }
 
+function PinIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16">
+      <path d="M5 2h6v1l-1 1v3l2 2v1H9v4l-1 1-1-1v-4H4V9l2-2V4L5 3V2Z" />
+    </svg>
+  );
+}
+//Wrap the text between two symbols and this parses it for formatting.
+//Does not support nested formatting, but does support escaping with a backslash.
+function parseFormatting(text) {
+  //All the different text formatting symbols and their corresponding HTML tags.
+  let delineations = {
+    '*': 'strong',
+    '_': 'em',
+    '`': 'code',
+    '~': 's',
+    '|': 'span'
+  }
+
+  //Split string into fragments with tags.
+  let fragments = [];
+  let lastIndex = 0;
+
+  for(let index = 0; index < text.length; index++) {
+    let char = text[index];
+    //If we have a backslash, remove it, and then ignore following character.
+    if(char === '\\'){
+      text = text.slice(0, index) + text.slice(index + 1);
+      continue;  
+    }
+    if(delineations[char]) {
+      fragments.push(text.substring(lastIndex, index));
+      lastIndex = index;
+
+      //Find where the next instance of the char is.
+      let endIndex = text.indexOf(char, index + 1);
+      if(endIndex !== -1) {
+        let innerText = text.substring(index + 1, endIndex);
+        let TagName = delineations[char];
+        fragments.push( <TagName key = {index} className = {`${char==='|' ? 'spoiler' : ''}`}>{innerText}</TagName> );
+        index = endIndex;
+        lastIndex = index + 1;
+      }
+    }
+  }
+  fragments.push(text.substring(lastIndex, text.length));
+  return fragments;
+}
+
 export default function Comment({
   currentProfile,
   profile,
+  userInfoCache,
   comment,
   isForm,
   form: { formPrompt, formAriaLabel, formId, formPlaceholder, onSubmit, onCancel, onTextChange, text, submitting } = {},
   edit: { onEdit, showEdit, onEditSubmit, onEditTextChange, onEditCancel, submittingEdit, editingCommentId, editingCommentText } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
+  pin: { onTogglePin, showPin, pendingPinId } = {},
   vote: { onVote, vote, pendingVoteId, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
+  const [pinMenuOpen, setPinMenuOpen] = useState(false);
+  
+  // Updating `updateTrigger` forces the author info to update.
+  // Technically we could update the userInfoCache, but that would
+  // rerender the entire discussion forums, which is super undesirable.
+  const [updateTrigger, setUpdateTrigger] = useState(0);
+  const forceUpdate = () => setUpdateTrigger(val => val + 1);
+
+  function loadData() {
+    if (!(comment.author_id in userInfoCache)) {
+      userInfoCache[comment.author_id] = null;
+      Promise.all([
+        supabase.from('profiles')
+          .select('id,username,bio,project_moderators(role)')
+          .eq('id', comment.author_id)
+          .maybeSingle(),
+        contentRequest(`/api/v2/profiles/${contentId(comment.author_id)}/subscription`),
+      ]).then(([generalInfo, subInfo]) => {
+        if (generalInfo.error) {
+          userInfoCache[comment.author_id] = { error: true };
+          forceUpdate();
+          return;
+        }
+        userInfoCache[comment.author_id] = {
+          username: generalInfo.data.username,
+          bio: generalInfo.data.bio,
+          isSubscribed: subInfo.viewerSubscribed,
+          subscriberCount: subInfo.subscriberCount,
+        };
+        forceUpdate();
+      }).catch(() => {
+        userInfoCache[comment.author_id] = { error: true };
+        forceUpdate();
+      });
+    } else {
+      forceUpdate();
+    }
+  }
+
+  function reloadData() {
+    delete userInfoCache[comment.author_id];
+    forceUpdate();
+    loadData();
+  }
+
   return (
     <div className="comment">
-      <ProfileAvatar
-        avatarUrl={profile?.avatar_url}
-        size="comment"
-        isLink
-        profileId={comment.author_id}
+      <div className="comment-author-info-wrapper">
+        <div className="comment-author-info">
+          { void updateTrigger /* This is why updateTrigger forces an update */ }
+          {userInfoCache[comment.author_id] ? (
+            userInfoCache[comment.author_id].error ? (
+              <>
+                <div className="comment-author-info-text">
+                  <span className="discussion-error">There was an error loading profile data.</span><br />
+                  <button className="button-primary" onClick={reloadData}>Try again</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <ProfileAvatar
+                  avatarUrl={profile?.avatar_url}
+                  size="medium"
+                  isLink
+                  profileId={comment.author_id}
+                />
+                <div className="comment-author-info-text">
+                  <Link to={`/profile/${comment.author_id}`}>
+                    {userInfoCache[comment.author_id].username}
+                    <RoleBadges roles={profile?.project_moderators} />
+                  </Link>
+                  <p>{userInfoCache[comment.author_id].bio}</p>
+                  <strong>{userInfoCache[comment.author_id].subscriberCount} {
+                    userInfoCache[comment.author_id].subscriberCount === 1 ? "Subscriber" : "Subscribers"
+                  }</strong>
+                </div>
+              </>
+            )
+          ) : (<div className="comment-author-info-text">Loading info...</div>)}
+        </div>
+      </div>
+      <div
+        onMouseEnter={loadData}
         className="comment-avatar"
-      />
+      >
+        <ProfileAvatar
+          avatarUrl={profile?.avatar_url}
+          size="comment"
+          isLink
+          profileId={comment.author_id}
+        />
+      </div>
       <div className="comment-contents">
         <header className="comment-header">
           {!isForm && (
@@ -55,6 +192,12 @@ export default function Comment({
                 {profile?.username || 'Member'}
                 <RoleBadges roles={profile?.project_moderators} />
               </Link>
+              {comment.is_pinned && (
+                <span className="comment-pinned">
+                  <PinIcon />
+                  Pinned by creator
+                </span>
+              )}
               <time dateTime={comment.created_at}>{formatTimeAgo(comment.created_at)}</time>
             </div>
           )}
@@ -80,6 +223,38 @@ export default function Comment({
                   {deletingCommentId === comment?.id ? 'Deleting…' : 'Delete'}
                 </button>
               )}
+              {showPin && (
+                <div className="comment-more-menu">
+                  <button
+                    aria-expanded={pinMenuOpen}
+                    aria-haspopup="menu"
+                    aria-label="More comment actions"
+                    className="comment-more-button"
+                    type="button"
+                    onClick={() => setPinMenuOpen(open => !open)}
+                  >
+                    ⋯
+                  </button>
+                  {pinMenuOpen && (
+                    <div className="comment-more-options" role="menu">
+                      <button
+                        disabled={pendingPinId === comment?.id}
+                        role="menuitem"
+                        type="button"
+                        onClick={() => {
+                          setPinMenuOpen(false);
+                          onTogglePin(comment);
+                        }}
+                      >
+                        <PinIcon />
+                        {pendingPinId === comment?.id
+                          ? 'Saving…'
+                          : comment.is_pinned ? 'Unpin Comment' : 'Pin Comment'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <button
                 className={`comment-vote${vote === 1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
@@ -93,7 +268,7 @@ export default function Comment({
               </button>
               <span className="comment-vote-total">{voteCount}</span>
               <button
-                className={`comment-vote${vote === -1 ? ' is-selected' : ''}`}
+                className={`comment-vote${vote === -1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
                 aria-label="Downvote"
                 aria-pressed={vote === -1}
                 disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
@@ -150,7 +325,7 @@ export default function Comment({
         )}
         {!isForm && editingCommentId !== comment?.id &&
           <div>
-            <p className="comment-body"><MentionText body={comment.body} /></p>
+            <p className="comment-body"><MentionText body={comment.body} format={parseFormatting} /></p>
             <div className="comment-actions">
               {level < 5 && <button className="comment-action" onClick={() => onReply(rootComment)}>Comment</button>}
               {comment.replies?.length > 0 && (

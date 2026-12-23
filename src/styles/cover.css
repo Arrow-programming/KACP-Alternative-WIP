@@ -167,7 +167,7 @@ footer a:hover {
     pointer-events:none;
     opacity:0;
     animation:slideIn-up 0.5s forwards 0.2s;
-    background:var(--overlay), linear-gradient(to bottom,rgba(0, 163, 131, 0.2) 15%,rgba(0,0,0,0.9)),url("https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fstatic.vecteezy.com%2Fsystem%2Fresources%2Fthumbnails%2F071%2F040%2F215%2Fsmall_2x%2Fgreen-clovers-shining-under-soft-light-in-a-tranquil-forest-setting-during-early-morning-hours-free-photo.jpeg&f=1&nofb=1&ipt=03caea942df2ad3c787bde692b48c3c4a778be5c0959a98a9ffa9d1c34073049&ipo=images&kp=1") no-repeat center/cover;
+    background:var(--overlay), linear-gradient(to bottom,rgba(0, 163, 131, 0.2) 15%,rgba(0,0,0,0.9)),url("../assets/hero-bg.jpg") no-repeat center/cover;
 }
 @supports (-webkit-touch-callout: none) {
     @media (max-width: 600px) {

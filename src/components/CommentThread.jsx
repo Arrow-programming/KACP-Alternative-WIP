@@ -1,5 +1,29 @@
 import Comment from './Comment';
 import { useState } from 'react';
+import { useProfileStatus } from '../App.jsx';
+
+function formatTimeAgo(value) {
+  const timestamp = new Date(value).getTime();
+  if (!Number.isFinite(timestamp)) return '';
+
+  const seconds = Math.max(0, Math.floor((Date.now() - timestamp) / 1000));
+  if (seconds < 60) return 'just now';
+
+  const units = [
+    ['year', 31536000],
+    ['month', 2592000],
+    ['day', 86400],
+    ['hour', 3600],
+    ['minute', 60],
+  ];
+
+  for (const [unit, duration] of units) {
+    const count = Math.floor(seconds / duration);
+    if (count >= 1) return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
+  }
+
+  return 'just now';
+}
 
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
@@ -17,6 +41,8 @@ export default function CommentThread({
   editingCommentId,
   editingCommentText,
   submittingEdit,
+  pendingPinId,
+  canPin,
   replyToId,
   replyText,
   replyAvatarUrl,
@@ -31,6 +57,8 @@ export default function CommentThread({
   onEditTextChange,
   onEditSubmit,
   onEditCancel,
+  onTogglePin,
+  userInfoCache,
 }) {
   const profile = getProfile(comment.profiles);
   const vote = comment.project_comment_votes?.[0]?.value ?? 0;
@@ -47,6 +75,7 @@ export default function CommentThread({
         currentProfile={currentProfile}
         profile={profile}
         comment={comment}
+        userInfoCache={userInfoCache}
         edit={{
           onEdit,
           showEdit: comment.author_id === currentUserId,
@@ -61,6 +90,11 @@ export default function CommentThread({
           onDelete,
           showDelete: isModerator || comment.author_id === currentUserId,
           deletingCommentId
+        }}
+        pin={{
+          onTogglePin,
+          showPin: canPin,
+          pendingPinId
         }}
         vote={{
           onVote,
@@ -92,6 +126,8 @@ export default function CommentThread({
               editingCommentId={editingCommentId}
               editingCommentText={editingCommentText}
               submittingEdit={submittingEdit}
+              pendingPinId={pendingPinId}
+              canPin={canPin}
               replyToId={replyToId}
               replyText={replyText}
               replyAvatarUrl={replyAvatarUrl}
@@ -106,12 +142,15 @@ export default function CommentThread({
               onEditTextChange={onEditTextChange}
               onEditSubmit={onEditSubmit}
               onEditCancel={onEditCancel}
+              onTogglePin={onTogglePin}
+              userInfoCache={userInfoCache}
             />
           ))}
           {replyToId === comment.id && (
             <Comment
               currentProfile={currentProfile}
               profile={currentProfile}
+              userInfoCache={userInfoCache}
               comment={{ author_id: currentProfile.userId }}
               isForm
               form={{

@@ -1,6 +1,6 @@
 const STORAGE_BASE = (
   import.meta.env?.VITE_PROJECT_STORAGE_URL
-  || (import.meta.env?.DEV ? '/__project-storage' : 'https://storage.64-130-34-143.sslip.io')
+  || (import.meta.env?.DEV ? '/__project-storage' : 'https://storage.clovercode.org')
 ).replace(/\/$/, '');
 const STORAGE_MARKER = 'spektor-v1';
 

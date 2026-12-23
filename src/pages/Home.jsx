@@ -1,53 +1,100 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import RoleBadges from '../components/RoleBadges';
-import { supabase } from '../lib/supabase';
+import { contentRequest } from '../lib/content-api';
 
 const PAGE_SIZE = 12;
 
-// Contest programs are the ones whose title starts with this prefix
-const CONTEST_PREFIX = 'contest:';
+const sortTabs = [
+  {id: "hot", label: "Hot"},
+  {id: "recent", label: "Recent"},
+  {id: "votes", label: "Popular"}
+]
 
-// Escape characters that are special inside a LIKE pattern
-function escapeLike(text) {
-  return text.replace(/[\\%_]/g, '\\$&');
+function fetchProjectsPage({ page, term, searchType, category, sort, range, rangeStart, rangeEnd }) {
+  const query = new URLSearchParams({ page, term, searchType, category, sort, range, rangeStart, rangeEnd });
+  return contentRequest(`/api/v2/discovery/projects?${query}`)
+    .then(({ items, total }) => ({ data: items, count: total, error: null }))
+    .catch(error => ({ data: null, count: 0, error }));
+}
+function DateRange({ rangeStart, rangeEnd, onStartChange, onEndChange }) {
+  return (
+    <>
+      <label className="range-control">
+        <span>From</span>
+        <input
+          className="range-element"
+          type="date"
+          value={rangeStart}
+          max={rangeEnd}
+          aria-label="Start date"
+          onChange={event => onStartChange(event.target.value)}
+        />
+      </label>
+      <label className="range-control">
+        <span>To</span>
+        <input
+          className="range-element"
+          type="date"
+          value={rangeEnd}
+          min={rangeStart}
+          aria-label="End date"
+          onChange={event => onEndChange(event.target.value)}
+        />
+      </label>
+    </>
+  );
 }
 
-// Searching, filtering, sorting and paging all happen in the database, so the
-// site can show every published program instead of only the first batch.
-function fetchProjectsPage({ page, term, searchType, category, sort }) {
-  const byAuthor = searchType === 'author' && term !== '';
-  let query = supabase.from('projects')
-    .select(
-      `id,title,created_at,vote_count,tags,thumbnail:code->>thumbnail,profiles${byAuthor ? '!inner' : ''}(id,username,project_moderators(role))`,
-      { count: 'exact' }
-    )
-    .eq('is_published', true);
+function AgeRange({ rangeStart, onChange }) {
+  return (
+    <select
+      className="range-element"
+      aria-label="Filter for age"
+      value={rangeStart}
+      onChange={event => onChange(event.target.value)}
+    >
+      <option value="minute">Last Minute</option>
+      <option value="hour">Last Hour</option>
+      <option value="day">Last Day</option>
+      <option value="week">Last Week</option>
+      <option value="month">Last Month</option>
+      <option value="year">Last Year</option>
+    </select>
+  );
+}
 
-  if (category === 'contests') query = query.ilike('title', `${CONTEST_PREFIX}%`);
-  if (category === 'regular') query = query.not('title', 'ilike', `${CONTEST_PREFIX}%`);
-
-  if (term) {
-    const pattern = `%${escapeLike(term)}%`;
-    query = byAuthor ? query.ilike('profiles.username', pattern) : query.ilike('title', pattern);
-  }
-
-  if (sort === 'hot') {
-    query = query.order('hot_score', { ascending: false }).order('created_at', { ascending: false });
-  } else if (sort === 'votes') {
-    query = query.order('vote_count', { ascending: false }).order('created_at', { ascending: false });
-  } else if (sort === 'oldest') {
-    query = query.order('created_at', { ascending: true });
-  } else if (sort === 'title') {
-    query = query.order('title', { ascending: true });
-  } else {
-    query = query.order('created_at', { ascending: false }); // recent
-  }
-
-  const from = (page - 1) * PAGE_SIZE;
-  return query
-    .order('id', { ascending: true }) // tie-breaker so pages never reshuffle
-    .range(from, from + PAGE_SIZE - 1);
+function VotesRange({ rangeStart, rangeEnd, onStartChange, onEndChange }) {
+  return (
+    <>
+      <label className="range-control">
+        <span>At least</span>
+        <input
+          className="range-element"
+          type="number"
+          placeholder="Any"
+          min="0"
+          max={rangeEnd}
+          aria-label="Minimum votes"
+          value={rangeStart}
+          onChange={event => onStartChange(event.target.value)}
+        />
+      </label>
+      <label className="range-control">
+        <span>No more than</span>
+        <input
+          className="range-element"
+          type="number"
+          placeholder="Any"
+          min={rangeStart}
+          max="1000000"
+          aria-label="Maximum votes"
+          value={rangeEnd}
+          onChange={event => onEndChange(event.target.value)}
+        />
+      </label>
+    </>
+  );
 }
 
 export default function Home() {
@@ -61,6 +108,10 @@ export default function Home() {
   const [term, setTerm] = useState(''); // search text after a short typing pause
   const [searchType, setSearchType] = useState('project');
   const [category, setCategory] = useState('all');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const [range, setRange] = useState('none');
+  const [rangeStart, setRangeStart] = useState('');
+  const [rangeEnd, setRangeEnd] = useState('');
   const latestRequest = useRef(0);
 
   // Wait for a pause in typing so we don't query on every keystroke
@@ -71,91 +122,228 @@ export default function Home() {
 
   useEffect(() => {
     const requestId = ++latestRequest.current;
-    const filters = { page, term, searchType, category, sort };
+    const filters = { page, term, searchType, category, sort, range, rangeStart, rangeEnd };
 
-    fetchProjectsPage(filters).then(async result => {
-      // If the "hot" SQL hasn't been run yet, fall back to newest-first instead of breaking the page
-      if (result.error && sort === 'hot' && result.error.code === '42703') {
-        result = await fetchProjectsPage({ ...filters, sort: 'recent' });
-      }
+    fetchProjectsPage(filters).then(result => {
       if (requestId !== latestRequest.current) return; // a newer request replaced this one
 
       const { data, count, error: queryError } = result;
+
       if (queryError) {
-        // Asked for a page past the end (rows were removed): go back to page 1
-        if (queryError.code === 'PGRST103' && page > 1) {
-          setPage(1);
-          return;
-        }
         setError(queryError.message);
         setProjects([]);
         setTotal(0);
       } else {
+        const lastPage = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
+        if (page > lastPage) {
+          setPage(lastPage);
+          return;
+        }
         setError('');
         setProjects(data ?? []);
         setTotal(count ?? 0);
       }
       setLoading(false);
     });
-  }, [page, term, searchType, category, sort]);
+  }, [page, term, searchType, category, sort, range, rangeStart, rangeEnd]);
 
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
-  const filtering = term !== '' || category !== 'all';
+  const filtering = term !== '' || category !== 'all' || range !== 'none';
+  const activeSortTab = sortTabs.findIndex(tab => tab.id === sort);
 
   return (
     <main className="home-page">
         <section className="project-list-section">
+          <div className="program-discovery">
+            <div className="program-discovery-heading">
+              <h1>Programs</h1>
+            </div>
+            <div className="program-search-panel">
+              <div className="program-search-row">
+                <div className="program-search-input">
+                  <span className="material-symbols-outlined" aria-hidden="true">search</span>
+                  <input
+                    id="program-search"
+                    type="search"
+                    placeholder={
+                      searchType === 'author'
+                        ? 'Search by author'
+                        : searchType === 'tag'
+                          ? 'Search by tag'
+                          : 'Search by title'
+                    }
+                    aria-label="Search programs"
+                    value={search}
+                    onChange={event => {
+                      setSearch(event.target.value);
+                      setPage(1);
+                    }}
+                  />
+                </div>
+                <label className="program-search-scope">
+                  <span className="sr-only">Search by</span>
+                  <select
+                    aria-label="Search type"
+                    value={searchType}
+                    onChange={event => {
+                      setSearchType(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="project">Title</option>
+                    <option value="author">Author</option>
+                    <option value="tag">Tag</option>
+                  </select>
+                  </label>
+                <button
+                  className={`advanced-filter-toggle${advancedOpen ? ' is-open' : ''}`}
+                  type="button"
+                  aria-expanded={advancedOpen}
+                  aria-controls="advanced-program-filters"
+                  onClick={() => setAdvancedOpen(open => !open)}
+                >
+                  <span className="material-symbols-outlined" aria-hidden="true">tune</span>
+                  Advanced filters
+                  <span className="material-symbols-outlined advanced-filter-chevron" aria-hidden="true">
+                    expand_more
+                  </span>
+                </button>
+              </div>
+                <div
+                  className="advanced-filter-grid"
+                  id="advanced-program-filters"
+                  hidden={!advancedOpen}
+                >
+                  <label className="program-filter-field">
+                    <span>Category</span>
+                    <select
+                      aria-label="Filter category"
+                      value={category}
+                      onChange={event => {
+                        setCategory(event.target.value);
+                        setPage(1);
+                      }}
+                    >
+                      <option value="all">All programs</option>
+                      <option value="regular">Non-contest programs</option>
+                      <option value="contests">Contest entries</option>
+                    </select>
+                  </label>
+                  <label className="program-filter-field">
+                    <span>Sort by</span>
+                    <select
+                      aria-label="Sort programs"
+                      value={sort}
+                      onChange={event => {
+                        setSort(event.target.value);
+                        setPage(1);
+                      }}
+                    >
+                      <option value="hot">Hot</option>
+                      <option value="recent">Recent</option>
+                      <option value="votes">Popular</option>
+                      <option value="oldest">Oldest</option>
+                      <option value="title">Title (A–Z)</option>
+                    </select>
+                  </label>
+                  <label className="program-filter-field">
+                    <span>Filter by</span>
+                    <select
+                      aria-label="Filter results by"
+                      value={range}
+                      onChange={event => {
+                        setRange(event.target.value);
+                        setRangeStart(event.target.value === 'age' ? 'week' : '');
+                        setRangeEnd('');
+                        setPage(1);
+                      }}
+                    >
+                      <option value="none">No additional filter</option>
+                      <option value="date">Date range</option>
+                      <option value="age">Created within</option>
+                      <option value="votes">Vote count</option>
+                    </select>
+                  </label>
+                  {range === 'date' && (
+                    <div className="program-filter-field program-range-field">
+                      <span>Date range</span>
+                      <DateRange
+                        rangeStart={rangeStart}
+                        rangeEnd={rangeEnd}
+                        onStartChange={value => {
+                          setRangeStart(value);
+                          setPage(1);
+                        }}
+                        onEndChange={value => {
+                          setRangeEnd(value);
+                          setPage(1);
+                        }}
+                      />
+                    </div>
+                  )}
+                  {range === 'age' && (
+                    <label className="program-filter-field">
+                      <span>Created within</span>
+                      <AgeRange
+                        rangeStart={rangeStart}
+                        onChange={value => {
+                          setRangeStart(value);
+                          setPage(1);
+                        }}
+                      />
+                    </label>
+                  )}
+                  {range === 'votes' && (
+                    <div className="program-filter-field program-range-field">
+                      <span>Vote count</span>
+                      <VotesRange
+                        rangeStart={rangeStart}
+                        rangeEnd={rangeEnd}
+                        onStartChange={value => {
+                          setRangeStart(value);
+                          setPage(1);
+                        }}
+                        onEndChange={value => {
+                          setRangeEnd(value);
+                          setPage(1);
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+            </div>
+          </div>
+          <div id="home-page-tab-content">
           <div className="section-heading">
-            <h1>Programs</h1>
+            <div className="program-results-heading">
+              <h2>Browse programs</h2>
+              {!loading && !error && <span>{total.toLocaleString()} {total === 1 ? 'program' : 'programs'}</span>}
+            </div>
             <div className="project-controls">
-              <input
-                type="search"
-                placeholder={"Search " + searchType + "s"}
-                aria-label="Search programs"
-                value={search}
-                onChange={event => {
-                  setSearch(event.target.value);
-                  setPage(1);
-                }}
-              />
-              <select
-                aria-label="Search type"
-                value={searchType}
-                onChange={event => {
-                  setSearchType(event.target.value);
-                  setPage(1);
-                }}
+              <div
+                className="home-page-main-tabs"
+                data-active-index={activeSortTab}
+                role="tablist"
+                aria-label="Project sort"
               >
-                <option value="project">Project</option>
-                <option value="author">Author</option>  
-              </select>
-              <select
-                aria-label="Filter category"
-                value={category}
-                onChange={event => {
-                  setCategory(event.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="all">All Programs</option>
-                <option value="regular">Non-Contest</option>
-                <option value="contests">Contests</option>
-              </select>
-              <select
-                aria-label="Sort programs"
-                value={sort}
-                onChange={event => {
-                  setSort(event.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="hot">Hot</option>
-                <option value="recent">Recent</option>
-                <option value="votes">Votes</option>
-                <option value="oldest">Oldest</option>
-                <option value="title">A–Z</option>
-              </select>
+                {sortTabs.map(tab => (
+                  <button
+                    className={`home-page-main-tab${sort === tab.id ? ' is-active' : ''}`}
+                    id={`home-page-tab-${tab.id}`}
+                    key={tab.id}
+                    onClick={() => {
+                      setSort(tab.id);
+                      setPage(1);
+                    }}
+                    role="tab"
+                    aria-selected={sort === tab.id}
+                    aria-controls="home-page-tab-content"
+                  >
+                    {tab.label}
+                  </button>
+              ))}
+            </div>
             </div>
 
           </div>
@@ -243,6 +431,7 @@ export default function Home() {
               </button>
             </nav>
           )}
+          </div>
         </section>
     </main>
   );

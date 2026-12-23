@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
 import RoleBadges from '../components/RoleBadges'
+import FlagForm from '../components/FlagForm'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import pencil from '../assets/pencil.png';
+import FlagIcon from '@mui/icons-material/Flag';
 
 function SubscriberIcon({isOwnProfile, subscribers}) {
   return (<div className='profile-subscribers'>
@@ -46,6 +48,7 @@ export default function Profile() {
   const setProjectTab = tab => setTabState({ id, tab })
   const [starredProjects, setStarredProjects] = useState([])
   const [contributingProjects, setContributingProjects] = useState([])
+  const [flagFormOpen, setFlagFormOpen] = useState(false);
 
 
   async function handleSubscribe () {
@@ -272,6 +275,9 @@ export default function Profile() {
           </div>
           {session?.user.id === profile.id &&
             <Link className="button-secondary profile-edit-link" to="/profile/edit"><img src={pencil} alt="Edit profile" style={{ width: '20px' }} /></Link>}
+          {session?.user.id !== profile.id &&
+            <button className='report-user' onClick={() => setFlagFormOpen(true)}><FlagIcon /> Report User</button>
+          }
         </section>
         <section className="profile-projects">
           <div className="section-heading">
@@ -372,6 +378,8 @@ export default function Profile() {
             </div>}
         </section>
       </section>
+
+      {flagFormOpen && <FlagForm targetType='user' target={profile} setFlagFormIsOpen={setFlagFormOpen} />}
     </main>
   );
 }

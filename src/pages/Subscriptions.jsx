@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
 import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
+import { contentId, contentPages, contentRequest } from '../lib/content-api'
 
 const subscriptionPageTabs = [
   { id: 'subscriptions', label: 'Subscriptions' },
@@ -22,7 +23,9 @@ function SubscriptionPlacard({ id, username, avatar_url, onUnsubscribe }) {
         <Link className='sub-username' to={`/profile/${id}`}>{username || 'New creator'}</Link>
       </div>
       <div>
-        <button className='unsub' onClick={() => onUnsubscribe(id)}>Unsubscribe</button>
+        {onUnsubscribe
+          ? <button className='unsub' onClick={() => onUnsubscribe(id)}>Unsubscribe</button>
+          : <span title="Older subscriptions are temporarily read-only">Saved</span>}
       </div>
     </div>
   )
@@ -43,8 +46,6 @@ export default function Subscriptions() {
   const { session, loading: authLoading } = useAuth()
   const userId = session?.user.id
   const [subscriptions, setSubscriptions] = useState([])
-  // setSubscribers is kept for the backend hookup stubbed out in the effect below
-  // eslint-disable-next-line no-unused-vars
   const [subscribers, setSubscribers] = useState([])
   const [subPageTab, setSubPageTab] = useState('subscriptions')
   const [loadedFor, setLoadedFor] = useState(null) // which user the loaded list belongs to
@@ -53,46 +54,82 @@ export default function Subscriptions() {
 
   async function handleUnsubscribe(profileId) {
     setActionError('')
-    const { error: unsubscribeError } = await supabase.rpc('unsubscribe_from_profile', {
-      subscriber_id: userId,
-      profile_id: profileId
-    })
-    if (unsubscribeError) {
-      setActionError(unsubscribeError.message)
+    try {
+      const item = subscriptions.find(row => row.id === profileId)
+      if (item?.source === 'legacy') {
+        throw new Error('Older subscriptions are temporarily read-only. Your subscription is preserved.')
+      } else {
+        await contentRequest(`/api/v2/profiles/${contentId(profileId)}/subscription`, {
+          method: 'DELETE', session,
+        })
+      }
+    } catch (error) {
+      setActionError(error.message)
       return
     }
     setSubscriptions(previous => previous.filter(sub => sub.id !== profileId))
   }
 
+    useEffect(() => {
+      if (!userId || userId !== id) return
+      let active = true
+
+      Promise.all([
+        supabase.from('profile_subscriptions')
+          .select('created_at,profile:profiles!profile_subscriptions_subscriber_id_fkey(id,username,avatar_url)')
+          .eq('profile_id', userId).order('created_at', { ascending: false }),
+        contentPages(`/api/v2/profiles/${contentId(userId)}/subscribers`, session),
+      ]).then(async ([legacy, fresh]) => {
+          if (!active) return
+          if (legacy.error) throw new Error(legacy.error.message)
+          const ids = fresh.map(row => row.userId)
+          const extra = ids.length ? await supabase.from('profiles')
+            .select('id,username,avatar_url').in('id', ids) : { data: [], error: null }
+          if (extra.error) throw new Error(extra.error.message)
+          const byId = new Map((legacy.data ?? []).map(row => {
+            const profile = Array.isArray(row.profile) ? row.profile[0] : row.profile
+            return [profile?.id, profile]
+          }).filter(([id]) => id))
+          for (const profile of extra.data ?? []) byId.set(profile.id, profile)
+          if (active) setSubscribers([...byId.values()])
+        }).catch(error => { if (active) setError(error.message) })
+
+      return () => { active = false }
+    }, [id, userId, session])
+
   useEffect(() => {
-    // Subscriptions are private: only the owner can open this page
     if (!userId || userId !== id) return
     let active = true
 
-    supabase.from('profile_subscriptions')
-      .select('created_at,profile:profiles!profile_subscriptions_profile_id_fkey(id,username,avatar_url)')
-      .eq('subscriber_id', userId)
-      .order('created_at', { ascending: false })
-      .then(({ data, error: queryError }) => {
+    Promise.all([
+      supabase.from('profile_subscriptions')
+        .select('created_at,profile:profiles!profile_subscriptions_profile_id_fkey(id,username,avatar_url)')
+        .eq('subscriber_id', userId).order('created_at', { ascending: false }),
+      contentPages('/api/v2/me/subscriptions', session),
+    ]).then(async ([legacy, fresh]) => {
         if (!active) return
-        if (queryError) {
-          setError(queryError.message)
-        } else {
-          setError('')
-          setSubscriptions((data ?? [])
-            .map(row => Array.isArray(row.profile) ? row.profile[0] : row.profile)
-            .filter(Boolean))
+        if (legacy.error) throw new Error(legacy.error.message)
+        const ids = fresh.map(row => row.profileId)
+        const extra = ids.length ? await supabase.from('profiles')
+          .select('id,username,avatar_url').in('id', ids) : { data: [], error: null }
+        if (extra.error) throw new Error(extra.error.message)
+        const byId = new Map((legacy.data ?? []).map(row => {
+          const profile = Array.isArray(row.profile) ? row.profile[0] : row.profile
+          return [profile?.id, profile && { ...profile, source: 'legacy' }]
+        }).filter(([id]) => id))
+        for (const profile of extra.data ?? []) if (!byId.has(profile.id)) {
+          byId.set(profile.id, { ...profile, source: 'v2' })
         }
+        setError('')
+        setSubscriptions([...byId.values()])
         setLoadedFor(userId)
       })
-
-    return () => { active = false }
-  }, [id, userId])
-
-  useEffect(() => {
-    if (!userId || userId !== id) return
-    // eslint-disable-next-line no-unused-vars
-    let active = true
+      .catch(loadError => {
+        if (!active) return
+        setSubscriptions([])
+        setError(loadError instanceof Error ? loadError.message : 'Could not load subscriptions.')
+        setLoadedFor(userId)
+      })
 
     // Arrow or someone else with access to the backend will have to implement this
     // THIS SHOULD GET THE SUBSCRIBERS THAT THE USER THAT IS VIEWING THIS HAS
@@ -121,7 +158,7 @@ export default function Subscriptions() {
       */
 
     return () => {active = false}
-  }, [id, userId])
+  }, [id, userId, session])
 
   let body
   if (authLoading || (userId && userId === id && loadedFor !== userId)) {
@@ -143,7 +180,7 @@ export default function Subscriptions() {
         id={userData.id}
         username={userData.username}
         avatar_url={userData.avatar_url}
-        onUnsubscribe={handleUnsubscribe}
+        onUnsubscribe={userData.source === 'legacy' ? null : handleUnsubscribe}
       />
     ))
   } else if (subPageTab === 'subscribers') {

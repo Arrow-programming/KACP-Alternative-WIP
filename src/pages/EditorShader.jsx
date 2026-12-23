@@ -3,10 +3,12 @@ import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
 import { DEFAULT_SHADER_FILES } from '../lib/shaderProject';
 import { useProfileStatus } from '../App';
+import ProjectLowerSection from './project-editor/ProjectLowerSection';
 
 export default function EditorShader() {
   const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
+  const [projectTab, setProjectTab] = useState('documentation');
   const [draft, setProject] = useState(() => ({
     title: 'New Shader',
     code: {
@@ -35,6 +37,20 @@ export default function EditorShader() {
         setProject={setProject}
         currentUserId={userId}
         openHelpRequests={false}
+      />
+      <ProjectLowerSection
+        isNew={true}
+        isPublished={false}
+        identity={{
+          project,
+          currentUserId: userId,
+          session,
+          profile: profileStatus,
+        }}
+        tabs={{
+          projectTab,
+          setProjectTab,
+        }}
       />
     </main>
   );

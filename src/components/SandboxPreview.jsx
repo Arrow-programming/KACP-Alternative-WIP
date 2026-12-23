@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 const MAX_THUMBNAIL_LENGTH = 300_000;
 const MAX_PROGRAM_STORAGE_LENGTH = 32_000;
@@ -22,6 +22,44 @@ function addToHead(source, content) {
   return `<!doctype html><html><head>${content}</head><body>${source}</body></html>`;
 }
 
+function requestThumbnail(target) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const finish = (error, data) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      window.removeEventListener('message', onMessage);
+      if (error) reject(error);
+      else resolve(data);
+    };
+    const onMessage = event => {
+      if (event.source !== target) return;
+      if (!event.data || typeof event.data !== 'object') return;
+      const message = event.data;
+      if (message.requestId !== requestId) return;
+      if (message.type === 'kacl:thumbnail-error') {
+        finish(new Error(typeof message.message === 'string' ? message.message : 'Thumbnail capture failed.'));
+      } else if (message.type === 'kacl:thumbnail') {
+        if (typeof message.data !== 'string' ||
+          message.data.length > MAX_THUMBNAIL_LENGTH ||
+          !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(message.data)) {
+          finish(new Error('The captured thumbnail is invalid or too large.'));
+        } else {
+          finish(undefined, message.data);
+        }
+      }
+    };
+    const timeout = window.setTimeout(() => {
+      finish(new Error('Thumbnail capture timed out. Please try saving again.'));
+    }, 15000);
+
+    window.addEventListener('message', onMessage);
+    target.postMessage({ type: 'kacl:capture-thumbnail', requestId }, '*');
+  });
+}
+
 const SandboxPreview = forwardRef(function SandboxPreview(
   {
     html,
@@ -35,11 +73,12 @@ const SandboxPreview = forwardRef(function SandboxPreview(
     viewportHeight = 480,
     projectId,
     viewerId,
+    shaderBufferOptions,
+    shaderPaused = false,
   },
   ref,
 ) {
   const previewFrameRef = useRef(null);
-  const [fullscreenFallback, setFullscreenFallback] = useState(false);
   const storageKey = projectId ? `clovercode:program-storage:${viewerId || 'guest'}:${projectId}` : null;
   const storageChannel = useMemo(() => `${storageKey}:${Date.now()}-${Math.random()}`, [storageKey]);
   const initialStorage = useMemo(() => {
@@ -121,6 +160,9 @@ window.addEventListener('message', async event => {
     const context = thumbnail.getContext('2d');
     if (!context) throw new Error('Could not create a thumbnail image.');
 
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, thumbnail.width, thumbnail.height);
+
     const drawContained = source => {
       const scale = Math.min(thumbnail.width / source.width, thumbnail.height / source.height);
       const drawWidth = source.width * scale;
@@ -190,21 +232,61 @@ window.addEventListener('message', async event => {
 });
 </script>`;
 
+  // WebGL clears its canvas after each frame unless told to keep it, which gives blank snapshots
+  const keepWebglScript = `<script>
+(() => {
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, options) {
+    return getContext.call(this, type, /webgl/.test(type) ? { ...options, preserveDrawingBuffer: true } : options);
+  };
+})();
+</script>`;
+  const headScripts = captureEnabled ? `${storageScript}${keepWebglScript}${captureScript}` : storageScript;
+
   const isSingleFile = format === 'single';
-  const doc = isSingleFile ? addToHead(source, storageScript) : `<!doctype html><html><head>${storageScript}<style>${css}</style></head>
+  const doc = isSingleFile ? addToHead(source, headScripts) : `<!doctype html><html><head>${headScripts}<style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`;
+  const [previewDoc, setPreviewDoc] = useState(doc);
+
+  useLayoutEffect(() => {
+    if (!shaderPaused) setPreviewDoc(doc);
+  }, [doc, shaderPaused]);
+
+  useEffect(() => {
+    const frame = previewFrameRef.current;
+    if (!frame) return undefined;
+    const syncShaderState = () => {
+      const target = frame.contentWindow;
+      if (!target) return;
+      target.postMessage({ type: 'kacl:shader-buffer-options', options: shaderBufferOptions }, '*');
+      target.postMessage({ type: 'kacl:shader-playback', paused: shaderPaused }, '*');
+    };
+    frame.addEventListener('load', syncShaderState);
+    syncShaderState();
+    return () => frame.removeEventListener('load', syncShaderState);
+  }, [doc, shaderBufferOptions, shaderPaused]);
 
   useImperativeHandle(ref, () => ({
-    async enterFullscreen() {
-      const frame = previewFrameRef.current;
-      if (!frame) return;
-      if (frame.requestFullscreen) {
-        try {
-          await frame.requestFullscreen();
-          return;
-        } catch { /* Use an in-page full screen view if the browser rejects it. */ }
+    openInNewPage() {
+      const base = `${window.location.origin}${import.meta.env.BASE_URL}`;
+      const documentWithBase = addToHead(previewDoc, `<base href="${base}">`);
+      let previewUrl;
+
+      if (typeof Blob !== 'undefined' && typeof URL.createObjectURL === 'function') {
+        previewUrl = URL.createObjectURL(new Blob([documentWithBase], { type: 'text/html' }));
+      } else {
+        previewUrl = `data:text/html;charset=utf-8,${encodeURIComponent(documentWithBase)}`;
       }
-      setFullscreenFallback(true);
+
+      const opened = window.open(previewUrl, '_blank', 'noopener,noreferrer');
+      if (!opened) {
+        if (previewUrl.startsWith('blob:')) URL.revokeObjectURL(previewUrl);
+        throw new Error('The browser blocked the preview page. Allow pop-ups and try again.');
+      }
+
+      if (previewUrl.startsWith('blob:')) {
+        window.setTimeout(() => URL.revokeObjectURL(previewUrl), 60_000);
+      }
     },
     isMessageFromPreview(source) {
       return source === previewFrameRef.current?.contentWindow;
@@ -245,8 +327,20 @@ window.addEventListener('message', async event => {
         target.postMessage({ type: 'kacl:capture-shader', requestId, ...options }, '*');
       });
     },
+    resetShader() {
+      const target = previewFrameRef.current?.contentWindow;
+      if (!target) throw new Error('Shader preview is unavailable.');
+      target.postMessage({ type: 'kacl:shader-reset' }, '*');
+    },
     async captureThumbnail() {
       if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.');
+      // Snapshot what is on screen right now. This only works for canvas programs,
+      // so anything else falls through to a fresh copy that html2canvas can read.
+      try {
+        return await requestThumbnail(previewFrameRef.current?.contentWindow);
+      } catch {
+        // Fall through
+      }
       const { default: html2canvasSource } = await import('html2canvas/dist/html2canvas.min.js?raw');
       const safeHtml2canvasSource = html2canvasSource.replace(/<\/script/gi, '<\\/script');
       const base = `${window.location.origin}${import.meta.env.BASE_URL}`;
@@ -288,72 +382,27 @@ window.addEventListener('message', async event => {
         // Let draw loops, timers and images run before taking the snapshot
         await new Promise(resolve => window.setTimeout(resolve, CAPTURE_SETTLE_MS));
 
-        return await new Promise((resolve, reject) => {
-          let settled = false;
-          const requestId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-          const finish = (error, data) => {
-            if (settled) return;
-            settled = true;
-            window.clearTimeout(timeout);
-            window.removeEventListener('message', onMessage);
-            if (error) reject(error);
-            else resolve(data);
-          };
-          const onMessage = event => {
-            if (event.source !== target) return;
-            if (!event.data || typeof event.data !== 'object') return;
-            const message = event.data;
-            if (message.requestId !== requestId) return;
-            if (message.type === 'kacl:thumbnail-error') {
-              finish(new Error(typeof message.message === 'string' ? message.message : 'Thumbnail capture failed.'));
-            } else if (message.type === 'kacl:thumbnail') {
-              if (typeof message.data !== 'string' ||
-                message.data.length > MAX_THUMBNAIL_LENGTH ||
-                !/^data:image\/(?:webp|png);base64,[A-Za-z0-9+/]+=*$/.test(message.data)) {
-                finish(new Error('The captured thumbnail is invalid or too large.'));
-              } else {
-                finish(undefined, message.data);
-              }
-            }
-          };
-          const timeout = window.setTimeout(() => {
-            finish(new Error('Thumbnail capture timed out. Please try saving again.'));
-          }, 15000);
-
-          window.addEventListener('message', onMessage);
-          target.postMessage({ type: 'kacl:capture-thumbnail', requestId }, '*');
-        });
+        return await requestThumbnail(target);
       } finally {
         captureFrame.remove();
       }
     },
-  }), [captureEnabled, captureScript, css, html, isSingleFile, js, source, storageScript, viewportHeight, viewportWidth]);
+  }), [captureEnabled, captureScript, css, html, isSingleFile, js, previewDoc, source, storageScript, viewportHeight, viewportWidth]);
 
-  return (<>
+  return (
     <iframe
       ref={previewFrameRef}
       title="Project preview"
       sandbox="allow-scripts"
-      srcDoc={doc}
+      srcDoc={previewDoc}
       style={{
-        width: fullscreenFallback ? '100vw' : scaleCanvasToFit ? '100%' : viewportWidth,
-        height: fullscreenFallback ? '100dvh' : scaleCanvasToFit ? '100%' : viewportHeight,
+        width: scaleCanvasToFit ? '100%' : viewportWidth,
+        height: scaleCanvasToFit ? '100%' : viewportHeight,
         border: 0,
         background: '#fff',
-        ...(fullscreenFallback ? { position: 'fixed', inset: 0, zIndex: 2147483646 } : {}),
       }}
     />
-    {fullscreenFallback && (
-      <button
-        type="button"
-        onClick={() => setFullscreenFallback(false)}
-        aria-label="Exit full screen preview"
-        style={{ position: 'fixed', top: 12, right: 12, zIndex: 2147483647 }}
-      >
-        Exit full screen
-      </button>
-    )}
-  </>);
+  );
 });
 
 export default SandboxPreview;

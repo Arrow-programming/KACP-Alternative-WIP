@@ -2,7 +2,7 @@ import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../../lib
 import { getCanvasDimension } from '../../lib/canvasDimensions';
 export default async function saveProgram(data) {
 
-  const session = data.session;
+  let session = data.session;
   const project = data.project;
   const supabase = data.supabase;
 
@@ -51,6 +51,13 @@ export default async function saveProgram(data) {
   setSaveProjectStatus('');
 
   try {
+    // Get the latest session right before saving (this refreshes an expired token).
+    const { data: auth, error: authError } = await supabase.auth.getSession();
+    if (authError || !auth.session) {
+      throw new Error('Your login session could not be refreshed. Keep this tab open, log in again in another tab, then save.');
+    }
+    session = auth.session;
+
     const capturedThumbnail = await previewRef.current?.captureThumbnail();
     if (!capturedThumbnail) throw new Error('Could not capture the program preview.');
     const thumbnail = await uploadThumbnail('thumbnails', capturedThumbnail);
@@ -62,6 +69,9 @@ export default async function saveProgram(data) {
         ? {
             format: 'multifile',
             ...(projectType === 'shader' ? { kind: 'shader' } : {}),
+            ...(projectType === 'shader'
+              ? { shaderBufferOptions: data.shaderBufferOptions ?? {} }
+              : {}),
             entry: entryFile,
             files: editedFiles.map(file => ({ name: file.name, content: file.content })),
             thumbnail,
@@ -96,6 +106,9 @@ export default async function saveProgram(data) {
       return;
     }
 
+    const updatedAt = new Date().toISOString();
+    let savedUpdatedAt = updatedAt;
+
     if (project.newly_made) {
       await createProject({ title });
       return;
@@ -105,13 +118,15 @@ export default async function saveProgram(data) {
         .update({
           title,
           code: codeMetadata,
+          updated_at: updatedAt,
         })
         .eq('id', project.id)
         .eq('author_id', session.user.id)
-        .select('id')
+        .select('id,updated_at')
         .maybeSingle();
       if (updateError) throw new Error(updateError.message);
       if (!updated) throw new Error('The program was saved, but its details could not be updated.');
+      savedUpdatedAt = updated.updated_at ?? updatedAt;
     }
 
     setProject(current => ({
@@ -122,6 +137,7 @@ export default async function saveProgram(data) {
       code_storage: 'spektor',
       canvas_width: canvasWidth,
       canvas_height: canvasHeight,
+      updated_at: savedUpdatedAt,
     }));
     setSaveProjectStatus('Saved!');
   } catch (saveError) {
