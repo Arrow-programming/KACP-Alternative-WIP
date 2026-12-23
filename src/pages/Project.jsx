@@ -102,7 +102,6 @@ export default function Project() {
   const [discussionRefresh, setDiscussionRefresh] = useState(0);
   const [moderatorCheck, setModeratorCheck] = useState({ userId: null, isModerator: false, error: '' });
   const [submittingComment, setSubmittingComment] = useState(false);
-  const [pendingVote, setPendingVote] = useState('');
   const [deletingCommentId, setDeletingCommentId] = useState('');
   const [editingCommentId, setEditingCommentId] = useState('');
   const [editingCommentText, setEditingCommentText] = useState('');
@@ -493,7 +492,8 @@ export default function Project() {
       return;
     }
 
-    setPendingVote(comment.id);
+    comment.pending = true;
+    setCommentRefresh(val => val + 1);
     setDiscussionActionError('');
     try {
       await saveCommentVote(comment, value, session, supabase, contentRequest);
@@ -501,19 +501,20 @@ export default function Project() {
       const previousVote = projectCommentVotes?.[0]?.value ?? 0;
       if (previousVote === 1) --comment.upvotes;
       else if (previousVote === -1) --comment.downvotes;
-      if (value === 1) ++comment.upvotes;
-      else if (value === -1) ++comment.downvotes;
+      if (value !== previousVote) {
+        if (value === 1) ++comment.upvotes;
+        else if (value === -1) ++comment.downvotes;
+        projectCommentVotes[0] = { value }; // update the user's vote
+      } else {
+        projectCommentVotes[0] = { value: 0 }; // nullify the vote
+      }
 
-      projectCommentVotes[0] = { value }; // update the vote number
-
-      console.log("yyyy")
       setCommentRefresh(val => val + 1);
     } catch (voteError) {
       setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError));
     } finally {
-      setPendingVote('');
+      comment.pending = false;
     }
-
   }
 
   async function deleteComment(comment) {
@@ -1159,7 +1160,6 @@ export default function Project() {
           replyToComment,
           setDiscussionActionError,
           isModerator,
-          pendingVote,
           voteOnComment,
           deletingCommentId,
           deleteComment,

@@ -79,7 +79,7 @@ function parseFormatting(text) {
   return fragments;
 }
 
-export default function Comment({
+function Comment({
   currentProfile,
   profile,
   userInfoCache,
@@ -89,12 +89,14 @@ export default function Comment({
   edit: { onEdit, showEdit, onEditSubmit, onEditTextChange, onEditCancel, submittingEdit, editingCommentId, editingCommentText } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
   pin: { onTogglePin, showPin, pendingPinId } = {},
-  vote: { onVote, vote, pendingVoteId, voteCount } = {},
+  vote: { onVote } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
   const [pinMenuOpen, setPinMenuOpen] = useState(false);
+  const voteCount = comment.upvotes - comment.downvotes;
+  const vote = comment.project_comment_votes?.[0]?.value ?? 0;
 
-  console.log(voteCount);
+  console.log(comment.upvotes, comment.downvotes);
 
   // Updating `commentRefresh` forces the author info to update.
   // Technically we could update the userInfoCache, but that would
@@ -258,20 +260,21 @@ export default function Comment({
               )}
 
               <button
-                className={`comment-vote${vote === 1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
+                className={`comment-vote${vote === 1 ? ' is-selected' : ''}${comment?.pending ? ' comment-vote-wait' : ''}`}
                 aria-label="Upvote"
                 aria-pressed={vote === 1}
-                disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
+                disabled={comment?.pending || comment.author_id === currentProfile?.userId}
+                onClick={() => onVote(comment, 1, setCommentRefresh)}
               >
                 {/* upvote */}
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17L12 4Z" /></svg>
               </button>
               <span className="comment-vote-total">{voteCount}</span>
               <button
-                className={`comment-vote${vote === -1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
+                className={`comment-vote${vote === -1 ? ' is-selected' : ''}${comment?.pending ? ' comment-vote-wait' : ''}`}
                 aria-label="Downvote"
                 aria-pressed={vote === -1}
-                disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
+                disabled={comment?.pending || comment.author_id === currentProfile?.userId}
                 onClick={() => onVote(comment, -1, setCommentRefresh)}
               >
                 {/* downvote */}
@@ -345,4 +348,6 @@ export default function Comment({
       </div>
     </div>
   );
-}
+};
+
+export default Comment;

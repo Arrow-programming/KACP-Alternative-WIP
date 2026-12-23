@@ -36,7 +36,6 @@ export default function CommentThread({
   rootComment = comment,
   isModerator,
   currentUserId,
-  pendingVoteId,
   deletingCommentId,
   editingCommentId,
   editingCommentText,
@@ -61,8 +60,6 @@ export default function CommentThread({
   userInfoCache,
 }) {
   const profile = getProfile(comment.profiles);
-  const vote = comment.project_comment_votes?.[0]?.value ?? 0;
-  const voteCount = comment.upvotes - comment.downvotes;
   const [repliesExpanded, setRepliesExpanded] = useState(true);
   const showReplies = repliesExpanded || replyToId === comment.id;
 
@@ -96,12 +93,7 @@ export default function CommentThread({
           showPin: canPin,
           pendingPinId
         }}
-        vote={{
-          onVote,
-          vote,
-          pendingVoteId,
-          voteCount
-        }}
+        vote={{ onVote }}
         reply={{
           onReply,
           rootComment,
@@ -121,7 +113,6 @@ export default function CommentThread({
               rootComment={rootComment}
               isModerator={isModerator}
               currentUserId={currentUserId}
-              pendingVoteId={pendingVoteId}
               deletingCommentId={deletingCommentId}
               editingCommentId={editingCommentId}
               editingCommentText={editingCommentText}
