@@ -82,10 +82,21 @@ SOFTWARE.
 						};
 					if (soundURLs.length === 0) return void resolve();
 					soundURLs.forEach(url => {
-						cache[url] = new Audio(url);
-						cache[url].crossOrigin = "anonymous";
-						cache[url].oncanplaythrough = next;
-						cache[url].onerror = next;
+						const audio = cache[url] = new Audio();
+						let settled = false;
+						const finish = () => {
+							if (settled) return;
+							settled = true;
+							clearTimeout(timeout);
+							next();
+						};
+						const timeout = setTimeout(finish, 10000);
+						audio.preload = 'auto';
+						audio.oncanplaythrough = finish;
+						audio.onloadeddata = finish;
+						audio.onerror = finish;
+						// playback does not need cors access to decoded audio data
+						audio.src = url;
 					});
 				}).catch(console.error),
 			]);
@@ -119,6 +130,10 @@ SOFTWARE.
 				return source;
 			},
 			getSoundURL: source => {
+				const name = source.replace(/\.(wav|mp3)$/i, '');
+				if (Object.prototype.hasOwnProperty.call(window.__cloverSounds || {}, name)) {
+					return window.__cloverSounds[name];
+				}
 				if (window.location.href.includes("kasandbox.org"))
 					source = "https://cdn.kastatic.org/third_party/javascript-khansrc/live-editor/sounds/" + source;
 				else if (!source.startsWith(assetRoot + 'sounds'))
@@ -126,6 +141,13 @@ SOFTWARE.
 				if (!hasFileExtension(source))
 					source += '.mp3';
 				return source;
+			},
+			getMusicURL: source => {
+				const name = source.replace(/\.wav$/i, '');
+				if (!Object.prototype.hasOwnProperty.call(window.__cloverMusic || {}, name)) {
+					throw new Error('Unknown bundled music: ' + source);
+				}
+				return window.__cloverMusic[name];
 			},
 		};
 	})();
@@ -176,6 +198,10 @@ SOFTWARE.
 	// Loaded assets that are ready for PJS to use
 	const pjsImages = {},
 		pjsSounds = {};
+	const pjsMusic = {};
+	let activeMusic = null;
+	let musicPlaybackRevision = 0;
+	let cancelMusicRetry = () => {};
 	// Initializes the program to make it load
 	window.importerKA = function(processing, canvas) {
 		const layout = (function(canvas) {
@@ -302,6 +328,50 @@ SOFTWARE.
 				console.warn(e);
 			});
 		}
+		processing.getMusic = function(source) {
+			const url = assets.getMusicURL(source);
+			if (!pjsMusic[url]) pjsMusic[url] = assets.cache[url] || new Audio(url);
+			return pjsMusic[url];
+		};
+		processing.playMusic = function(music, options = {}) {
+			const revision = ++musicPlaybackRevision;
+			cancelMusicRetry();
+			if (activeMusic && activeMusic !== music) activeMusic.pause();
+			activeMusic = music;
+			if (options.loop !== undefined) music.loop = Boolean(options.loop);
+			if (options.volume !== undefined) music.volume = Math.max(0, Math.min(1, Number(options.volume) || 0));
+			if (options.restart || music.ended) music.currentTime = 0;
+			music.play().catch(error => {
+				if (revision !== musicPlaybackRevision) return;
+				if (error.name !== 'NotAllowedError') {
+					console.warn('Could not play music (' + music.src + '): ' + error.message);
+					return;
+				}
+				// retry blocked initialization playback on the next interaction
+				const retry = () => {
+					cancelMusicRetry();
+					if (revision === musicPlaybackRevision) processing.playMusic(music);
+				};
+				cancelMusicRetry = () => {
+					window.removeEventListener('pointerdown', retry);
+					window.removeEventListener('keydown', retry);
+				};
+				window.addEventListener('pointerdown', retry);
+				window.addEventListener('keydown', retry);
+			});
+		};
+		processing.pauseMusic = function(music = activeMusic) {
+			if (music === activeMusic) {
+				musicPlaybackRevision++;
+				cancelMusicRetry();
+			}
+			if (music) music.pause();
+		};
+		processing.stopMusic = function(music = activeMusic) {
+			if (!music) return;
+			processing.pauseMusic(music);
+			music.currentTime = 0;
+		};
 		// Draws at the correct scale when no width and height are given
 		processing.image = function(img, x, y, w, h) {
 			if (!w && !h)
@@ -809,6 +879,14 @@ SOFTWARE.
 					assets.cacheImageURL(assets.getImageURL(url));
 				}
 			});
+		})();
+		// preload bundled music named in the sketch
+		(function() {
+			const music = /\bgetMusic\s*\(\s*(['"])(.*?)\1\s*\)/g;
+			let match;
+			while ((match = music.exec(programString)) !== null) {
+				assets.cacheSoundURL(assets.getMusicURL(match[2]));
+			}
 		})();
 		// Find all getSound() calls to preload
 		(function() {

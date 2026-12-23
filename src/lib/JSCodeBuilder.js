@@ -1,4 +1,6 @@
 import { programImageSources } from './programImages.js';
+import { programSoundSources } from './programSounds.js';
+import { programMusicSources } from './programMusic.js';
 import { compilePjs } from './compilePjs.js';
 
 function parseDirectives(baseCode) {
@@ -139,6 +141,8 @@ export default function buildJs(width, height, title, baseCode) {
     if (useLegacyRenderer) {
         imports = `<canvas class="sketch" width="${width}" height="${height}"></canvas>
                           <script>window.__cloverImages = ${JSON.stringify(programImageSources).replace(/</g, '\\u003c')};</script>
+                          <script>window.__cloverSounds = ${JSON.stringify(programSoundSources).replace(/</g, '\\u003c')};</script>
+                          <script>window.__cloverMusic = ${JSON.stringify(Object.fromEntries(Object.entries(programMusicSources).map(([name, src]) => [name, new URL(src, `${baseURL}/`).href]))).replace(/</g, '\\u003c')};</script>
                          <script type="text/javascript" src="${baseURL}/processing.js"></script>
                          <script type="text/javascript" src="${baseURL}/exporter.js"></script>`;
         codeWithBackend = `const Program = () => {

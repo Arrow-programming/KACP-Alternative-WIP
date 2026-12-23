@@ -436,7 +436,7 @@ export default function Home() {
 
           <div className="project-load-more" ref={loadMoreRef}>
             <span role="status">{loading && projects.length > 0 ? 'Loading more programs…' : ''}</span>
-            {(error || hasMore) && (
+            {!loading && (error || hasMore) && (
               <button
                 className="button-secondary"
                 type="button"
@@ -447,7 +447,7 @@ export default function Home() {
                   attempt: error ? attempt + 1 : 0,
                 })}
               >
-                {error ? 'Retry' : 'Load more'}
+                {error && projects.length === 0 ? 'Retry' : 'Load more'}
               </button>
             )}
           </div>

@@ -262,7 +262,9 @@ window.addEventListener('message', async event => {
 <body>${html}<script>${js}</script></body></html>`;
   const [previewDoc, setPreviewDoc] = useState(doc);
   const [previewStatus, setPreviewStatus] = useState(null);
-  const previewPending = previewStatus?.doc !== previewDoc;
+  const [previewRetry, setPreviewRetry] = useState(null);
+  const previewAttempt = previewRetry?.doc === previewDoc ? previewRetry.attempt : 0;
+  const previewPending = previewStatus?.doc !== previewDoc || previewStatus?.attempt !== previewAttempt;
 
   useEffect(() => {
     let settled = false;
@@ -270,7 +272,11 @@ window.addEventListener('message', async event => {
       if (settled) return;
       settled = true;
       window.clearTimeout(timeout);
-      setPreviewStatus({ doc: previewDoc, error });
+      if (error && previewAttempt === 0) {
+        setPreviewRetry({ doc: previewDoc, attempt: 1 });
+        return;
+      }
+      setPreviewStatus({ doc: previewDoc, attempt: previewAttempt, error });
     };
     const onReady = event => {
       if (event.source !== previewFrameRef.current?.contentWindow) return;
@@ -280,10 +286,11 @@ window.addEventListener('message', async event => {
     const timeout = window.setTimeout(() => finish('This program is taking a while to load. Try restarting the preview.'), 20000);
     window.addEventListener('message', onReady);
     return () => {
+      settled = true;
       window.clearTimeout(timeout);
       window.removeEventListener('message', onReady);
     };
-  }, [previewDoc, loadingChannel]);
+  }, [previewDoc, loadingChannel, previewAttempt]);
 
   useEffect(() => {
     if (!onConsole) return undefined;
@@ -321,7 +328,7 @@ window.addEventListener('message', async event => {
     frame.addEventListener('load', syncShaderState);
     syncShaderState();
     return () => frame.removeEventListener('load', syncShaderState);
-  }, [doc, shaderBufferOptions, shaderPaused]);
+  }, [doc, shaderBufferOptions, shaderPaused, previewAttempt]);
 
   useImperativeHandle(ref, () => ({
     openInNewPage() {
@@ -462,6 +469,7 @@ window.addEventListener('message', async event => {
       height: scaleCanvasToFit ? '100%' : viewportHeight,
     }}>
     <iframe
+      key={`${loadingChannel}:${previewAttempt}`}
       ref={previewFrameRef}
       title="Project preview"
       sandbox="allow-scripts"
@@ -477,7 +485,7 @@ window.addEventListener('message', async event => {
     {!previewPending && previewStatus.error && <div className="preview-loading preview-loading-error" role="alert">
       <p>{previewStatus.error}</p>
       <button className="button-secondary" type="button"
-        onClick={() => setPreviewStatus({ doc: previewDoc, error: null })}>Show preview</button>
+        onClick={() => setPreviewStatus({ doc: previewDoc, attempt: previewAttempt, error: null })}>Show preview</button>
     </div>}
     </div>
   );

@@ -5,6 +5,7 @@ import RestartButton from './Buttons/RestartButton';
 import SpinoffButton from './Buttons/SpinoffButton';
 import SaveButton from './Buttons/SaveButton';
 import CollabButton from './Buttons/CollabButton';
+import AudioCredits from '../AudioCredits';
 
 export default function ActionBar ({ data }) {
 
@@ -19,7 +20,10 @@ export default function ActionBar ({ data }) {
 	const savingProject = data.savingProject;
 
 	return (
-		<div className="project-action-bar">
+		<div className={`project-action-bar${['playSound', 'playMusic'].includes(data.documentation?.id) ? ' project-action-bar-credits' : ''}`}>
+			{['playSound', 'playMusic'].includes(data.documentation?.id) && (
+				<AudioCredits key={data.documentation.id} kind={data.documentation.id === 'playMusic' ? 'music' : 'sound'} />
+			)}
 
 			<HelpRequestButton userId={userId} project={project} openHelpRequests={openHelpRequests}/>
 			<SettingsButton userId={userId} project={project} openSettings={openSettings}/>

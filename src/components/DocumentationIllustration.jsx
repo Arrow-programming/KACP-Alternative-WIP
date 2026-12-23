@@ -86,6 +86,13 @@ const icons = {
       <path d="M51 27q16 11 0 22m8-31q26 20 0 40" fill="none" />
     </>
   ),
+  playMusic: (
+    <g fill="none">
+      <path d="M30 53V22l33-7v31M30 29l33-7" />
+      <ellipse cx="22" cy="54" rx="8" ry="6" fill="currentColor" />
+      <ellipse cx="55" cy="47" rx="8" ry="6" fill="currentColor" />
+    </g>
+  ),
   random: (
     <>
       <rect x="15" y="13" width="50" height="50" rx="10" />
