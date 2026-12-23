@@ -231,6 +231,8 @@
 
 .profile-project-tabs {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 4px;
   margin-top: 18px;
   border-bottom: 1px solid var(--border);
