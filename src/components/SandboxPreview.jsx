@@ -1,3 +1,7 @@
+/**
+ * Runs user programs in a sandboxed iframe.
+ * @module components/SandboxPreview
+ */
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { consoleBridgeScript } from '../lib/consoleBridge';
 import { previewLoadingScript } from '../lib/previewLoading';
@@ -10,6 +14,14 @@ const MAX_PROGRAM_STORAGE_ENTRIES = 64;
 // Time to let the program run (draw loops, timers, images) before we snapshot it
 const CAPTURE_SETTLE_MS = 1200;
 
+/**
+ * Inserts content at the start of `<head>`, creating one if needed.
+ * @param {string} source
+ * @param {string} content
+ * @returns {string}
+ * @function addToHead
+ * @memberof module:components/SandboxPreview~
+ */
 function addToHead(source, content) {
   const headMatch = /<head\b[^>]*>/i.exec(source);
   if (headMatch) {
@@ -26,6 +38,13 @@ function addToHead(source, content) {
   return `<!doctype html><html><head>${content}</head><body>${source}</body></html>`;
 }
 
+/**
+ * Asks a preview window for a thumbnail and validates the reply. Times out after 15 seconds.
+ * @param {Window} target
+ * @returns {Promise<string>} Data URL.
+ * @function requestThumbnail
+ * @memberof module:components/SandboxPreview~
+ */
 function requestThumbnail(target) {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -64,6 +83,15 @@ function requestThumbnail(target) {
   });
 }
 
+/**
+ * Talks to the program only through `postMessage`. Program localStorage is simulated and
+ * saved per project and viewer within size limits.
+ * The ref exposes `openInNewPage`, `runCommand`, `isMessageFromPreview`, `captureShaderPreview`,
+ * `resetShader` and `captureThumbnail`.
+ * @param {Object} props Page source, size, project and viewer IDs, shader settings and `onConsole`.
+ * @function SandboxPreview
+ * @memberof module:components/SandboxPreview~
+ */
 const SandboxPreview = forwardRef(function SandboxPreview(
   {
     html,
@@ -331,6 +359,12 @@ window.addEventListener('message', async event => {
   }, [doc, shaderBufferOptions, shaderPaused, previewAttempt]);
 
   useImperativeHandle(ref, () => ({
+    /**
+     * Opens the preview in a new tab, still sandboxed.
+     * @throws {Error} If the pop-up is blocked.
+     * @function openInNewPage
+     * @memberof module:components/SandboxPreview~
+     */
     openInNewPage() {
       const base = `${window.location.origin}${import.meta.env.BASE_URL}`;
       const programDocument = addToHead(previewDoc.replace(consoleBridgeScript, ''), `<base href="${base}">`);
@@ -359,12 +393,30 @@ window.addEventListener('message', async event => {
         window.setTimeout(() => URL.revokeObjectURL(previewUrl), 60_000);
       }
     },
+    /**
+     * Runs a console command inside the preview.
+     * @param {string} code
+     * @function runCommand
+     * @memberof module:components/SandboxPreview~
+     */
     runCommand(code) {
       previewFrameRef.current?.contentWindow?.postMessage({ type: 'kacl:eval', code }, '*');
     },
+    /**
+     * @param {Window} source
+     * @returns {boolean}
+     * @function isMessageFromPreview
+     * @memberof module:components/SandboxPreview~
+     */
     isMessageFromPreview(source) {
       return source === previewFrameRef.current?.contentWindow;
     },
+    /**
+     * @param {Object} options `width`, `height`, `frames` and `time`.
+     * @returns {Promise<string>} PNG data URL.
+     * @function captureShaderPreview
+     * @memberof module:components/SandboxPreview~
+     */
     captureShaderPreview(options) {
       const target = previewFrameRef.current?.contentWindow;
       if (!target) throw new Error('Shader preview is unavailable.');
@@ -401,11 +453,22 @@ window.addEventListener('message', async event => {
         target.postMessage({ type: 'kacl:capture-shader', requestId, ...options }, '*');
       });
     },
+    /**
+     * Restarts the shader without recompiling.
+     * @function resetShader
+     * @memberof module:components/SandboxPreview~
+     */
     resetShader() {
       const target = previewFrameRef.current?.contentWindow;
       if (!target) throw new Error('Shader preview is unavailable.');
       target.postMessage({ type: 'kacl:shader-reset' }, '*');
     },
+    /**
+     * Snapshots the running preview, falling back to a hidden copy rendered with html2canvas.
+     * @returns {Promise<string>} Image data URL.
+     * @function captureThumbnail
+     * @memberof module:components/SandboxPreview~
+     */
     async captureThumbnail() {
       if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.');
       // Snapshot what is on screen right now. This only works for canvas programs,

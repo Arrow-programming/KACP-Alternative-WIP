@@ -17,7 +17,7 @@ Create a production build with `npm run build`, preview it with `npm run preview
 
 ## Code documentation
 
-Run `npm run docs`, then open `docs-api/index.html`. The pages are built from the `/** */` comments in `src`. The output folder is not committed.
+Run `npm run docs`, then open `docs-api/index.html`. The pages are built from the `/** */` comments in `src` and the preview scripts in `public`. The output folder is not committed.
 
 To document a file, start it with a `@module` comment (for example `@module lib/storage`) and add a comment above each function:
 

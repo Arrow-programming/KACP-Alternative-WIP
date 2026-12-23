@@ -1,3 +1,7 @@
+/**
+ * The HTML demo editor on the cover page.
+ * @module preview/cover-editor
+ */
 /* global ace */
 ace.config.set("basePath", "https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.6/");
 
@@ -37,6 +41,11 @@ editor.setValue(`<!DOCTYPE html>
 </html>`, -1);
 
 const previewFrame = document.getElementById("code-preview-frame");
+/**
+ * Shows the editor's HTML in a frame with scripts and remote resources blocked.
+ * @function renderPreview
+ * @memberof module:preview/cover-editor~
+ */
 const renderPreview = () => {
     const policy = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:;">`;
     previewFrame.srcdoc = "<!DOCTYPE html>" + policy + editor.getValue();

@@ -1,3 +1,7 @@
+/**
+ * Console, JSHint problems and the help tip.
+ * @module components/CodeEditor/ConsolePanel
+ */
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { getBuddyTip } from '../../lib/errorBuddy';
@@ -6,6 +10,13 @@ const MAX_LINES = 200;
 // When the graphic is ready, import it and set it here.
 const BUDDY_IMAGE = null;
 
+/**
+ * The ref exposes `push(entries, reset)`. Repeated lines are counted, and only the last 200 are kept.
+ * JSHint runs 400 ms after `lintSource` changes; pass null to turn it off.
+ * @param {Object} props `lintSource`, `onJump(line, column)` and `onCommand(code)`.
+ * @function ConsolePanel
+ * @memberof module:components/CodeEditor/ConsolePanel~
+ */
 const ConsolePanel = forwardRef(function ConsolePanel({ lintSource, onJump, onCommand }, ref) {
   const [command, setCommand] = useState('');
   const history = useRef({ items: [], index: 0 });
@@ -103,6 +114,12 @@ const ConsolePanel = forwardRef(function ConsolePanel({ lintSource, onJump, onCo
   );
   const face = BUDDY_IMAGE ? <img src={BUDDY_IMAGE} alt="" className="buddy-image" /> : null;
 
+  /**
+   * Enter runs the command; Up and Down browse earlier commands.
+   * @param {Object} event
+   * @function onCommandKey
+   * @memberof module:components/CodeEditor/ConsolePanel~
+   */
   function onCommandKey(event) {
     const past = history.current;
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -119,6 +136,12 @@ const ConsolePanel = forwardRef(function ConsolePanel({ lintSource, onJump, onCo
     }
   }
 
+  /**
+   * Opens a tab, or closes the panel if that tab is already open.
+   * @param {'console'|'lint'|'buddy'} id
+   * @function toggle
+   * @memberof module:components/CodeEditor/ConsolePanel~
+   */
   function toggle(id) {
     setOpen(!(open && tab === id));
     setTab(id);

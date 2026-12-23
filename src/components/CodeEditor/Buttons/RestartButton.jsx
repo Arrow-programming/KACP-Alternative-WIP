@@ -1,11 +1,25 @@
+/**
+ * Restart button.
+ * @module components/CodeEditor/RestartButton
+ */
 
 import { useState } from 'react';
 
 // Display the restart button, with conditions
+/**
+ * @param {Object} props `restartProgram`.
+ * @function RestartButton
+ * @memberof module:components/CodeEditor/RestartButton~
+ */
 export default function RestartButton({ restartProgram }) {
 
   const [spinning, setSpinning] = useState(false);
 
+  /**
+   * Restarts the program and spins the icon for half a second.
+   * @function handleRestart
+   * @memberof module:components/CodeEditor/RestartButton~
+   */
   function handleRestart() {
 
     // Restart the program

@@ -1,3 +1,12 @@
+/**
+ * Full screen button.
+ * @module components/CodeEditor/FullscreenButton
+ */
+/**
+ * @param {Object} props `onClick` and `disabled`.
+ * @function FullscreenButton
+ * @memberof module:components/CodeEditor/FullscreenButton~
+ */
 export default function FullscreenButton({ onClick, disabled = false }) {
   return (
     <button

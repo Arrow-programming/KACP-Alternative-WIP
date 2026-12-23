@@ -1,3 +1,7 @@
+/**
+ * Buttons under the editor.
+ * @module components/CodeEditor/ActionBar
+ */
 
 import SettingsButton from './Buttons/SettingsButton';
 import HelpRequestButton from './Buttons/HelpRequestButton';
@@ -7,6 +11,11 @@ import SaveButton from './Buttons/SaveButton';
 import CollabButton from './Buttons/CollabButton';
 import AudioCredits from '../AudioCredits';
 
+/**
+ * @param {Object} props `data` holds the user, project and button callbacks.
+ * @function ActionBar
+ * @memberof module:components/CodeEditor/ActionBar~
+ */
 export default function ActionBar ({ data }) {
 
 	const userId = data.currentUserId;

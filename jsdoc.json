@@ -1,6 +1,11 @@
 {
   "source": {
-    "include": ["src"],
+    "include": [
+      "src",
+      "public/shader-runtime.js",
+      "public/exporter.js",
+      "public/cover-editor.js"
+    ],
     "includePattern": ".+\\.(js|jsx|mjs)$",
     "excludePattern": "src/assets"
   },
@@ -10,5 +15,7 @@
     "recurse": true,
     "readme": "README.md"
   },
-  "plugins": ["plugins/markdown"]
+  "plugins": [
+    "plugins/markdown"
+  ]
 }
