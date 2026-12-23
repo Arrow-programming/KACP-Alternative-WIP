@@ -9,6 +9,7 @@ import Editor from './pages/Editor';
 import EditorJS from './pages/EditorJS';
 import AuthPage from './pages/AuthPage';
 import EditorShader from './pages/EditorShader';
+import NewProgramGate from './components/NewProgramGate';
 import Subscriptions from './pages/Subscriptions';
 import Project from './pages/Project';
 import Profile from './pages/profile/main';
@@ -383,6 +384,12 @@ function Footer() {
 
 function AppContent() {
   const location = useLocation();
+  const { session, loading: authLoading, refreshSession } = useAuth();
+  const newProgram = editor => (
+    <NewProgramGate session={session} loading={authLoading} refreshSession={refreshSession} returnTo={location.pathname}>
+      {editor}
+    </NewProgramGate>
+  );
   const isNotificationsOpen = location.pathname === '/notifications';
   const backgroundLocation = location.state?.backgroundLocation ??
     (isNotificationsOpen
@@ -395,12 +402,12 @@ function AppContent() {
       <div className="page-content">
         <Routes location={backgroundLocation || location}>
           <Route path="/" element={<Home />} />
-          <Route path="/new/html" element={<Editor />} />
+          <Route path="/new/html" element={newProgram(<Editor />)} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/register" element={<AuthPage />} />
-          <Route path="/new/js" element={<EditorJS key="p5" />} />
-          <Route path="/new/pjs" element={<EditorJS key="pjs" renderer="pjs" />} />
-          <Route path="/new/shader" element={<EditorShader/>} />
+          <Route path="/new/js" element={newProgram(<EditorJS key="p5" />)} />
+          <Route path="/new/pjs" element={newProgram(<EditorJS key="pjs" renderer="pjs" />)} />
+          <Route path="/new/shader" element={newProgram(<EditorShader />)} />
           <Route path="/project/:id" element={<Project />} />
           <Route path="/profile/edit" element={<EditProfile />} />
           <Route path="/profile/:id" element={<Profile />} />
