@@ -1,3 +1,7 @@
+/**
+ * New HTML program.
+ * @module pages/Editor
+ */
 import { useMemo, useState } from 'react';
 import CodeEditor from '../components/CodeEditor/main';
 import { useAuth } from '../lib/AuthContext';
@@ -5,10 +9,16 @@ import { DEFAULT_HTML_FILES } from '../lib/projectFiles';
 import { useProfileStatus } from '../App';
 import ProjectLowerSection from './project-editor/ProjectLowerSection';
 
+/**
+ * Editor page with an unsaved HTML draft.
+ * @function Editor
+ * @memberof module:pages/Editor~
+ */
 export default function Editor() {
   const { session } = useAuth();
   const profileStatus = useProfileStatus(session?.user.id);
   const [projectTab, setProjectTab] = useState('documentation');
+  const [documentationSection, setDocumentationSection] = useState();
 
   // `draft` is what the editor changes (title, saved code...). Who the author is comes
   // from the session, so it is layered on top here rather than copied into state.
@@ -34,8 +44,10 @@ export default function Editor() {
 
   return (
     <main className="project-page">
-      <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false} />
+      <CodeEditor project={project} setProject={setProject} currentUserId={userId} openHelpRequests={false}
+        onDocumentationSectionChange={setDocumentationSection} />
       <ProjectLowerSection
+        documentationSection={documentationSection}
         isNew={true}
         isPublished={false}
         identity={{

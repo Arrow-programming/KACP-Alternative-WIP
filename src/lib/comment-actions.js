@@ -1,3 +1,12 @@
+/**
+ * Creating and changing comments in either store.
+ * @module lib/comment-actions
+ */
+/**
+ * Posts a comment. Replies to older comments go to Supabase; everything else to the v2 API.
+ * @param {Object} options `projectId`, `parent`, `category`, `body`, `session`, `supabase` and `contentRequest`.
+ * @returns {Promise<void>}
+ */
 export async function createComment({ projectId, parent, category, body, session, supabase, contentRequest }) {
   if (parent && parent.source !== 'v2') {
     const { error } = await supabase.from('project_comments').insert({
@@ -13,6 +22,14 @@ export async function createComment({ projectId, parent, category, body, session
   });
 }
 
+/**
+ * Deletes a comment from whichever store holds it.
+ * @param {Object} comment
+ * @param {Object} session
+ * @param {Object} supabase
+ * @param {Function} contentRequest
+ * @returns {Promise<void>}
+ */
 export async function removeComment(comment, session, supabase, contentRequest) {
   if (comment.source === 'v2') {
     await contentRequest(`/api/v2/comments/${encodeURIComponent(comment.id)}`, {
@@ -24,6 +41,15 @@ export async function removeComment(comment, session, supabase, contentRequest) 
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Edits a comment's text.
+ * @param {Object} comment
+ * @param {string} body
+ * @param {Object} session
+ * @param {Object} supabase
+ * @param {Function} contentRequest
+ * @returns {Promise<void>}
+ */
 export async function updateComment(comment, body, session, supabase, contentRequest) {
   if (comment.source === 'v2') {
     await contentRequest(`/api/v2/comments/${encodeURIComponent(comment.id)}`, {
@@ -35,6 +61,14 @@ export async function updateComment(comment, body, session, supabase, contentReq
   if (error) throw new Error(error.message);
 }
 
+/**
+ * Toggles whether a comment is pinned.
+ * @param {Object} comment
+ * @param {Object} session
+ * @param {Object} supabase
+ * @param {Function} contentRequest
+ * @returns {Promise<void>}
+ */
 export async function setCommentPin(comment, session, supabase, contentRequest) {
   if (comment.source === 'v2') {
     await contentRequest(`/api/v2/comments/${encodeURIComponent(comment.id)}/pin`, {

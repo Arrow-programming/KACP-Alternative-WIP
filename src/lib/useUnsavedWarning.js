@@ -1,8 +1,20 @@
+/**
+ * Warns before losing unsaved code.
+ * @module lib/useUnsavedWarning
+ */
 import { useEffect } from 'react';
 import { useBlocker } from 'react-router-dom';
 
+/**
+ * @param {Object} location Router location.
+ * @returns {string} Path of the page behind any overlay.
+ */
 const page = location => (location.state?.backgroundLocation ?? location).pathname;
 
+/**
+ * Asks for confirmation before leaving the page, closing or reloading with unsaved code.
+ * @param {boolean} unsaved
+ */
 export default function useUnsavedWarning(unsaved) {
   const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) =>
     unsaved

@@ -81,59 +81,6 @@ Don't add new ones if you can't help it
   --reverse-ink: var(--dark-reverse-ink);
 }
 
-:root:has(.auth-page) {
-  color: #092328;
-  background: #f4f8f5;
-  --bg: #f4f8f5;
-  --ink: #092328;
-  --reverse-ink: #e7f0ec;
-  --muted: #58716c;
-  --primary: #2a835f;
-  --primary-hover: #12544f;
-  --mint: #8bbb92;
-  --mint2: #bfe1c4;
-  --mint-change: #8bbb92;
-  --border: #dce8e0;
-  --surface: #fff;
-  --surface-hover: #eef5f0;
-  --tab-idle-bg: rgba(9, 35, 40, .05);
-  --shadow: rgba(34, 57, 91, .11);
-  --dark-bg: #0e1714;
-  --dark-surface: #17231f;
-  --dark-surface-hover: #1d2c27;
-  --dark-surface-code: #111b18;
-  --dark-border: #2c4038;
-  --dark-shadow: rgba(0, 0, 0, .3);
-  --dark-ink: #e7f0ec;
-  --dark-muted: #a6b7b0;
-  --dark-subtle: #7e928a;
-  --dark-primary: #63c48a;
-  --dark-primary-hover: #7ed69f;
-  --dark-primary-text: #0b1a14;
-  --dark-mint-glow: rgba(139, 187, 146, .14);
-  --dark-reverse-ink: #092328;
-  --dark-link: #79a8ff;
-  --dark-warning: #e6b45c;
-  --dark-success: #63c48a;
-}
-
-:root.dark:has(.auth-page) {
-  color: var(--dark-ink);
-  background: var(--dark-bg);
-  --bg: var(--dark-bg);
-  --surface: var(--dark-surface);
-  --border: var(--dark-border);
-  --ink: var(--dark-ink);
-  --muted: var(--dark-muted);
-  --primary: var(--dark-primary);
-  --primary-hover: var(--dark-primary-hover);
-  --surface-hover: var(--dark-surface-hover);
-  --tab-idle-bg: rgba(255, 255, 255, .04);
-  --mint2: #12544f;
-  --mint-change: #0b3330;
-  --reverse-ink: var(--dark-reverse-ink);
-}
-
 * {
   box-sizing: border-box;
 }
@@ -243,6 +190,11 @@ button {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  white-space: nowrap;
   color: var(--primary);
   font-family: 'Segoe UI', Arial, sans-serif;
   font-size: 24px;
@@ -250,10 +202,18 @@ button {
   letter-spacing: -1.5px;
 }
 
+.brand-logo {
+  display: block;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+}
+
 .site-nav {
   display: flex;
   align-items: center;
   gap: 28px;
+  white-space: nowrap;
   color: var(--muted);
   font-size: 14px;
   font-weight: 600;
@@ -262,6 +222,14 @@ button {
 .site-nav a:hover,
 .back-link:hover {
   color: var(--primary);
+}
+
+.site-header .site-nav > a[aria-current="page"] {
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 9px;
 }
 
 .nav-notifications {
@@ -510,6 +478,38 @@ button {
 }
 
 .hamburger-menu {
+  display: none;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.hamburger-menu:hover {
+  background: var(--surface-hover);
+  color: var(--primary);
+}
+
+.hamburger-menu:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.hamburger-menu svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+
+.theme-toggle-label {
   display: none;
 }
 

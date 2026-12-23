@@ -1,5 +1,15 @@
+/**
+ * Settings button.
+ * @module components/CodeEditor/SettingsButton
+ */
 
 // Display the settings button, with conditions
+/**
+ * Shown only to the author of a saved project.
+ * @param {Object} props `userId`, `project` and `openSettings`.
+ * @function SettingsButton
+ * @memberof module:components/CodeEditor/SettingsButton~
+ */
 export default function SettingsButton({ userId, project, openSettings }) {
   if (!project) return null;
   if (project.newly_made) return null;

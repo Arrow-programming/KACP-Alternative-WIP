@@ -88,6 +88,7 @@ The live policy can turn each kind's methods on or off, as well as the whole `co
 | Method and path | Request | Success |
 | --- | --- | --- |
 | `GET /api/v2/projects/{projectId}/comments?category=&limit=&cursor=` | `category`: `questions`, `help`, `tips`, `thanks`, or `tips_thanks` (the union of the last two) | `200` page of `Comment` |
+| `GET /api/v2/comments/{commentId}` | optional bearer; no query parameters | `200 Comment` when the project is readable; `404` for a missing, deleted, or inaccessible comment |
 | `POST /api/v2/projects/{projectId}/comments` | `{body,category,parentId?}` | `201 Comment` |
 | `PATCH /api/v2/comments/{commentId}` | `{body}` | `200 Comment` |
 | `PUT /api/v2/comments/{commentId}/pin` | owner bearer; `{pinned:boolean}` | `200 Comment` |
@@ -145,7 +146,7 @@ The server rejects self-subscription. Favorite and subscription lists expose onl
 | `GET /api/v2/mod/reports?status=&limit=&cursor=` | moderator bearer | `200` page of `Report` |
 | `POST /api/v2/mod/reports/{reportId}/resolve` | moderator bearer; `{resolution}` | `200 Report` |
 
-`Report` is `{id,reporterId,targetType,targetId,reason,notes,status,createdAt,resolvedBy,resolvedAt,resolution}`. `targetType` starts with `program`, `user`, and `comment`; the target must exist or the request fails. `reason` is 1–100 characters; `notes` up to 5,000. Reporter and moderator IDs/timestamps are server-derived. Reports and moderation history are private to moderators. Hiding a project remains a Supabase `projects.is_published` change performed by authorized moderation code; public code/comments stop immediately after the publication check observes it. Resolving a report does not implicitly hide its target.
+`Report` is `{id,reporterId,targetType,targetId,reason,notes,status,createdAt,resolvedBy,resolvedAt,resolution}`. In the moderator-only list, a comment report also includes `comment: {id,projectId,authorId,parentId,category,body,createdAt,updatedAt,deletedAt} | null`. This includes removed comments so moderators can review the reported content and see whether it has already been removed. `comment` is null only if the target record is missing. `targetType` starts with `program`, `user`, and `comment`; the target must exist or the request fails. `reason` is 1–100 characters; `notes` up to 5,000. Reporter and moderator IDs/timestamps are server-derived. Reports and moderation history are private to moderators. Hiding a project remains a Supabase `projects.is_published` change performed by authorized moderation code; public code/comments stop immediately after the publication check observes it. Moderators remove active V2 comments through `DELETE /api/v2/comments/{commentId}`; resolving a report does not implicitly remove its target.
 
 ## Migration and consistency requirements
 

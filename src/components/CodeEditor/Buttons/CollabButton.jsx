@@ -1,6 +1,16 @@
+/**
+ * Manage contributors button.
+ * @module components/CodeEditor/CollabButton
+ */
 
 
 
+/**
+ * Shown to the owner and contributors of a saved project.
+ * @param {Object} props `userId`, `project` and `openCollab`.
+ * @function CollabButton
+ * @memberof module:components/CodeEditor/CollabButton~
+ */
 export default function CollabButton({ userId, project, openCollab }) {
   if (!project) return null;
   if (project.newly_made) return null;

@@ -1,7 +1,17 @@
+/**
+ * A comment and its replies.
+ * @module components/CommentThread
+ */
 import Comment from './Comment';
 import { useState } from 'react';
 import { useProfileStatus } from '../App.jsx';
 
+/**
+ * @param {string} value
+ * @returns {string} Such as '3 days ago', or ''.
+ * @function formatTimeAgo
+ * @memberof module:components/CommentThread~
+ */
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return '';
@@ -25,10 +35,22 @@ function formatTimeAgo(value) {
   return 'just now';
 }
 
+/**
+ * @param {Object|Object[]} profiles
+ * @returns {Object}
+ * @function getProfile
+ * @memberof module:components/CommentThread~
+ */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
+/**
+ * Renders a comment and, recursively, its replies.
+ * @param {Object} props The comment, the viewer's permissions, pending states and action handlers.
+ * @function CommentThread
+ * @memberof module:components/CommentThread~
+ */
 export default function CommentThread({
   currentProfile,
   comment,
@@ -59,11 +81,26 @@ export default function CommentThread({
   onEditCancel,
   onTogglePin,
   userInfoCache,
+  focusId,
+  onFocusedLoaded,
 }) {
   const profile = getProfile(comment.profiles);
   const vote = comment.project_comment_votes?.[0]?.value ?? 0;
   const voteCount = comment.upvotes - comment.downvotes;
-  const [repliesExpanded, setRepliesExpanded] = useState(true);
+
+  const focused = comment.id == focusId;
+
+  let expand = false;
+  for(let i = 0; i < comment.replies.length; i++){
+    if(focusId == comment.replies[i].id){
+      expand = true;
+    }
+  }
+  if(focused){
+    expand = true;
+  }
+
+  const [repliesExpanded, setRepliesExpanded] = useState(expand);
   const showReplies = repliesExpanded || replyToId === comment.id;
 
   return (
@@ -76,6 +113,8 @@ export default function CommentThread({
         profile={profile}
         comment={comment}
         userInfoCache={userInfoCache}
+        focused={focused}
+        onFocusedLoaded={onFocusedLoaded}
         edit={{
           onEdit,
           showEdit: comment.author_id === currentUserId,
@@ -144,6 +183,8 @@ export default function CommentThread({
               onEditCancel={onEditCancel}
               onTogglePin={onTogglePin}
               userInfoCache={userInfoCache}
+              focusId={focusId}
+              onFocusedLoaded={onFocusedLoaded}
             />
           ))}
           {replyToId === comment.id && (

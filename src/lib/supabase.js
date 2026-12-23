@@ -1,3 +1,7 @@
+/**
+ * Shared Supabase client, configured from `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+ * @module lib/supabase
+ */
 import { createClient } from '@supabase/supabase-js';
 
 export const supabase = createClient(

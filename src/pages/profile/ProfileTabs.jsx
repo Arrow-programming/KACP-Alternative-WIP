@@ -1,4 +1,13 @@
+/**
+ * Profile tab buttons.
+ * @module pages/profile/ProfileTabs
+ */
 
+/**
+ * @param {Object} props `buttons`, `projectTab` and `setProjectTab`.
+ * @function ProfileTabs
+ * @memberof module:pages/profile/ProfileTabs~
+ */
 export default function ProfileTabs ({ buttons, projectTab, setProjectTab}) {
 
 	const buttonElements = [];

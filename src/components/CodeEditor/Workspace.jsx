@@ -1,6 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+/**
+ * Code editor, file tabs, preview and shader tools.
+ * @module components/CodeEditor/Workspace
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import SandboxPreview from '../SandboxPreview';
+import ConsolePanel from './ConsolePanel';
 import { css as cssLang } from '@codemirror/lang-css';
 import { html as htmlLang } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
@@ -8,9 +13,39 @@ import {glsl as glslLang} from 'codemirror-lang-glsl';
 import FullscreenButton from './Buttons/FullscreenButton';
 import { getFileExtension } from '../../lib/projectFiles';
 import useEditorTheme from '../../lib/useEditorTheme';
+import { editorValueTools } from '../../lib/editorValueToolsExtension';
+import { editorSearch } from '../../lib/editorSearch';
+import { editorControlIcon } from '../../lib/editorControlIcon';
+import { editorFoldPersistence } from '../../lib/editorFoldPersistence';
+import { editorCommentFolding } from '../../lib/editorCommentFolding';
+import { foldAll, foldGutter } from '@codemirror/language';
+import { Prec } from '@codemirror/state';
+import { keymap } from '@codemirror/view';
+import { getSearchQuery, openSearchPanel, searchPanelOpen, setSearchQuery } from '@codemirror/search';
+
+const editorBasicSetup = { foldGutter: false };
+const editorFoldKeymap = Prec.highest(keymap.of([
+  { key: 'Ctrl-Alt-0', run: foldAll, preventDefault: true },
+]));
+const editorFoldGutter = foldGutter({
+  markerDOM(open) {
+    const marker = document.createElement('span');
+    marker.title = open ? 'Fold line' : 'Unfold line';
+    marker.append(editorControlIcon(open ? 'down' : 'right'));
+    return marker;
+  },
+});
 
 // Picks the CodeMirror language support for a file. Unknown types (txt, md, csv, ...)
 // fall back to plain text instead of being mis-highlighted.
+/**
+ * CodeMirror language support for a file. Unknown types are plain text.
+ * @param {string} fileName
+ * @param {boolean} isJsMode
+ * @returns {Array}
+ * @function getExtensionsForFile
+ * @memberof module:components/CodeEditor/Workspace~
+ */
 function getExtensionsForFile(fileName, isJsMode) {
   if (isJsMode) return [javascript()];
   switch (getFileExtension(fileName)) {
@@ -37,6 +72,11 @@ function getExtensionsForFile(fileName, isJsMode) {
   }
 }
 
+/**
+ * @param {Object} props `type` ('js', 'html' or 'shader') and `data` from CodeEditor.
+ * @function Workspace
+ * @memberof module:components/CodeEditor/Workspace~
+ */
 export default function Workspace({ type, data }) {
   const {
     editorTitle,
@@ -69,6 +109,10 @@ export default function Workspace({ type, data }) {
   } = data;
 
   const editorTheme = useEditorTheme();
+  const consoleRef = useRef(null);
+  const codeRef = useRef(null);
+  const finderRef = useRef({ open: false, query: null });
+  const handleConsole = useCallback((entries, reset) => consoleRef.current?.push(entries, reset), []);
   const isJsMode = type === 'js';
   const hiddenFileNames = new Set((data.hiddenFileNames ?? []).map(name => name.toLowerCase()));
   const lockedFileNames = new Set((data.lockedFileNames ?? []).map(name => name.toLowerCase()));
@@ -115,6 +159,13 @@ export default function Workspace({ type, data }) {
     };
   }, [shaderBufferMenu]);
 
+  /**
+   * @param {string} fileName
+   * @param {'filter'|'mipmap'|'wrap'} key
+   * @param {string|boolean} value
+   * @function updateShaderBufferOption
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function updateShaderBufferOption(fileName, key, value) {
     const defaults = defaultShaderBufferOptions ?? { filter: 'linear', mipmap: false, wrap: 'clamp' };
     setShaderBufferOptions(current => ({
@@ -157,6 +208,13 @@ export default function Workspace({ type, data }) {
     };
   }, [shaderPreviewLoading, shaderPreviewOpen, type]);
 
+  /**
+   * Validates the form and asks the preview to render a PNG.
+   * @param {Event} event
+   * @returns {Promise<void>}
+   * @function captureShaderScreenshot
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   async function captureShaderScreenshot(event) {
     event.preventDefault();
     const width = Number(shaderPreviewWidth);
@@ -209,10 +267,37 @@ export default function Workspace({ type, data }) {
   // Memoised so CodeMirror isn't reconfigured with a fresh array on every keystroke.
   const activeName = activeFile?.name;
   const editorExtensions = useMemo(
-    () => getExtensionsForFile(activeName, isJsMode),
-    [activeName, isJsMode],
+    () => [
+      ...getExtensionsForFile(activeName, isJsMode), editorValueTools, editorSearch,
+      editorFoldGutter, editorFoldKeymap, editorCommentFolding, editorFoldPersistence(projectId, editorKey),
+    ],
+    [activeName, isJsMode, projectId, editorKey],
   );
 
+  const hasConsole = type !== 'shader';
+  const lintSource = isJsMode || /\.(js|mjs|cjs)$/i.test(activeName ?? '') ? editorValue ?? '' : null;
+
+  /**
+   * Moves the cursor to a line and column.
+   * @param {number} line
+   * @param {number} column
+   * @function jumpToProblem
+   * @memberof module:components/CodeEditor/Workspace~
+   */
+  function jumpToProblem(line, column) {
+    const view = codeRef.current?.view;
+    if (!view) return;
+    const target = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines));
+    const position = Math.min(target.from + Math.max(column - 1, 0), target.to);
+    view.dispatch({ selection: { anchor: position }, scrollIntoView: true });
+    view.focus();
+  }
+
+  /**
+   * Resets the add, rename and delete forms.
+   * @function closeFileForms
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function closeFileForms() {
     setAddingFile(false);
     setNewFileName('');
@@ -222,6 +307,11 @@ export default function Workspace({ type, data }) {
     setFileError('');
   }
 
+  /**
+   * @param {Event} event
+   * @function handleAddSubmit
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function handleAddSubmit(event) {
     event.preventDefault();
     const result = addFile(newFileName);
@@ -232,6 +322,11 @@ export default function Workspace({ type, data }) {
     closeFileForms();
   }
 
+  /**
+   * @param {string} fileName
+   * @function startRename
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function startRename(fileName) {
     if (fileName.toLowerCase() === entryFile.toLowerCase()) return;
     setAddingFile(false);
@@ -241,6 +336,11 @@ export default function Workspace({ type, data }) {
     setRenameDraft(fileName);
   }
 
+  /**
+   * @param {Event} event
+   * @function handleRenameSubmit
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function handleRenameSubmit(event) {
     event.preventDefault();
     if (!renamingFile) return;
@@ -252,6 +352,11 @@ export default function Workspace({ type, data }) {
     closeFileForms();
   }
 
+  /**
+   * Deletes the file awaiting confirmation.
+   * @function confirmDeleteFile
+   * @memberof module:components/CodeEditor/Workspace~
+   */
   function confirmDeleteFile() {
     if (!pendingDelete) return;
     const result = deleteFile(pendingDelete);
@@ -263,6 +368,7 @@ export default function Workspace({ type, data }) {
   }
 
   return (
+    <>
     <section
       className={workspaceClassName}
       aria-label="Program"
@@ -777,12 +883,25 @@ export default function Workspace({ type, data }) {
         )}
 
         <CodeMirror
+          ref={codeRef}
           key={editorKey}
           value={editorValue}
           height={`${canvasHeight}px`}
           extensions={editorExtensions}
+          basicSetup={editorBasicSetup}
           theme={editorTheme}
           editable={editorReady}
+          onCreateEditor={view => {
+            const { open, query } = finderRef.current;
+            if (query) view.dispatch({ effects: setSearchQuery.of(query) });
+            if (open) openSearchPanel(view);
+          }}
+          onUpdate={update => {
+            finderRef.current = {
+              open: searchPanelOpen(update.state),
+              query: getSearchQuery(update.state),
+            };
+          }}
           onChange={value => {
             if (isJsMode) {
               setEditedSource(value);
@@ -849,6 +968,8 @@ export default function Workspace({ type, data }) {
             viewerId={viewerId}
             {...liveCode}
             captureEnabled
+            onConsole={hasConsole ? handleConsole : undefined}
+            programCode={isJsMode ? editedSource : undefined}
             viewportWidth={canvasWidth}
             viewportHeight={canvasHeight}
             shaderBufferOptions={type === 'shader' ? shaderBufferOptions : undefined}
@@ -857,5 +978,7 @@ export default function Workspace({ type, data }) {
         </div>
       </section>
     </section>
+    {hasConsole && <ConsolePanel ref={consoleRef} lintSource={lintSource} onJump={jumpToProblem} onCommand={code => previewRef.current?.runCommand(code)} />}
+    </>
   );
 }

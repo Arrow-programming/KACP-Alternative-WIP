@@ -1,3 +1,7 @@
+/**
+ * The editor: file state, preview source and saving.
+ * @module components/CodeEditor/main
+ */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import buildJs, { getJsRenderer, setJsRenderer } from '../../lib/JSCodeBuilder';
@@ -22,6 +26,7 @@ import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { uploadDataUrl } from '../../lib/storage';
 import { getCanvasDimension } from '../../lib/canvasDimensions';
+import { getDocumentationSection } from '../../lib/documentationSections';
 
 // Components
 import Heading from './Heading';
@@ -31,6 +36,13 @@ import Workspace from './Workspace';
 // Save
 import saveProgram from './save-program';
 
+/**
+ * Converts older html/css/js code into one HTML page.
+ * @param {Object} code
+ * @returns {string}
+ * @function toSingleHtml
+ * @memberof module:components/CodeEditor/main~
+ */
 function toSingleHtml(code) {
   if (code?.format === 'single') return code?.source;
   return `<!doctype html>
@@ -50,6 +62,13 @@ function toSingleHtml(code) {
 </html>`;
 }
 
+/**
+ * Recovers the sketch from any saved format, including wrapped PJS pages. Falls back to the sample.
+ * @param {Object|string} code
+ * @returns {string}
+ * @function getJsSource
+ * @memberof module:components/CodeEditor/main~
+ */
 function getJsSource(code) {
   if (typeof code === "string") return code;
   if (code?.format === "pjs" && typeof code.source === "string") return code.source;
@@ -58,13 +77,19 @@ function getJsSource(code) {
     if (!scriptMatch) return code.source;
 
     const wrappedCode = scriptMatch[1].trim();
-    const pjsMatch = wrappedCode.match(/^const\s+Program\s*=\s*\(\)\s*=>\s*\{([\s\S]*)\};\s*try\s*\{\s*runPJS\(Program\);/);
+    const pjsMatch = wrappedCode.match(/^const\s+Program\s*=\s*\(\)\s*=>\s*\{([\s\S]*)\};\s*try\s*\{\s*runPJS\(Program(?:\)|,)/);
     if (pjsMatch) return pjsMatch[1].trim();
     return wrappedCode;
   }
   return sampleP5;
 }
 
+/**
+ * @param {Object} code
+ * @returns {boolean}
+ * @function isPjsCode
+ * @memberof module:components/CodeEditor/main~
+ */
 function isPjsCode(code) {
   if (code?.format === 'multifile') return false;
   return code?.format === 'pjs'
@@ -92,7 +117,12 @@ function draw() {
   text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
 }`;
 
-export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab }) {
+/**
+ * @param {Object} props Project, current user, dialog openers and documentation entry.
+ * @function CodeEditor
+ * @memberof module:components/CodeEditor/main~
+ */
+export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab, documentation, onDocumentationSectionChange }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const isShaderMode = project?.type === 'shader' || project?.code?.kind === 'shader';
@@ -127,6 +157,13 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const [shaderPaused, setShaderPaused] = useState(false);
 
   const jsRenderer = projectType === 'js' ? getJsRenderer(editedSource) : 'p5';
+  const documentationSection = getDocumentationSection(project, {
+    renderer: projectType === 'js' ? jsRenderer : undefined,
+    activeFileName,
+  });
+  useEffect(() => {
+    onDocumentationSectionChange?.(documentationSection);
+  }, [documentationSection, onDocumentationSectionChange]);
   const shaderFiles = useMemo(
     () => isShaderMode
       ? files.filter(file => file.name.toLowerCase().endsWith('.glsl')).map(file => file.name)
@@ -224,6 +261,12 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   useEffect(() => {
     if (projectType !== 'html') return undefined;
 
+    /**
+     * Follows links between HTML files clicked in the preview.
+     * @param {MessageEvent} event
+     * @function handlePreviewMessage
+     * @memberof module:components/CodeEditor/main~
+     */
     function handlePreviewMessage(event) {
       if (!previewRef.current?.isMessageFromPreview(event.source)) return;
       if (!event.data || event.data.type !== 'kacl:navigate-file') return;
@@ -240,16 +283,34 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     return () => window.removeEventListener('message', handlePreviewMessage);
   }, [files, projectType]);
 
+  /**
+   * Clears the save error and status messages.
+   * @function clearSaveNotices
+   * @memberof module:components/CodeEditor/main~
+   */
   function clearSaveNotices() {
     setSaveProjectError('');
     setSaveProjectStatus('');
   }
 
+  /**
+   * @param {string} fileName
+   * @param {string} content
+   * @function updateFileContent
+   * @memberof module:components/CodeEditor/main~
+   */
   function updateFileContent(fileName, content) {
     setFiles(current => current.map(file => (file.name === fileName ? { ...file, content } : file)));
     clearSaveNotices();
   }
 
+  /**
+   * Adds a file. Shader projects accept only .glsl.
+   * @param {string} rawName
+   * @returns {Object} `ok` with `name` or `error`.
+   * @function addFile
+   * @memberof module:components/CodeEditor/main~
+   */
   function addFile(rawName) {
     if (isShaderMode && !/\.glsl$/i.test(rawName.trim())) {
       return { ok: false, error: 'Shader passes must use the .glsl file extension.' };
@@ -275,6 +336,14 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     return { ok: true, name: newFile.name };
   }
 
+  /**
+   * Renames a file. The entry file cannot be renamed.
+   * @param {string} oldName
+   * @param {string} rawNewName
+   * @returns {Object} `ok` with `name` or `error`.
+   * @function renameFile
+   * @memberof module:components/CodeEditor/main~
+   */
   function renameFile(oldName, rawNewName) {
 
     //Check this before any possible ok returns.  Note to Bearkirb: If statement forest could be trimmed later.
@@ -316,6 +385,13 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     return { ok: true, name: normalized.name };
   }
 
+  /**
+   * Deletes a file. The entry file cannot be deleted.
+   * @param {string} fileName
+   * @returns {Object} `ok`, and `error` on failure.
+   * @function deleteFile
+   * @memberof module:components/CodeEditor/main~
+   */
   function deleteFile(fileName) {
     if (fileName.toLowerCase() === entryFile.toLowerCase()) {
       return { ok: false, error: `The entry file "${entryFile}" cannot be deleted.` };
@@ -337,6 +413,11 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     return { ok: true };
   }
 
+  /**
+   * @param {'p5'|'pjs'} nextRenderer
+   * @function changeJsRenderer
+   * @memberof module:components/CodeEditor/main~
+   */
   function changeJsRenderer(nextRenderer) {
     if (projectType !== 'js') return;
     const normalized = nextRenderer === 'pjs' ? 'pjs' : 'p5';
@@ -345,10 +426,21 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     clearSaveNotices();
   }
 
+  /**
+   * Reloads the preview.
+   * @function restartProgram
+   * @memberof module:components/CodeEditor/main~
+   */
   function restartProgram() {
     setPreviewVersion(version => version + 1);
   }
 
+  /**
+   * @param {boolean} [spinoff] Save as a copy.
+   * @returns {Promise<void>}
+   * @function save
+   * @memberof module:components/CodeEditor/main~
+   */
   function save(spinoff = false) {
     return saveProgram({
       session, project, supabase,
@@ -367,7 +459,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   return (
     <div>
-      <Heading project={project} />
+      <Heading project={project} documentation={documentation} />
       <Workspace
         type={projectType}
         data={{
@@ -413,7 +505,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       />
       <ActionBar
         data={{
-          currentUserId, project, openSettings, openHelpRequests, openCollab, savingProject, save, editorReady, restartProgram,
+          currentUserId, project, openSettings, openHelpRequests, openCollab, savingProject, save, editorReady, restartProgram, documentation,
         }}
       />
       {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}

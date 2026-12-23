@@ -1,3 +1,7 @@
+/**
+ * Entry point: renders the app.
+ * @module main
+ */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import useUnsavedWarning from './lib/useUnsavedWarning';

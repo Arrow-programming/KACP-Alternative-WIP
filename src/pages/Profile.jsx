@@ -1,6 +1,11 @@
+/**
+ * Older profile page. Not currently imported anywhere; routes use profile/main.
+ * @module pages/Profile
+ */
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
+import ProfileSkeleton from '../components/ProfileSkeleton';
 import RoleBadges from '../components/RoleBadges'
 import FlagForm from '../components/FlagForm'
 import { useAuth } from '../lib/AuthContext'
@@ -8,12 +13,23 @@ import { supabase } from '../lib/supabase'
 import pencil from '../assets/pencil.png';
 import FlagIcon from '@mui/icons-material/Flag';
 
+/**
+ * Subscriber count.
+ * @param {Object} props
+ * @function SubscriberIcon
+ * @memberof module:pages/Profile~
+ */
 function SubscriberIcon({isOwnProfile, subscribers}) {
   return (<div className='profile-subscribers'>
     <span className='material-symbols-outlined'>group</span>
     <span className='subscribers-count'>{subscribers}</span>
   </div>)
 }
+/**
+ * @param {Object} props
+ * @function SubscribeButton
+ * @memberof module:pages/Profile~
+ */
 function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscribe }) {
   const [isHovered, setIsHovered] = useState(false);
   const disabled = subscribed;
@@ -32,6 +48,11 @@ function SubscribeButton({ isOwnProfile, subscribed, subscribers, handleSubscrib
   );
 }
 
+/**
+ * Profile page.
+ * @function Profile
+ * @memberof module:pages/Profile~
+ */
 export default function Profile() {
   const { id } = useParams()
   const { session } = useAuth()
@@ -51,6 +72,11 @@ export default function Profile() {
   const [flagFormOpen, setFlagFormOpen] = useState(false);
 
 
+  /**
+   * Subscribes the viewer to this profile.
+   * @function handleSubscribe
+   * @memberof module:pages/Profile~
+   */
   async function handleSubscribe () {
     if (!session) {
       alert('You must be logged in to subscribe.')
@@ -82,6 +108,11 @@ export default function Profile() {
   useEffect(() => {
     let active = true;
 
+    /**
+     * Loads the profile and its projects.
+     * @function loadProfile
+     * @memberof module:pages/Profile~
+     */
     async function loadProfile() {
       try {
         if (!id) {
@@ -228,7 +259,7 @@ export default function Profile() {
   }, [id, session]);
 
   if (loading || loadedId !== id) {
-    return <main className="profile-page"><p className="state-message">Loading profile…</p></main>;
+    return <ProfileSkeleton />;
   }
   if (error || !profile) {
     return (
