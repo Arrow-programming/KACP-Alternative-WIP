@@ -158,5 +158,6 @@ export function filterProcessingCategories(search) {
 
 export function processingExampleSource(item) {
   const background = item.id === 'background' ? '' : 'background(240, 248, 245);\n';
-  return `///renderer:pjs\n${background}${item.example}\n`;
+  const textFill = /\btext\s*\(/.test(item.example) ? 'fill(30, 60, 45);\n' : '';
+  return `///renderer:pjs\n${background}${textFill}${item.example}\n`;
 }

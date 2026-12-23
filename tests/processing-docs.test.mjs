@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
-import { Script } from 'node:vm';
+import { Script, runInNewContext } from 'node:vm';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -82,6 +82,35 @@ test('examples distinguish held-state booleans from event callbacks', () => {
   assert.match(processingExampleSource(findProcessingEntry('mouseIsPressed')), /fill\(mouseIsPressed/);
   assert.match(processingExampleSource(findProcessingEntry('keyIsPressed')), /text\(keyIsPressed/);
   assert.equal(findProcessingEntry('Program.assertEqual'), undefined);
+});
+
+test('text examples use a readable fill without adding decorative setup to other examples', () => {
+  for (const item of processingEntries) {
+    const source = processingExampleSource(item);
+    if (/\btext\s*\(/.test(item.example)) {
+      assert.ok(source.includes('fill(30, 60, 45);'), `${item.id}: text has a dark fill`);
+      assert.ok(source.indexOf('fill(30, 60, 45);') < source.indexOf(item.example));
+    } else {
+      assert.ok(!source.includes('fill(30, 60, 45);'), `${item.id}: no unrelated text setup`);
+    }
+  }
+
+  for (const id of ['text', 'textFont', 'textSize']) {
+    let currentFill = [255, 255, 255];
+    let drawn = 0;
+    runInNewContext(processingExampleSource(findProcessingEntry(id)), {
+      background() {},
+      fill(...rgb) { currentFill = rgb; },
+      textSize() {},
+      textFont() {},
+      createFont() { return {}; },
+      text() {
+        assert.deepEqual(currentFill, [30, 60, 45], `${id}: text draws with a readable fill`);
+        drawn++;
+      },
+    });
+    assert.ok(drawn > 0);
+  }
 });
 
 test('examples omit decorative setup and background has no duplicate clearing call', () => {
