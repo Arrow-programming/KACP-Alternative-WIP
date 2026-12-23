@@ -6,7 +6,7 @@
 
 .contest-description {
   width: 100%;
-  min-height: 120px;
+  min-height: 110px;
   resize: vertical;
   grid-column: 1 / -1;
 }
@@ -19,11 +19,40 @@
   border-top: 1px solid var(--border);
 }
 
+.contest-create-actions button {
+  margin-top: 0;
+}
+
+.contest-create-form {
+  overflow: visible;
+}
+
+.contest-create-form .advanced-filter-grid {
+  grid-template-columns: minmax(260px, 2fr) minmax(150px, 1fr) minmax(150px, 1fr);
+  border-top: 0;
+  background: var(--surface);
+}
+
+.contest-text-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding: 16px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-hover);
+}
+
+.contest-text-fields textarea {
+  min-height: 112px;
+  padding-top: 10px;
+  line-height: 1.5;
+}
+
 .contest-pick-project {
   display: grid;
   gap: 12px;
   padding: 16px;
-  border-bottom: 1px solid var(--border);
+  border-top: 1px solid var(--border);
 }
 
 .contest-pick-project > label {
@@ -34,7 +63,7 @@
 
 .contest-project-options {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
   gap: 10px;
 }
 
@@ -83,7 +112,12 @@
 }
 
 .contest-description {
-  min-height: 120px;
+  min-height: 110px;
   resize: vertical;
   grid-column: 1 / -1;
+}
+
+.contest-message {
+    padding: 5px 10px;
+    font-size: 13px;
 }

@@ -16,6 +16,8 @@ export default function CreateContest() {
   const [loadingProjects, setLoadingProjects] = useState(true)
   const [projectsError, setProjectsError] = useState('')
   const [error, setError] = useState('')
+  const [rules, setRules] = useState('')
+  const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -44,10 +46,12 @@ export default function CreateContest() {
     return () => { active = false }
   }, [session?.user.id])
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
+    if (submitting) return
     const cleanTitle = title.trim()
     const cleanDescription = description.trim()
+    const cleanRules = rules.trim()
     const selectedProject = projects.find(project => project.id === selectedProjectId)
 
     if (!cleanTitle) {
@@ -66,33 +70,37 @@ export default function CreateContest() {
       setError('The end date cannot be before the start date.')
       return
     }
+    if (!session?.user.id) {
+      setError('Sign in to create a contest.')
+      return
+    }
 
-    let saved = []
-    
-
-    const contest = {
+    setError('')
+    setSubmitting(true)
+    const { error: insertError } = await supabase.from('contests').insert({
       id: crypto.randomUUID(),
       title: cleanTitle,
       description: cleanDescription,
-      startDate,
-      endDate,
+      rules: cleanRules || null,
+      project_id: selectedProject.id,
+      start_date: startDate ? `${startDate}T00:00:00.000Z` : null,
+      end_date: endDate ? `${endDate}T23:59:59.999Z` : null,
       status: 'Open',
-      homepageProject: {
-        id: selectedProject.id,
-        title: selectedProject.title,
-      },
-    }
+      official: false,
+    })
 
-   
+    setSubmitting(false)
+    if (insertError) {
+      setError(insertError.message)
+      return
+    }
     navigate('/contests')
   }
 
   const filteredProjects = projects.filter(project =>
     project.title?.toLowerCase().includes(search.trim().toLowerCase())
   )
-  const visibleProjects = search.trim()
-    ? filteredProjects
-    : filteredProjects.slice(0, 8)
+  const visibleProjects = search.trim() ? filteredProjects : filteredProjects.slice(0, 9)
 
   return (
     <main className="home-page">
@@ -102,7 +110,64 @@ export default function CreateContest() {
             <h1>Create contest</h1>
           </div>
 
-          <form className="program-search-panel" onSubmit={handleSubmit}>
+          <form className="program-search-panel contest-create-form" onSubmit={handleSubmit}>
+            <div className="advanced-filter-grid">
+              <label className="program-filter-field contest-title-field">
+                <span>Title</span>
+                <input
+                  className="range-element"
+                  type="text"
+                  value={title}
+                  onChange={event => setTitle(event.target.value)}
+                  placeholder="Contest title"
+                  maxLength={100}
+                />
+              </label>
+              <label className="program-filter-field contest-date-field">
+                <span>Start date</span>
+                <input
+                  className="range-element"
+                  type="date"
+                  value={startDate}
+                  onChange={event => setStartDate(event.target.value)}
+                />
+              </label>
+              <label className="program-filter-field contest-date-field">
+                <span>End date</span>
+                <input
+                  className="range-element"
+                  type="date"
+                  value={endDate}
+                  onChange={event => setEndDate(event.target.value)}
+                />
+              </label>
+            </div>
+
+            <div className="contest-text-fields">
+              <label className="program-filter-field">
+                <span>Quick description</span>
+                <textarea
+                  className="range-element contest-description"
+                  value={description}
+                  onChange={event => setDescription(event.target.value)}
+                  placeholder="Describe the challenge in a few sentences"
+                  maxLength={200}
+                  rows="4"
+                />
+              </label>
+
+              <label className="program-filter-field">
+                <span>Rules</span>
+                <textarea
+                  className="range-element contest-description"
+                  value={rules}
+                  onChange={event => setRules(event.target.value)}
+                  placeholder="Describe the rules"
+                  rows="4"
+                />
+              </label>
+            </div>
+
             <div className="contest-pick-project">
               <label htmlFor="contest-program-search">Homepage project</label>
               <div className="program-search-input">
@@ -128,7 +193,6 @@ export default function CreateContest() {
               {!loadingProjects && !projectsError && visibleProjects.length > 0 && (
                 <>
                   <div className="contest-project-options" role="radiogroup" aria-label="Homepage project">
-                    
                     {visibleProjects.map(project => (
                       <label
                         className={`contest-project-option${selectedProjectId === project.id ? ' is-selected' : ''}`}
@@ -149,64 +213,21 @@ export default function CreateContest() {
                         </span>
                       </label>
                     ))}
-                    
                   </div>
-                    {!search.trim() && projects.length > 8 && (
-                      <p className="state-message">Showing 800 most recent projects. Search to find older projects.</p>
-                    )}
+                  {!search.trim() && projects.length > 9 && (
+                    <p className="state-message contest-message">Showing 9 most recent projects. Search to find older projects.</p>
+                  )}
                 </>
               )}
-            </div>
-
-            <div className="advanced-filter-grid">
-              <label className="program-filter-field">
-                <span>Title</span>
-                <input
-                  className="range-element"
-                  type="text"
-                  value={title}
-                  onChange={event => setTitle(event.target.value)}
-                  placeholder="Contest title"
-                />
-              </label>
-
-              <label className="program-filter-field">
-                <span>Description</span>
-                <textarea
-                  className="range-element contest-description"
-                  value={description}
-                  onChange={event => setDescription(event.target.value)}
-                  placeholder="Describe the challenge"
-                  rows="5"
-                />
-              </label>
-
-              <label className="program-filter-field">
-                <span>Start date</span>
-                <input
-                  className="range-element"
-                  type="date"
-                  value={startDate}
-                  onChange={event => setStartDate(event.target.value)}
-                />
-              </label>
-
-              <label className="program-filter-field">
-                <span>End date</span>
-                <input
-                  className="range-element"
-                  type="date"
-                  value={endDate}
-                  onChange={event => setEndDate(event.target.value)}
-                />
-              </label>
             </div>
 
             {error && <p className="state-message state-error" role="alert">{error}</p>}
 
             <div className="project-controls contest-create-actions">
               <Link className="button-secondary" to="/contests">Cancel</Link>
-              <button className="button-primary" type="submit">Create contest</button>
+              <button className="button-primary" type="submit" disabled={submitting}>
+                {submitting ? 'Creating...' : 'Create contest'}
+              </button>
             </div>
           </form>
         </div>

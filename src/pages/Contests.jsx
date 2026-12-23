@@ -1,19 +1,32 @@
 import { Link } from 'react-router-dom'
 import { useEffect, useState } from 'react'
-
-const contests = [
-  {
-    id: 'community-challenge',
-    title: 'Community Challenge',
-    status: 'Open',
-    description: 'Build a creative program for the community to explore and vote on.',
-  },
-]
+import { supabase } from '../lib/supabase'
 
 export default function Contests() {
   const [contests, setContests] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
 
-  
+  useEffect(() => {
+    let active = true
+    supabase
+      .from('contests')
+      .select('id,title,status,description,project_id,created_at,projects(id,title,thumbnail:code->>thumbnail)')
+      .order('created_at', { ascending: false })
+      .then(({ data, error: loadError }) => {
+        if (!active) return
+        setLoading(false)
+        if (loadError) {
+          setError(loadError.message)
+          setContests([])
+          return
+        }
+        setContests(data ?? [])
+      })
+
+    return () => { active = false }
+  }, [])
+
   return (
     <main className="home-page">
       <section className="project-list-section">
@@ -34,11 +47,19 @@ export default function Contests() {
           </Link>
         </div>
 
+        {loading && <p className="state-message">Loading contests...</p>}
+        {error && <p className="state-message state-error" role="alert">{error}</p>}
+        {!loading && !error && contests.length === 0 && (
+          <p className="state-message">No contests have been created yet.</p>
+        )}
+
         <div className="project-grid" aria-label="Contests">
           {contests.map(contest => (
             <article className="project-card" key={contest.id}>
               <span className="project-card-tag">{contest.status}</span>
-              <div className="project-card-preview" aria-hidden="true" />
+              {contest.projects?.thumbnail
+                ? <img className="project-card-preview" src={contest.projects.thumbnail} alt="" />
+                : <div className="project-card-preview" aria-hidden="true" />}
               <div className="project-card-details">
                 <div className="project-card-title-row">
                   <h2>{contest.title}</h2>
