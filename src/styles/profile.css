@@ -48,6 +48,10 @@
   margin-top: 1em;
 }
 
+.profile-subscribing .button-secondary {
+  text-decoration: none;
+}
+
 .profile-subscribers {
   display: flex;
   flex-direction: row;

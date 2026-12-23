@@ -1,5 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { consoleBridgeScript } from '../lib/consoleBridge';
+import { previewLoadingScript } from '../lib/previewLoading';
+import CloverLoading from './CloverLoading';
 
 const CONSOLE_LEVELS = ['log', 'info', 'warn', 'error', 'debug', 'input', 'result', 'repl-error'];
 const MAX_THUMBNAIL_LENGTH = 300_000;
@@ -246,14 +248,42 @@ window.addEventListener('message', async event => {
 })();
 </script>`;
   const hasConsole = Boolean(onConsole);
+  const loadingIdentity = useMemo(() => ({
+    channel: `${Date.now()}-${Math.random()}`,
+    source, html, css, js, format, projectId, viewerId,
+  }), [source, html, css, js, format, projectId, viewerId]);
+  const loadingChannel = loadingIdentity.channel;
   const baseScripts = captureEnabled ? `${storageScript}${keepWebglScript}${captureScript}` : storageScript;
   // First in <head>, so it also catches syntax errors in the program.
-  const headScripts = hasConsole ? `${consoleBridgeScript}${baseScripts}` : baseScripts;
+  const headScripts = `${previewLoadingScript(loadingChannel)}${hasConsole ? consoleBridgeScript : ''}${baseScripts}`;
 
   const isSingleFile = format === 'single';
   const doc = isSingleFile ? addToHead(source, headScripts) : `<!doctype html><html><head>${headScripts}<style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`;
   const [previewDoc, setPreviewDoc] = useState(doc);
+  const [previewStatus, setPreviewStatus] = useState(null);
+  const previewPending = previewStatus?.doc !== previewDoc;
+
+  useEffect(() => {
+    let settled = false;
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      setPreviewStatus({ doc: previewDoc, error });
+    };
+    const onReady = event => {
+      if (event.source !== previewFrameRef.current?.contentWindow) return;
+      if (event.data?.type !== 'clover:preview-ready' || event.data.channel !== loadingChannel) return;
+      finish(event.data.error ? 'The program could not start. Check the console or restart the preview.' : null);
+    };
+    const timeout = window.setTimeout(() => finish('This program is taking a while to load. Try restarting the preview.'), 20000);
+    window.addEventListener('message', onReady);
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener('message', onReady);
+    };
+  }, [previewDoc, loadingChannel]);
 
   useEffect(() => {
     if (!onConsole) return undefined;
@@ -427,6 +457,10 @@ window.addEventListener('message', async event => {
   }), [captureEnabled, captureScript, css, html, isSingleFile, js, previewDoc, source, storageScript, viewportHeight, viewportWidth]);
 
   return (
+    <div className="sandbox-preview" aria-busy={previewPending} style={{
+      width: scaleCanvasToFit ? '100%' : viewportWidth,
+      height: scaleCanvasToFit ? '100%' : viewportHeight,
+    }}>
     <iframe
       ref={previewFrameRef}
       title="Project preview"
@@ -439,6 +473,13 @@ window.addEventListener('message', async event => {
         background: '#fff',
       }}
     />
+    {previewPending && <div className="preview-loading"><CloverLoading compact label="Loading preview…" /></div>}
+    {!previewPending && previewStatus.error && <div className="preview-loading preview-loading-error" role="alert">
+      <p>{previewStatus.error}</p>
+      <button className="button-secondary" type="button"
+        onClick={() => setPreviewStatus({ doc: previewDoc, error: null })}>Show preview</button>
+    </div>}
+    </div>
   );
 });
 

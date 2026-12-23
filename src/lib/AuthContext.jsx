@@ -20,9 +20,18 @@ export function AuthProvider({ children }) {
     };
 
     useEffect(() => {
-        supabase.auth.getSession().then(({ data }) => { setSession(data.session); setLoading(false); });
-        const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
-        return () => sub.subscription.unsubscribe();
+        let active = true;
+        supabase.auth.getSession()
+            .then(({ data }) => { if (active) setSession(data.session); })
+            .catch(() => { if (active) setSession(null); })
+            .finally(() => { if (active) setLoading(false); });
+        const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+            if (active) {
+                setSession(s);
+                setLoading(false);
+            }
+        });
+        return () => { active = false; sub.subscription.unsubscribe(); };
     }, []);
 
     return <Ctx.Provider value={{ session, loading, profileRevision, refreshProfile, refreshSession }}>{children}</Ctx.Provider>;

@@ -8,6 +8,7 @@ import RoleBadges from '../../components/RoleBadges'
 import SubscribeButton from './buttons/SubscribeButton'
 import FlagForm from '../../components/FlagForm'
 import FlagIcon from '@mui/icons-material/Flag';
+import '../../styles/profile-skeleton.css';
 
 function SubscriberIcon({ subscribers }) {
 	return (
@@ -30,6 +31,7 @@ export default function ProfileHero ({ data }) {
 		subscribed,
 		subscribeToProfile,
 	} = data;
+	const subscriptionLoading = profile.loadedSections && !profile.loadedSections.subscription;
 
 	return (
 		<section className="profile-hero">
@@ -44,9 +46,16 @@ export default function ProfileHero ({ data }) {
 				{profile.bio && <p className="profile-bio">{profile.bio}</p>}
 
 				<div className="profile-subscribing">
-					<SubscriberIcon isOwnProfile={isOwnProfile} subscribers={subscribers} />
-					<SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={subscribeToProfile} />
-					{isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
+					{subscriptionLoading ? (
+						<div className="profile-subscription-skeleton profile-skeleton" role="status" aria-label="Loading subscriptions">
+							<div className="profile-skeleton-stat loading" aria-hidden="true" />
+							<div className="profile-skeleton-subscriptions loading" aria-hidden="true" />
+						</div>
+					) : <>
+						<SubscriberIcon subscribers={subscribers} />
+						<SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={subscribeToProfile} />
+						{isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
+					</>}
 					{session?.user.id !== profile.id &&
 						<button className='report-user' onClick={() => setFlagFormOpen(true)}><FlagIcon /> Report User</button>
 					}

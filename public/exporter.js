@@ -930,6 +930,7 @@ SOFTWARE.
 				console.log("---Processing sketch sucessfully loaded---");
 			}
 		}).call(__processing);`}
+		window.__cloverPreviewReady?.();
 				`;
 		script.type = "text/javascript";
 		document.body.appendChild(script);

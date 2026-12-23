@@ -29,14 +29,14 @@ export async function contentRequest(path, { method = 'GET', body, session, sign
 
 export const contentId = value => encodeURIComponent(value);
 
-export async function withCurrentVoteCounts(projects) {
+export async function withCurrentVoteCounts(projects, { signal } = {}) {
   const ids = [...new Set(projects.filter(project => project.is_published !== false)
     .map(project => project.id))];
   if (ids.length === 0) return projects;
   const additions = {};
   for (let start = 0; start < ids.length; start += 100) {
     const batch = ids.slice(start, start + 100);
-    const result = await contentRequest(`/api/v2/projects/vote-additions?ids=${batch.join(',')}`);
+    const result = await contentRequest(`/api/v2/projects/vote-additions?ids=${batch.join(',')}`, { signal });
     Object.assign(additions, result.additions);
   }
   return projects.map(project => ({ ...project,
@@ -52,13 +52,13 @@ export async function allUnreadCount(userId, session) {
   );
 }
 
-export async function contentPages(path, session) {
+export async function contentPages(path, session, { signal } = {}) {
   const items = [];
   let cursor = null;
   do {
     const join = path.includes('?') ? '&' : '?';
     const page = await contentRequest(`${path}${join}limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`,
-      { session });
+      { session, signal });
     items.push(...page.items);
     cursor = page.nextCursor;
   } while (cursor);

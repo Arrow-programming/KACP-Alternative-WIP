@@ -92,6 +92,65 @@ test('profile remains readable while V2 profile lookups are unavailable', async 
   assert.equal(result.subscribed, null);
 });
 
+test('profile header and cards are published while optional API requests are still pending', async () => {
+  const profileId = '33333333-3333-4333-8333-333333333333';
+  const profile = { id: profileId, username: 'Creator', bio: 'Existing bio' };
+  const project = { id: 'published', is_published: true, vote_count: 3 };
+  const started = [];
+  const snapshots = [];
+  const supabase = {
+    from(table) {
+      started.push(table);
+      const query = {
+        select() { return this; }, eq() { return this; }, order() { return this; }, range() { return this; },
+        maybeSingle: async () => ({ data: profile }),
+        then(resolve) { return Promise.resolve({ data: table === 'projects' ? [project] : [] }).then(resolve); },
+      };
+      return query;
+    },
+  };
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const result = await withFetch(async () => {
+    await waiting;
+    return { ok: true, status: 200, json: async () => ({ additions: {}, subscriberCount: 10, viewerSubscribed: false, hasContent: false }) };
+  }, async () => {
+    const pending = loadProfile(profileId, null, supabase, { onUpdate: data => snapshots.push(data) });
+    await new Promise(resolve => setImmediate(resolve));
+    try {
+      assert.equal(snapshots[0].username, 'Creator');
+      assert.ok(started.includes('profile_posts'));
+      assert.ok(started.includes('projects'));
+      assert.ok(!started.includes('project_contributors'), 'hidden owner-only tabs do not fetch for visitors');
+      assert.ok(snapshots.some(data => data.loadedSections.projects && data.projectData.length === 1));
+    } finally {
+      release();
+    }
+    return pending;
+  });
+  assert.equal(result.subscribers, 10);
+  assert.equal(result.projectData.length, 1);
+});
+
+test('a stalled optional API request cannot keep profile sections loading indefinitely', async () => {
+  const profileId = '33333333-3333-4333-8333-333333333333';
+  const supabase = {
+    from() {
+      return {
+        select() { return this; }, eq() { return this; }, order() { return this; }, range() { return this; },
+        maybeSingle: async () => ({ data: { id: profileId, username: 'Creator' } }),
+        then(resolve) { return Promise.resolve({ data: [] }).then(resolve); },
+      };
+    },
+  };
+  const result = await withFetch(() => new Promise(() => {}), () =>
+    loadProfile(profileId, null, supabase, { timeoutMs: 15 }));
+  assert.equal(result.username, 'Creator');
+  assert.equal(result.loadedSections.projects, true);
+  assert.equal(result.loadedSections.content, true);
+  assert.equal(result.loadedSections.subscription, true);
+});
+
 function setup(project, insertError = null) {
   const insertResult = { id: '11111111-1111-4111-8111-111111111111' };
   const calls = [];

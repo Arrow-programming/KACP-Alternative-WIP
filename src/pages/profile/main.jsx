@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom';
 import { useAuth } from '../../lib/AuthContext'
 import { supabase } from '../../lib/supabase'
 import handleSubscribe from './subscribe';
 
 import ProfileHero from './ProfileHero';
+import ProfileSkeleton from '../../components/ProfileSkeleton';
+import ProfileProjectsSkeleton from '../../components/ProfileProjectsSkeleton';
 import ProfileProjects from './ProfileProjects';
 import ProfileTabs from './ProfileTabs';
 import ProfileUpdates from './ProfileUpdates';
@@ -14,7 +16,8 @@ import loadProfile from '../../lib/load-profile.ts';
 
 export default function Profile() {
   const { id } = useParams()
-  const { session } = useAuth()
+  const { session, loading: authLoading, profileRevision } = useAuth()
+  const sessionRef = useRef(session);
   const [profile, setProfile] = useState(null)
   const [projects, setProjects] = useState([])
   const [loading, setLoading] = useState(true)
@@ -28,16 +31,25 @@ export default function Profile() {
   const setProjectTab = tab => setTabState({ id, tab })
   const [starredProjects, setStarredProjects] = useState([])
   const [contributingProjects, setContributingProjects] = useState([])
+  const loadKey = `${id}:${session?.user.id ?? 'guest'}`;
+  const section = ['published', 'unpublished', 'all'].includes(projectTab) ? 'projects' : projectTab;
+  const projectsReady = profile?.loadedSections?.[section];
 
   useEffect(() => {
-    let active = true;
+    sessionRef.current = session;
+  }, [session]);
 
-    loadProfile(id, session, supabase).then(profileData => {
+  useEffect(() => {
+    if (authLoading) return;
+    let active = true;
+    const controller = new AbortController();
+
+    const update = profileData => {
 
       if (!active) return;
       
       setLoading(false);
-      setLoadedId(id);
+      setLoadedId(loadKey);
       setError('');
       setProfile(profileData);
       setProjects(profileData.projectData ?? []);
@@ -46,23 +58,25 @@ export default function Profile() {
       setStarredProjects(profileData.favoriteProjects ?? []);
       setContributingProjects(profileData.contributingProjects ?? []);
 
-    }).catch(e => {
+    };
+
+    loadProfile(id, sessionRef.current, supabase, { onUpdate: update, signal: controller.signal }).then(update).catch(e => {
 
       if (!active) return;
 
       setError(Array.isArray(e?.errors) ? e.errors.join(' ') : e instanceof Error ? e.message : 'Could not load profile.');
       setLoading(false);
-      setLoadedId(id);
+      setLoadedId(loadKey);
     })
 
-    return () => { active = false; };
-  }, [id, session]);
+    return () => { active = false; controller.abort(); };
+  }, [id, authLoading, loadKey, profileRevision]);
 
 
   const subscribeToProfile = () => handleSubscribe(session, profile, supabase, setSubscribers, setSubscribed);
 
-  if (loading || loadedId !== id) {
-    return <main className="profile-page"><p className="state-message">Loading profile…</p></main>;
+  if (authLoading || loading || loadedId !== loadKey) {
+    return <ProfileSkeleton />;
   }
   if (error || !profile) {
     return (
@@ -105,13 +119,13 @@ export default function Profile() {
           }}
         />
 
-        <ProfileUpdates
+        {profile.loadedSections?.posts && <ProfileUpdates
           key={profile.id}
           profile={profile}
           initialPosts={profile.profilePosts}
           initialHasMore={profile.profilePostsHasMore}
           isOwnProfile={isOwnProfile}
-        />
+        />}
 
         <section className="profile-projects">
           <div className="section-heading">
@@ -134,7 +148,9 @@ export default function Profile() {
 
           )}
 
-          <ProfileProjects
+          {!projectsReady ? <ProfileProjectsSkeleton /> : profile.loadErrors?.[section] && visibleProjects.length === 0 ? (
+            <p className="state-message state-error" role="alert">{profile.loadErrors[section]}</p>
+          ) : <ProfileProjects
             data={{
               visibleProjects,
               emptyProjectMessage,
@@ -142,7 +158,7 @@ export default function Profile() {
               profile,
               subscribeToProfile,
             }}
-          />
+          />}
 
         </section>
 

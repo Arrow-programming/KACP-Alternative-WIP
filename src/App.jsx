@@ -15,7 +15,8 @@ import Project from './pages/Project';
 import Profile from './pages/profile/main';
 import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
-import NotFound from './pages/NotFound';
+import RouteFallback from './components/RouteFallback';
+import CloverLoading from './components/CloverLoading';
 import ModCenter from './pages/ModCenter'
 import Documentation from './pages/Documentation';
 import DarkModeBtn from './components/DarkModeButton';
@@ -425,7 +426,7 @@ function AppContent() {
           <Route path="/docs" element={<Documentation />} />
           <Route path="/docs/:sectionId" element={<Documentation />} />
           <Route path="/docs/:sectionId/:entryId" element={<Documentation />} />
-          <Route path="*" element={<NotFound />} />
+          <Route path="*" element={<RouteFallback loading={authLoading} />} />
         </Routes>
       </div>
       {isNotificationsOpen && (
@@ -443,7 +444,7 @@ const router = createHashRouter([{ path: '*', element: <AppContent /> }]);
 export default function App() {
   return (
     <AuthProvider>
-      <RouterProvider router={router} />
+      <RouterProvider router={router} fallbackElement={<CloverLoading label="Loading Clover…" />} />
     </AuthProvider>
   );
 }
