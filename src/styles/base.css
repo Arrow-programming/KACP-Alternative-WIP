@@ -81,59 +81,6 @@ Don't add new ones if you can't help it
   --reverse-ink: var(--dark-reverse-ink);
 }
 
-:root:has(.auth-page) {
-  color: #092328;
-  background: #f4f8f5;
-  --bg: #f4f8f5;
-  --ink: #092328;
-  --reverse-ink: #e7f0ec;
-  --muted: #58716c;
-  --primary: #2a835f;
-  --primary-hover: #12544f;
-  --mint: #8bbb92;
-  --mint2: #bfe1c4;
-  --mint-change: #8bbb92;
-  --border: #dce8e0;
-  --surface: #fff;
-  --surface-hover: #eef5f0;
-  --tab-idle-bg: rgba(9, 35, 40, .05);
-  --shadow: rgba(34, 57, 91, .11);
-  --dark-bg: #0e1714;
-  --dark-surface: #17231f;
-  --dark-surface-hover: #1d2c27;
-  --dark-surface-code: #111b18;
-  --dark-border: #2c4038;
-  --dark-shadow: rgba(0, 0, 0, .3);
-  --dark-ink: #e7f0ec;
-  --dark-muted: #a6b7b0;
-  --dark-subtle: #7e928a;
-  --dark-primary: #63c48a;
-  --dark-primary-hover: #7ed69f;
-  --dark-primary-text: #0b1a14;
-  --dark-mint-glow: rgba(139, 187, 146, .14);
-  --dark-reverse-ink: #092328;
-  --dark-link: #79a8ff;
-  --dark-warning: #e6b45c;
-  --dark-success: #63c48a;
-}
-
-:root.dark:has(.auth-page) {
-  color: var(--dark-ink);
-  background: var(--dark-bg);
-  --bg: var(--dark-bg);
-  --surface: var(--dark-surface);
-  --border: var(--dark-border);
-  --ink: var(--dark-ink);
-  --muted: var(--dark-muted);
-  --primary: var(--dark-primary);
-  --primary-hover: var(--dark-primary-hover);
-  --surface-hover: var(--dark-surface-hover);
-  --tab-idle-bg: rgba(255, 255, 255, .04);
-  --mint2: #12544f;
-  --mint-change: #0b3330;
-  --reverse-ink: var(--dark-reverse-ink);
-}
-
 * {
   box-sizing: border-box;
 }
