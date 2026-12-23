@@ -14,6 +14,7 @@ import Project from './pages/Project';
 import Profile from './pages/profile/main';
 import EditProfile from './pages/EditProfile';
 import Notifications from './pages/Notifications';
+import NotFound from './pages/NotFound';
 import ModCenter from './pages/ModCenter'
 import DarkModeBtn from './components/DarkModeButton';
 import HamburgerMenu from './components/HamburgerMenu';
@@ -405,6 +406,8 @@ function AppContent() {
           <Route path="/profile/:id" element={<Profile />} />
           <Route path="/subscriptions/:id" element={<Subscriptions />} />
           <Route path="/mod-center" element={<ModCenter />} />
+          <Route path="*" element={<NotFound />} />
+
         </Routes>
       </div>
       {isNotificationsOpen && (
