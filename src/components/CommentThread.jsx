@@ -37,9 +37,6 @@ export default function CommentThread({
   isModerator,
   currentUserId,
   deletingCommentId,
-  editingCommentId,
-  editingCommentText,
-  submittingEdit,
   pendingPinId,
   canPin,
   replyToId,
@@ -77,11 +74,7 @@ export default function CommentThread({
           onEdit,
           showEdit: comment.author_id === currentUserId,
           onEditSubmit,
-          onEditTextChange,
-          onEditCancel,
-          submittingEdit,
-          editingCommentId,
-          editingCommentText
+          onEditCancel
         }}
         delete={{
           onDelete,
@@ -114,9 +107,6 @@ export default function CommentThread({
               isModerator={isModerator}
               currentUserId={currentUserId}
               deletingCommentId={deletingCommentId}
-              editingCommentId={editingCommentId}
-              editingCommentText={editingCommentText}
-              submittingEdit={submittingEdit}
               pendingPinId={pendingPinId}
               canPin={canPin}
               replyToId={replyToId}

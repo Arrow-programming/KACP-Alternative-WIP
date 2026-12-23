@@ -86,7 +86,7 @@ function Comment({
   comment,
   isForm,
   form: { formPrompt, formAriaLabel, formId, formPlaceholder, onSubmit, onCancel, onTextChange, text, submitting } = {},
-  edit: { onEdit, showEdit, onEditSubmit, onEditTextChange, onEditCancel, submittingEdit, editingCommentId, editingCommentText } = {},
+  edit: { onEdit, showEdit, onEditSubmit, onEditCancel } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
   pin: { onTogglePin, showPin, pendingPinId } = {},
   vote: { onVote } = {},
@@ -96,7 +96,7 @@ function Comment({
   const voteCount = comment.upvotes - comment.downvotes;
   const vote = comment.project_comment_votes?.[0]?.value ?? 0;
 
-  console.log(comment.upvotes, comment.downvotes);
+  console.log(comment.id, comment.body)
 
   // Updating `commentRefresh` forces the author info to update.
   // Technically we could update the userInfoCache, but that would
@@ -142,9 +142,9 @@ function Comment({
 
   return (
     <div className="comment">
+      { void commentRefresh /* This is why commentRefresh forces an update */ }
       <div className="comment-author-info-wrapper">
         <div className="comment-author-info">
-          { void commentRefresh /* This is why commentRefresh forces an update */ }
           {userInfoCache[comment.author_id] ? (
             userInfoCache[comment.author_id].error ? (
               <>
@@ -210,7 +210,7 @@ function Comment({
                 <button
                   className="comment-action"
                   type="button"
-                  onClick={() => onEdit(comment)}
+                  onClick={() => onEdit(comment, setCommentRefresh)}
                 >
                   Edit
                 </button>
@@ -306,27 +306,30 @@ function Comment({
             </div>
           </form>
         )}
-        {!isForm && editingCommentId === comment?.id && (
-          <form className="comment-edit-form" onSubmit={event => onEditSubmit(event, comment)}>
+        {!isForm && comment.isBeingEdited && (
+          <form className="comment-edit-form" onSubmit={event => onEditSubmit(event, comment, setCommentRefresh)}>
             <textarea
               aria-label="Edit"
               maxLength={5000}
-              onChange={event => onEditTextChange(event.target.value)}
+              onChange={event => {
+                comment.editingText = event.target.value;
+                setCommentRefresh(val => val + 1);
+              }}
               required
               rows={4}
-              value={editingCommentText}
+              value={comment.editingText}
             />
             <div className="comment-edit-actions">
-              <button className="button-primary" disabled={submittingEdit} type="submit">
-                {submittingEdit ? 'Saving…' : 'Save'}
+              <button className="button-primary" disabled={comment.submittingEdit} type="submit">
+                {comment.submittingEdit ? 'Saving…' : 'Save'}
               </button>
-              <button className="comment-action" disabled={submittingEdit} onClick={onEditCancel} type="button">
+              <button className="comment-action" disabled={comment.submittingEdit} onClick={onEditCancel} type="button">
                 Cancel
               </button>
             </div>
           </form>
         )}
-        {!isForm && editingCommentId !== comment?.id &&
+        {!isForm && !comment.isBeingEdited &&
           <div>
             <p className="comment-body"><MentionText body={comment.body} format={parseFormatting} /></p>
             <div className="comment-actions">

@@ -20,6 +20,7 @@ import {
   MAX_CANVAS_DIMENSION,
 } from '../lib/canvasDimensions';
 import handleSubscribe from './profile/subscribe';
+import { GoTrueClient } from '@supabase/supabase-js';
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
@@ -103,9 +104,6 @@ export default function Project() {
   const [moderatorCheck, setModeratorCheck] = useState({ userId: null, isModerator: false, error: '' });
   const [submittingComment, setSubmittingComment] = useState(false);
   const [deletingCommentId, setDeletingCommentId] = useState('');
-  const [editingCommentId, setEditingCommentId] = useState('');
-  const [editingCommentText, setEditingCommentText] = useState('');
-  const [submittingEdit, setSubmittingEdit] = useState(false);
   const [pendingPinId, setPendingPinId] = useState('');
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
@@ -126,7 +124,7 @@ export default function Project() {
   const [collabSaving, setCollabSaving] = useState(false);
   const [collabError, setCollabError] = useState('');
   const [collabStatus, setCollabStatus] = useState('');
-  const [userInfoCache] = useState({}); // Cache for storing user info on discussions
+  const userInfoCache = useRef({}); // Cache for storing user info on discussions
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -492,6 +490,7 @@ export default function Project() {
       return;
     }
 
+    // when your brain is c++ and you're forced to use react:
     comment.pending = true;
     setCommentRefresh(val => val + 1);
     setDiscussionActionError('');
@@ -533,32 +532,37 @@ export default function Project() {
     }
   }
 
-  async function editComment(comment) {
+  async function editComment(comment, setCommentRefresh) {
     if (comment.author_id !== currentUserId) return;
-    setEditingCommentId(comment.id);
-    setEditingCommentText(comment.body);
+    comment.isBeingEdited = true;
+    comment.editingText = comment.body;
+    setCommentRefresh(val => val + 1);
   }
 
-  function cancelCommentEdit() {
-    setEditingCommentId('');
-    setEditingCommentText('');
+  function cancelCommentEdit(comment, setCommentRefresh) {
+    comment.isBeingEdited = false;
+    comment.editingText = '';
+    setCommentRefresh(val => val + 1);
   }
 
-  async function submitCommentEdit(event, comment) {
+  async function submitCommentEdit(event, comment, setCommentRefresh) {
     event.preventDefault();
-    const body = editingCommentText.trim();
+    const body = comment.editingText.trim();
     if (!body || comment.author_id !== currentUserId) return;
 
-    setSubmittingEdit(true);
+    comment.submittingEdit = true;
     setDiscussionActionError('');
+    setCommentRefresh(val => val + 1);
     try {
       await updateComment(comment, body, session, supabase, contentRequest);
-      cancelCommentEdit();
-      setDiscussionRefresh(version => version + 1);
+      comment.body = comment.editingText;
+      comment.isBeingEdited = false;
+      comment.editingText = '';
     } catch (updateError) {
       setDiscussionActionError(updateError instanceof Error ? updateError.message : String(updateError));
     } finally {
-      setSubmittingEdit(false);
+      comment.submittingEdit = false;
+      setCommentRefresh(val => val + 1);
     }
   }
 
@@ -1163,10 +1167,6 @@ export default function Project() {
           voteOnComment,
           deletingCommentId,
           deleteComment,
-          editingCommentId,
-          editingCommentText,
-          setEditingCommentText,
-          submittingEdit,
           submitCommentEdit,
           editComment,
           cancelCommentEdit,
