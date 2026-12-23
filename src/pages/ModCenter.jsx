@@ -1,4 +1,8 @@
 /**
+ * Moderator report queue.
+ * @module pages/ModCenter
+ */
+/**
  * todo:
     - look up individual users
     - search up comments
@@ -15,6 +19,12 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { contentId, contentPages, contentRequest } from '../lib/content-api'
 
+/**
+ * Confirmation dialog for a moderator action.
+ * @param {Object} props `actionName`, `action` and `setVerifyOpen`.
+ * @function VerificationPopup
+ * @memberof module:pages/ModCenter~
+ */
 const VerificationPopup = ({ actionName, action, setVerifyOpen }) => {
     return (
         <section className='mod-action-verify-cover'>
@@ -27,10 +37,22 @@ const VerificationPopup = ({ actionName, action, setVerifyOpen }) => {
     );
 };
 
-const ResolveForm = ({ report, target, setResolveFormOpen }) => {
+/**
+ * Actions for resolving a report.
+ * @param {Object} props The report, its target and callbacks.
+ * @function ResolveForm
+ * @memberof module:pages/ModCenter~
+ */
+const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onCommentRemoved }) => {
     const [verifyOpen, setVerifyOpen] = useState(false);
     const { session } = useAuth();
     const [actionError, setActionError] = useState('');
+    /**
+     * Records the outcome in whichever store holds the report.
+     * @param {string} resolution
+     * @function resolveReport
+     * @memberof module:pages/ModCenter~
+     */
     const resolveReport = async (resolution) => {
         if (report.source === 'v2') {
             await contentRequest(`/api/v2/mod/reports/${contentId(report.id)}/resolve`, {
@@ -43,8 +65,15 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
                 .eq('id', report.id);
             if (error) throw error;
         }
+        onResolved(report.id, report.source === 'v2' ? 'resolved' : `resolved:${resolution}`);
         setResolveFormOpen(false);
     };
+    /**
+     * Unpublishes a program and resolves the report.
+     * @param {string} id
+     * @function hideProgram
+     * @memberof module:pages/ModCenter~
+     */
     const hideProgram = async (id) => {
         const { error: hideError } = await supabase.from('projects')
             .update({
@@ -57,6 +86,13 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
         if (hideError) throw hideError;
         await resolveReport('hidden');
     };
+    /**
+     * Changes a user's standing and resolves the report.
+     * @param {string} id
+     * @param {string} newStanding
+     * @function punishUser
+     * @memberof module:pages/ModCenter~
+     */
     const punishUser = async (id, newStanding) => {
         const { error } = await supabase.rpc('set_user_standing', {
             target_id: id,
@@ -65,6 +101,25 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
         if (error) throw error;
         await resolveReport(newStanding);
     };
+    /**
+     * Deletes the reported comment after confirmation.
+     * @function removeComment
+     * @memberof module:pages/ModCenter~
+     */
+    const removeComment = async () => {
+        if (!window.confirm('Remove this comment and its replies?')) return;
+        await contentRequest(`/api/v2/comments/${contentId(report.target_id)}`, {
+            method: 'DELETE', session,
+        });
+        onCommentRemoved();
+        await resolveReport('removed');
+    };
+    /**
+     * Runs an action and shows any error.
+     * @param {Function} action
+     * @function perform
+     * @memberof module:pages/ModCenter~
+     */
     const perform = async (action) => {
         try { setActionError(''); await action(); }
         catch (error) { setActionError(error.message ?? String(error)); }
@@ -76,7 +131,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
         : report.target_type === 'user'
           ? `${baseURL}profile/${report.target_id}`
           : null;
-    const targetName = target.title ?? target.username ?? 'Reported content';
+    const targetName = target.title ?? target.username ?? (report.target_type === 'post' ? 'comment' : 'Reported content');
     return (
         <section className='resolve-form-cover'>
             <div className='resolve-form'>
@@ -95,6 +150,15 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
                 </h2>
                 <h4>{report.profiles?.username ?? 'Member'} reported for <span style={{ color: "var(--primary)" }}>{report.reason}</span></h4>
                 <i style={{ color: "var(--muted)", marginBottom: "1rem" }}>{report.notes || "They did not provide any additional reasoning"}</i>
+                {report.target_type === 'post' && (
+                    <div className='reported-comment'>
+                        <p>{target.body ?? 'Comment content is unavailable.'}</p>
+                        {target.projectId && <a href={`${baseURL}project/${target.projectId}`} target="_blank" rel="noreferrer">View program</a>}
+                        {target.authorId && <a href={`${baseURL}profile/${target.authorId}`} target="_blank" rel="noreferrer">View author</a>}
+                        {target.category && <span>Category: {target.category}</span>}
+                        {target.deletedAt && <span>Comment already removed</span>}
+                    </div>
+                )}
                 {report.target_type === 'user' &&
                     <i style={{ color: "var(--muted)", marginBottom: "1rem" }}>Recommended action:
                         {' '}<span style={{ fontWeight: 'bold' }}>
@@ -124,6 +188,9 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
                             </button>
                         </>
                     )}
+                    {report.source === 'v2' && report.target_type === 'post' && report.status === 'unresolved' && target.id && !target.deletedAt && (
+                        <button onClick={() => void perform(removeComment)}>Remove Comment</button>
+                    )}
                 </div>
                 {verifyOpen && <VerificationPopup actionName='dismiss' action={() => void perform(() => resolveReport('dismissed'))} setVerifyOpen={setVerifyOpen} />}
                 {actionError && <p role='alert'>{actionError}</p>}
@@ -133,6 +200,11 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
 };
 
 const reportsPerPage = 20;
+/**
+ * The report queue page.
+ * @function ModCenter
+ * @memberof module:pages/ModCenter~
+ */
 const ModCenter = () => {
     const { session } = useAuth();
     const [reports, setReports] = useState([]);
@@ -152,6 +224,11 @@ const ModCenter = () => {
     }, [category]);
     useEffect(() => {
         let active = true;
+        /**
+         * Loads unresolved reports from both stores.
+         * @function fetchReports
+         * @memberof module:pages/ModCenter~
+         */
         const fetchReports = async () => {
             try {
                 setLoading(true);
@@ -160,6 +237,7 @@ const ModCenter = () => {
                 for (let offset = 0; ; offset += 500) {
                     const { data, error } = await supabase.from('reports')
                         .select('*, profiles!reports_reporter_id_fkey(*)')
+                        .eq('status', 'unresolved')
                         .order('created_at', { ascending: false })
                         .range(offset, offset + 499);
                     if (error) throw error;
@@ -180,14 +258,12 @@ const ModCenter = () => {
                         target_id: row.targetId, reason: row.reason, notes: row.notes,
                         status: row.status, created_at: row.createdAt,
                         profiles: byId.get(row.reporterId) ?? {}, source: 'v2',
+                        comment: row.comment,
                     })),
-                ].filter(row => row.target_type === category)
+                ].filter(row => row.target_type === category && row.status === 'unresolved')
                     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
                 const data = combined.slice(curPage * reportsPerPage, (curPage + 1) * reportsPerPage);
-                const fetchedTargets = await Promise.all(data.map(report =>
-                    report.source === 'v2' && report.target_type === 'post'
-                        ? Promise.resolve([{ id: report.target_id, title: 'Comment' }])
-                        : fetchTarget(report.target_type, report.target_id)));
+                const fetchedTargets = await Promise.all(data.map(report => fetchTarget(report.target_type, report.target_id)));
                 if (!active) return;
                 setTargets(fetchedTargets);
                 setTotalReports(combined.length);
@@ -206,6 +282,13 @@ const ModCenter = () => {
         return () => { active = false; };
     }, [curPage, category, session]);
 
+    /**
+     * Loads the reported program, user or comment.
+     * @param {string} targetType
+     * @param {string} targetId
+     * @function fetchTarget
+     * @memberof module:pages/ModCenter~
+     */
     const fetchTarget = async (targetType, targetId) => {
         try {
             let data = [];
@@ -220,7 +303,7 @@ const ModCenter = () => {
                         console.error(fetchProgramError)
                         return [];
                     }
-                    data = programData;
+                    data = programData?.[0];
                     break;
                 case 'user':
                     const { data: userData, error: fetchUserError } = await supabase.from('profiles')
@@ -230,16 +313,12 @@ const ModCenter = () => {
                         console.error(fetchUserError)
                         return [];
                     }
-                    data = userData;
+                    data = userData?.[0];
                     break;
                 case 'post':
-                    const { data: postData, error: fetchPostError } = await supabase.from('project_comments')
-                        .select('*')
-                        .eq('id', targetId);
-                    if (fetchPostError) {
-                        console.error(fetchPostError)
-                        return [];
-                    }
+                    const postData = await contentRequest(`/api/v2/comments/${targetId}`, {
+                        method: 'GET'
+                    });
                     data = postData;
                     break;
             }
@@ -269,13 +348,13 @@ const ModCenter = () => {
                 <div className='reports-wrapper'>
                     {reports.map((report, index) => {
                         const reporterProfile = report.profiles;
-                        const target = targets[index]?.[0] ?? {};
+                        const target = targets[index] ?? {};
                         const targetHref = report.target_type === 'program'
                             ? `${import.meta.env.BASE_URL}app/#/project/${report.target_id}`
                             : report.target_type === 'user'
                               ? `${import.meta.env.BASE_URL}app/#/profile/${report.target_id}`
                               : null;
-                        const targetName = target.title ?? target.username ?? 'Reported content';
+                        const targetName = target.title ?? target.username ?? (report.target_type === 'post' ? 'comment' : 'Reported content');
                         // console.log(target)
                         return (
                             <div key={report.id} className='report-log'>
@@ -291,6 +370,9 @@ const ModCenter = () => {
                                 </div>
                                 <h4>Reason: <span style={{ color: "var(--primary)", fontWeight: "normal" }}>{report.reason}</span></h4>
                                 <p><span style={{ fontWeight: "bold" }}>Additional Info</span>: {report.notes ?? "None provided"}</p>
+                                {report.target_type === 'post' && (
+                                    <p className="reported-comment-preview">{target.body ? `${target.body.slice(0, 20)}...` : 'Comment content is unavailable.'}</p>
+                                )}
                                 <div className='report-actions'>
                                     <button onClick={() => {
                                         setResolveFormOpen(true);
@@ -332,7 +414,18 @@ const ModCenter = () => {
             {resolveFormOpen &&
                 reports.length > 0 &&
                 targets.length > 0 &&
-                <ResolveForm report={reports[selectedReportIndex]} target={targets[selectedReportIndex]?.[0] ?? {}} setResolveFormOpen={setResolveFormOpen} />}
+                <ResolveForm
+                    report={reports[selectedReportIndex]}
+                    target={targets[selectedReportIndex] ?? {}}
+                    setResolveFormOpen={setResolveFormOpen}
+                    onResolved={(reportId, status) => setReports(current => current.map(item =>
+                        item.id === reportId ? { ...item, status } : item))}
+                    onCommentRemoved={() => setTargets(current => current.map((target, index) =>
+                        index === selectedReportIndex && target
+                            ? { ...target, deletedAt: new Date().toISOString() }
+                            : target
+                    ))}
+                />}
         </main>
     );
 };

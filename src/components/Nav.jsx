@@ -1,3 +1,7 @@
+/**
+ * Navigation bar component. `App.jsx` also defines its own Nav.
+ * @module components/Nav
+ */
 import { useState, useEffect } from 'react'
 import { useAuth, signIn, signOut } from '../lib/AuthContext'
 import { Link, useLocation } from 'react-router-dom'
@@ -6,6 +10,11 @@ import ProfileAvatar from './ProfileAvatar'
 import { useProfileStatus } from '../App'
 import DarkModeBtn from './DarkModeButton'
 
+/**
+ * Navigation links, account menu and unread count.
+ * @function Nav
+ * @memberof module:components/Nav~
+ */
 export default function Nav() {
   const { session } = useAuth()
   const userId = session?.user.id
@@ -26,6 +35,11 @@ export default function Nav() {
     let active = true
     if (!userId) return () => { active = false }
 
+    /**
+     * Refreshes the unread notification count.
+     * @function loadUnreadCount
+     * @memberof module:components/Nav~
+     */
     function loadUnreadCount() {
       allUnreadCount(userId, session)
         .then(count => {

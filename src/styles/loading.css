@@ -1,0 +1,67 @@
+.clover-loading {
+  display: flex;
+  min-height: 240px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.clover-loading img {
+  display: block;
+  object-fit: contain;
+  animation: clover-turn 2s ease-in-out infinite;
+}
+
+.clover-loading-compact {
+  min-height: 0;
+  height: 100%;
+}
+
+.sandbox-preview {
+  position: relative;
+  min-width: 0;
+  isolation: isolate;
+}
+
+.sandbox-preview > iframe {
+  display: block;
+}
+
+.preview-loading {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: var(--surface);
+}
+
+.preview-loading-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+@keyframes clover-turn {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clover-loading img {
+    animation: none;
+  }
+}

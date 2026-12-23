@@ -1,3 +1,7 @@
+/**
+ * A project page: editor, discussion, spin-offs, contributors and settings.
+ * @module pages/Project
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
@@ -7,7 +11,10 @@ import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
 import { saveCommentVote } from '../lib/comment-votes';
 import { createComment, removeComment, updateComment, setCommentPin } from '../lib/comment-actions';
-import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
+import { deleteProjectCode } from '../lib/project-storage';
+import { loadProject, ProjectNotFoundError } from '../lib/loadProject';
+import NotFound from './NotFound';
+import CloverLoading from '../components/CloverLoading';
 import { saveProjectSettings } from '../lib/projectSettings';
 import { useProfileStatus } from '../App';
 import FlagForm from '../components/FlagForm'
@@ -27,10 +34,23 @@ const discussionTabs = [
   { id: 'tips_thanks', label: 'Comments' },
 ];
 
+/**
+ * @param {Object|Object[]} profiles
+ * @returns {Object}
+ * @function getProfile
+ * @memberof module:pages/Project~
+ */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
+/**
+ * Groups comments under their top-level comment. Threads with pinned replies sort those first.
+ * @param {Object[]} comments
+ * @returns {Object[]}
+ * @function buildThreads
+ * @memberof module:pages/Project~
+ */
 function buildThreads(comments) {
   const threads = comments.map(comment => ({ ...comment, replies: [] }));
   const byId = new Map(threads.map(comment => [comment.id, comment]));
@@ -48,10 +68,22 @@ function buildThreads(comments) {
     else root.replies.push(comment);
   }
 
+  /**
+   * @param {Object} comment
+   * @returns {boolean}
+   * @function containsPinned
+   * @memberof module:pages/Project~
+   */
   function containsPinned(comment) {
     return comment.is_pinned || comment.replies.some(containsPinned);
   }
 
+  /**
+   * Pinned first, then oldest.
+   * @param {Object} comment
+   * @function sortReplies
+   * @memberof module:pages/Project~
+   */
   function sortReplies(comment) {
     comment.replies.sort((left, right) => {
       const leftPinned = containsPinned(left);
@@ -66,6 +98,13 @@ function buildThreads(comments) {
   return roots;
 }
 
+/**
+ * Checks that a loaded row has a usable code format.
+ * @param {*} value
+ * @returns {boolean}
+ * @function isProjectRecord
+ * @memberof module:pages/Project~
+ */
 function isProjectRecord(value) {
   if (!value || typeof value !== 'object') return false;
   const project = value;
@@ -83,15 +122,24 @@ function isProjectRecord(value) {
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
 }
 
+/**
+ * The project page.
+ * @function Project
+ * @memberof module:pages/Project~
+ */
 export default function Project() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { session, loading: authLoading } = useAuth();
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadedFor, setLoadedFor] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  const [loadRevision, setLoadRevision] = useState(0);
   const [error, setError] = useState('');
   const [discussionTab, setDiscussionTab] = useState('tips_thanks');
   const [projectTab, setProjectTab] = useState('documentation');
+  const [documentationSection, setDocumentationSection] = useState();
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' });
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
   const [commentSort, setCommentSort] = useState('recent');
@@ -161,6 +209,12 @@ export default function Project() {
   useEffect(() => {
     if (!settingOpen) return;
 
+    /**
+     * Closes settings on Escape unless saving.
+     * @param {KeyboardEvent} event
+     * @function handleEscape
+     * @memberof module:pages/Project~
+     */
     function handleEscape(event) {
       if (event.key === 'Escape' && !settingSaving) setSettingOpen(false);
     }
@@ -216,55 +270,37 @@ export default function Project() {
     if (authLoading) return;
     let active = true;
 
-    async function loadProject() {
-      if (!id) {
-        setError('This project link is missing an ID.');
-        setLoading(false);
-        return;
-      }
-
-      const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
-        .eq('id', id)
-        .maybeSingle();
-
-      if (data.is_published) setProjectTab("discussion");
-
-      if (!active) return;
-      if (queryError) {
-        setError(queryError.message);
-      } else if (!data || (!data.is_published
-        && data.author_id !== currentUserId
-        && !(data.project_contributors ?? []).some(contributor => contributor.user_id === currentUserId))) {
-        setError('This project doesn’t exist or isn’t available to you.');
-      } else {
-        try {
-          const stored = isStoredProject(data.code);
-          const storageSession = stored && !data.is_published
-            ? (await supabase.auth.getSession()).data.session
-            : null;
-          const code = await getProjectCode(data, storageSession);
-          if (!active) return;
-          const loaded = {
-            ...data,
-            canvas_width: code.canvasWidth,
-            canvas_height: code.canvasHeight,
-            code,
-            code_storage: stored ? 'spektor' : 'supabase',
-          };
-          if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
-          setProject(loaded);
-        } catch (loadError) {
-          if (!active) return;
-          setError(loadError instanceof Error ? loadError.message : String(loadError));
+    /**
+     * Loads the project, showing not found where appropriate.
+     * @function fetchProject
+     * @memberof module:pages/Project~
+     */
+    async function fetchProject() {
+      setLoading(true);
+      setError('');
+      setNotFound(false);
+      setProject(null);
+      try {
+        const loaded = await loadProject(supabase, id, currentUserId);
+        if (!active) return;
+        if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
+        setProjectTab(loaded.is_published ? 'discussion' : 'documentation');
+        setProject(loaded);
+      } catch (loadError) {
+        if (!active) return;
+        if (loadError instanceof ProjectNotFoundError) setNotFound(true);
+        else setError(loadError instanceof Error ? loadError.message : String(loadError));
+      } finally {
+        if (active) {
+          setLoadedFor(`${id}:${currentUserId ?? 'guest'}:${loadRevision}`);
+          setLoading(false);
         }
       }
-      if (active) setLoading(false);
     }
 
-    void loadProject();
+    void fetchProject();
     return () => { active = false; };
-  }, [authLoading, id, currentUserId]);
+  }, [authLoading, id, currentUserId, loadRevision]);
 
   useEffect(() => {
     if (!projectId || projectTab !== 'spin-offs') return;
@@ -347,19 +383,21 @@ export default function Project() {
   }, [currentUserId]);
 
   useEffect(() => {
-    // `voted` / `starred` are derived with currentUserId && projectId, so nothing to reset when signed out.
+    if (!projectId || !project?.is_published) return;
+    let active = true;
+    contentRequest(`/api/v2/projects/${contentId(projectId)}/vote`, { session })
+      .then(data => {
+        if (!active) return;
+        setVotedProjectId(data.viewerVoted ? projectId : null);
+        setProject(current => current?.id === projectId
+          ? { ...current, vote_count: data.count } : current);
+      }).catch(() => {});
+    return () => { active = false; };
+  }, [projectId, session, project?.is_published]);
+
+  useEffect(() => {
     if (!projectId || !currentUserId) return;
     let active = true;
-    if (project.is_published) {
-      contentRequest(`/api/v2/projects/${contentId(projectId)}/vote`, { session })
-        .then(data => {
-          if (!active) return;
-          setVotedProjectId(data.viewerVoted ? projectId : null);
-          setProject(current => current?.id === projectId
-            ? { ...current, vote_count: data.count } : current);
-        }).catch(() => {});
-    }
-
     Promise.all([
       supabase.from('project_favorites').select('project_id')
         .eq('project_id', projectId).eq('user_id', currentUserId).maybeSingle(),
@@ -370,7 +408,7 @@ export default function Project() {
       setStarredSource(old.data ? 'legacy' : fresh.viewerFavorite ? 'v2' : null);
     }).catch(() => {});
     return () => { active = false; };
-  }, [projectId, currentUserId, session, project?.is_published]);
+  }, [projectId, currentUserId, session]);
   useEffect(() => {
     if (!authorId || !currentUserId) return;
     let active = true;
@@ -383,6 +421,11 @@ export default function Project() {
     return () => { active = false; };
   }, [authorId, currentUserId, session]);
 
+  /**
+   * Starts GitHub sign-in.
+   * @function startDiscussionSignIn
+   * @memberof module:pages/Project~
+   */
   async function startDiscussionSignIn() {
     try {
       const { error: signInError } = await signIn('github');
@@ -392,6 +435,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * Adds or removes a favorite. Older favorites are read-only.
+   * @function toggleStar
+   * @memberof module:pages/Project~
+   */
   async function toggleStar() {
     if (!project || starSaving) return;
     if (!session) {
@@ -418,6 +466,11 @@ export default function Project() {
     setStarSaving(false);
   }
 
+  /**
+   * Votes once, locking the button before the server confirms.
+   * @function voteUpProject
+   * @memberof module:pages/Project~
+   */
   async function voteUpProject() {
     if (!project) return;
     if (!session) {
@@ -439,6 +492,13 @@ export default function Project() {
     }
   }
 
+  /**
+   * Posts a comment or reply after checking account status.
+   * @param {Event} event
+   * @param {boolean} [isReply]
+   * @function submitComment
+   * @memberof module:pages/Project~
+   */
   async function submitComment(event, isReply = false) {
     event.preventDefault();
     if (!session) {
@@ -485,6 +545,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * @param {Object} comment
+   * @param {number} value
+   * @function voteOnComment
+   * @memberof module:pages/Project~
+   */
   async function voteOnComment(comment, value) {
     if (!session) {
       await startDiscussionSignIn();
@@ -504,6 +570,12 @@ export default function Project() {
 
   }
 
+  /**
+   * For the author or a moderator, after confirmation.
+   * @param {Object} comment
+   * @function deleteComment
+   * @memberof module:pages/Project~
+   */
   async function deleteComment(comment) {
     if (!isModerator && comment.author_id !== currentUserId) return;
     if (!window.confirm('Delete this comment and its replies?')) return;
@@ -520,17 +592,34 @@ export default function Project() {
     }
   }
 
+  /**
+   * Starts editing your own comment.
+   * @param {Object} comment
+   * @function editComment
+   * @memberof module:pages/Project~
+   */
   async function editComment(comment) {
     if (comment.author_id !== currentUserId) return;
     setEditingCommentId(comment.id);
     setEditingCommentText(comment.body);
   }
 
+  /**
+   * Leaves edit mode.
+   * @function cancelCommentEdit
+   * @memberof module:pages/Project~
+   */
   function cancelCommentEdit() {
     setEditingCommentId('');
     setEditingCommentText('');
   }
 
+  /**
+   * @param {Event} event
+   * @param {Object} comment
+   * @function submitCommentEdit
+   * @memberof module:pages/Project~
+   */
   async function submitCommentEdit(event, comment) {
     event.preventDefault();
     const body = editingCommentText.trim();
@@ -549,6 +638,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * @param {Object} comment
+   * @function toggleCommentPin
+   * @memberof module:pages/Project~
+   */
   async function toggleCommentPin(comment) {
     if (!canPinComments) return;
 
@@ -564,6 +658,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * Opens the reply form.
+   * @param {Object} comment
+   * @function replyToComment
+   * @memberof module:pages/Project~
+   */
   function replyToComment(comment) {
     if (!session) {
       void startDiscussionSignIn();
@@ -573,6 +673,11 @@ export default function Project() {
     setReplyText('');
   }
 
+  /**
+   * Switches to the help tab and scrolls to it.
+   * @function openHelpRequests
+   * @memberof module:pages/Project~
+   */
   function openHelpRequests() {
     setDiscussionTab('help');
     setReplyTo(null);
@@ -584,6 +689,11 @@ export default function Project() {
     });
   }
 
+  /**
+   * Fills and opens the settings dialog.
+   * @function openSettings
+   * @memberof module:pages/Project~
+   */
   function openSettings() {
     setSettingTitle(project.title);
     setSettingPublished(project.is_published);
@@ -594,6 +704,11 @@ export default function Project() {
     setSettingOpen(true);
   }
 
+  /**
+   * Opens the contributors dialog for the owner or a contributor.
+   * @function openCollab
+   * @memberof module:pages/Project~
+   */
   async function openCollab() {
     const isOwner = Boolean(project && currentUserId === project.author_id);
     const isContributor = Boolean(project?.project_contributors?.some(contributor =>
@@ -622,6 +737,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * Closes the contributors dialog unless saving.
+   * @function closeCollab
+   * @memberof module:pages/Project~
+   */
   function closeCollab() {
     if (!collabSaving) {
       setCollabOpen(false);
@@ -630,11 +750,22 @@ export default function Project() {
     }
   }
 
+  /**
+   * @param {Object} profile
+   * @function chooseContributor
+   * @memberof module:pages/Project~
+   */
   function chooseContributor(profile) {
     setContributorUsername(`@${profile.username}`);
     setContributorSuggestions([]);
   }
 
+  /**
+   * Keyboard control of username suggestions.
+   * @param {KeyboardEvent} event
+   * @function handleContributorKeyDown
+   * @memberof module:pages/Project~
+   */
   function handleContributorKeyDown(event) {
     if (!contributorSuggestions.length) return;
 
@@ -653,6 +784,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * Owner only.
+   * @param {Event} event
+   * @function addContributor
+   * @memberof module:pages/Project~
+   */
   async function addContributor(event) {
     event.preventDefault();
     const username = contributorUsername.trim().replace(/^@/, '');
@@ -694,6 +831,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * The owner can remove anyone; contributors can remove themselves.
+   * @param {string} profileId
+   * @function removeContributor
+   * @memberof module:pages/Project~
+   */
   async function removeContributor(profileId) {
     if (!session) return;
     const isOwner = currentUserId === project.author_id;
@@ -725,10 +868,21 @@ export default function Project() {
     setCollabSaving(false);
   }
 
+  /**
+   * Closes settings unless saving or deleting.
+   * @function closeSettings
+   * @memberof module:pages/Project~
+   */
   function closeSettings() {
     if (!settingSaving && !settingDeleting) setSettingOpen(false);
   }
 
+  /**
+   * Validates and saves project settings. Owner only.
+   * @param {Event} event
+   * @function saveSettings
+   * @memberof module:pages/Project~
+   */
   async function saveSettings(event) {
     event.preventDefault();
 
@@ -771,6 +925,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * Deletes the project after confirmation. Owner only.
+   * @function deleteProject
+   * @memberof module:pages/Project~
+   */
   async function deleteProject() {
     if (!session || currentUserId !== project.author_id) {
       setSettingError('Only the project owner can delete this project.');
@@ -810,6 +969,12 @@ export default function Project() {
   }
 
   const threads = buildThreads(comments);
+  /**
+   * @param {Object} comment
+   * @returns {boolean}
+   * @function containsPinnedComment
+   * @memberof module:pages/Project~
+   */
   const containsPinnedComment = comment => (
     comment.is_pinned || comment.replies.some(containsPinnedComment)
   );
@@ -824,6 +989,13 @@ export default function Project() {
       return voteDifference || rightTime - leftTime;
     }
     if (commentSort === 'trending') {
+      /**
+       * Vote score that decays with age.
+       * @param {Object} comment
+       * @returns {number}
+       * @function trendScore
+       * @memberof module:pages/Project~
+       */
       const trendScore = comment => {
         const ageHours = Math.max(0, (Date.now() - new Date(comment.created_at).getTime()) / 3600000);
         return (comment.upvotes - comment.downvotes + 1) / Math.pow(ageHours + 2, 0.6);
@@ -833,15 +1005,17 @@ export default function Project() {
     return rightTime - leftTime;
   });
 
-  if (loading) {
-    return <main className="project-page"><p className="state-message">Loading project…</p></main>;
+  if (authLoading || loading || loadedFor !== `${id}:${currentUserId ?? 'guest'}:${loadRevision}`) {
+    return <main className="project-page"><CloverLoading label="Loading project…" /></main>;
   }
+  if (notFound) return <NotFound />;
   if (error || !project) {
     return (
       <main className="project-page">
         <section className="project-error">
           <h1>Unavailable</h1>
           <p role="alert">{error || 'This project doesn’t exist or isn’t available to you.'}</p>
+          <button className="button-secondary" type="button" onClick={() => setLoadRevision(value => value + 1)}>Try again</button>
           <Link className="button-primary" to="/">Browse</Link>
         </section>
       </main>
@@ -1104,6 +1278,7 @@ export default function Project() {
       )}
 
       <CodeEditor
+        onDocumentationSectionChange={setDocumentationSection}
         project={project}
         setProject={setProject}
         currentUserId={currentUserId}
@@ -1113,6 +1288,7 @@ export default function Project() {
       />
 
       <ProjectLowerSection
+        documentationSection={documentationSection}
         isNew={false}
         isPublished={project.is_published}
         identity={{ project, currentUserId, session, profile }}

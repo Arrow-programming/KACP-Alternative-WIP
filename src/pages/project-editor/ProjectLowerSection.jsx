@@ -1,16 +1,45 @@
+/**
+ * Everything under the editor on a project page.
+ * @module pages/project-editor/ProjectLowerSection
+ */
 import { Link } from 'react-router-dom';
 import Comment from '../../components/Comment';
 import CommentThread from '../../components/CommentThread';
 import FlagButton from '../../components/FlagButton';
 import Guidelines from '../../components/Guidelines';
+import DocumentationSections from '../../components/DocumentationSections';
+import { getDocumentationSection } from '../../lib/documentationSections';
 import { supabase } from '../../lib/supabase';
 import SubscribeButton from '../profile/buttons/SubscribeButton';
 
+/**
+ * @returns {?string} The `comment` URL parameter.
+ * @function getFocusedCommentId
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
+function getFocusedCommentId(){
+  const params = new URLSearchParams(location.href.split("?")[1] || "");
+  const cmt = params.get("comment");
+  
+  return cmt;
+}
+
+/**
+ * @param {Object|Object[]} profiles
+ * @returns {Object}
+ * @function getProfile
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
 // Declared at module level so it keeps its identity between renders of <Project />.
+/**
+ * @param {Object} props `isAuthor`, `voted`, `voteCount` and `onVote`.
+ * @function VoteUpButton
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
 function VoteUpButton({ isAuthor, voted, voteCount, onVote }) {
   const label = isAuthor
     ? `Votes • ${voteCount}`
@@ -29,9 +58,35 @@ const projectTabs = [
   { id: 'guidelines', label: 'Guidelines' },
 ];
 
+let focused = false;
+/**
+ * Scrolls to and highlights a linked comment, once.
+ * @param {HTMLElement} commentDOM
+ * @param {string} commentId
+ * @param {Function} setHighlighted
+ * @function onFocusedLoaded
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
+const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
+  if(focused == commentId) return;
+  commentDOM.scrollIntoView({
+    behavior: "smooth",
+    block: "center",
+  });
+  setHighlighted(true);
+  focused = commentId;
+}
+
 // @copilot
 // theres no way i would be doin this manually -_-
+/**
+ * Discussion, documentation and spin-off tabs.
+ * @param {Object} props Grouped `identity`, `tabs` and `discussion` data, among others.
+ * @function ProjectLowerSection
+ * @memberof module:pages/project-editor/ProjectLowerSection~
+ */
 export default function ProjectLowerSection({
+  documentationSection,
   isNew,
   isPublished,
   identity: {
@@ -115,6 +170,8 @@ export default function ProjectLowerSection({
     setSubscribedAuthorId,
   }={},
 }) {
+  const focusId = getFocusedCommentId();
+
   return (
   <section className="project-lower-section">
     {isPublished && (
@@ -270,16 +327,16 @@ export default function ProjectLowerSection({
                     onEditCancel={cancelCommentEdit}
                     onTogglePin={toggleCommentPin}
                     userInfoCache={userInfoCache}
+                    focusId={focusId}
+                    onFocusedLoaded={onFocusedLoaded}
                   />
                 ))}
               </div>)}
         </div>
       </section>}
       {projectTab === 'documentation' && (
-        <section className="project-tab-message">
-          <h2>Documentation</h2>
-          <p>No documentation has been added for this program yet.</p>
-        </section>
+        <DocumentationSections key={documentationSection ?? getDocumentationSection(project)}
+          initialSection={documentationSection ?? getDocumentationSection(project)} />
       )}
       {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}
       {projectTab === 'spin-offs' && (

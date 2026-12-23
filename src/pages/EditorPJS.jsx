@@ -1,3 +1,7 @@
+/**
+ * Older PJS editor. Not currently imported anywhere; `/new/pjs` uses EditorJS.
+ * @module pages/EditorPJS
+ */
 import { useMemo, useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import SandboxPreview from "../components/SandboxPreview";
@@ -21,6 +25,15 @@ ellipse(200, 200, 100, 100);
 
     @returns {string}
 */
+/**
+ * @param {number} width
+ * @param {number} height
+ * @param {string} title
+ * @param {string} pjs
+ * @returns {string} HTML page.
+ * @function wrapPJS
+ * @memberof module:pages/EditorPJS~
+ */
 const wrapPJS = (width, height, title, pjs) => {
     const baseURL =
         `${window.location.origin}${import.meta.env.BASE_URL}`.replace(
@@ -70,6 +83,11 @@ const wrapPJS = (width, height, title, pjs) => {
 </html>
     `;
 };
+/**
+ * Editor page.
+ * @function EditorPJS
+ * @memberof module:pages/EditorPJS~
+ */
 export const EditorPJS = () => {
     const { session, loading: authLoading } = useAuth();
     const editorTheme = useEditorTheme();
@@ -93,6 +111,11 @@ export const EditorPJS = () => {
 
     const nav = useNavigate();
 
+    /**
+     * Saves the sketch as a new project.
+     * @function saveProject
+     * @memberof module:pages/EditorPJS~
+     */
     async function saveProject() {
         if (!session) {
             setSaveError("Sign in before saving a project.");

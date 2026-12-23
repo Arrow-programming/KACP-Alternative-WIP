@@ -79,7 +79,6 @@ export default function CreateContest() {
     setSubmitting(true)
     const { error: insertError } = await supabase.from('contests').insert({
       id: crypto.randomUUID(),
-      title: cleanTitle,
       description: cleanDescription,
       rules: cleanRules || null,
       project_id: selectedProject.id,

@@ -99,6 +99,7 @@ All write routes in this section require a bearer token. `POST` routes also requ
 | Method | Path | Request or result |
 | --- | --- | --- |
 | `GET` | `/api/v2/projects/{projectId}/comments?category=&limit=&cursor=` | Page of comments; categories: `questions`, `help`, `tips`, `thanks`, or read-only `tips_thanks` union |
+| `GET` | `/api/v2/comments/{commentId}` | Fetch one V2 comment by ID without a project ID. Public on published projects; on unpublished projects, only the owner or a contributor can read it with a bearer token. Missing, deleted, or inaccessible comments return `404`. Legacy Supabase comments still use Supabase reads. |
 | `POST` | `/api/v2/projects/{projectId}/comments` | `{ "body": "...", "category": "questions", "parentId": null }`; `parentId` may be omitted |
 | `PATCH` | `/api/v2/comments/{commentId}` | `{ "body": "..." }`; author only |
 | `DELETE` | `/api/v2/comments/{commentId}` | `204`; author or moderator |
@@ -139,6 +140,8 @@ Profile IDs, usernames, roles, and profile discovery stay in Supabase. V2 holds 
 | `POST` | `/api/v2/reports` | `{ "targetType": "program|user|comment", "targetId": "UUID", "reason": "...", "notes": "..." }` |
 | `GET` | `/api/v2/mod/reports?status=&limit=&cursor=` | Moderator only; status `resolved` or `unresolved` |
 | `POST` | `/api/v2/mod/reports/{reportId}/resolve` | `{ "resolution": "..." }`; moderator only |
+
+For comment reports, the moderator-only report list includes the reported comment's body, author ID, project ID, category, and removal status in `comment`. Moderators can remove a live V2 comment with `DELETE /api/v2/comments/{commentId}` and then resolve the report. Removed comments remain visible in the report list for review.
 
 `notes` is optional on a report. Publication notification is a separate call after publication metadata changes; it does not publish the project itself.
 

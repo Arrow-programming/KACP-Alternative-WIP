@@ -49,6 +49,10 @@
   box-shadow: 0 0 28px var(--shadow);
 }
 
+.focused-comment{
+  border: 2px solid var(--primary);
+}
+
 .comment-header {
   display: flex;
   align-items: center;
@@ -522,6 +526,15 @@
   color: var(--primary);
 }
 
+.comment-flag {
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.comment-flag:hover {
+  color: #FF5733;
+}
+
 .comment-vote svg {
   width: 21px;
   height: 21px;
@@ -619,6 +632,11 @@
 
 .post-actions .button-primary:hover {
   background: var(--primary-hover);
+  border-color: var(--muted);
+  background: var(--surface-hover);
+  box-shadow: 0 2px 5px var(--shadow);
+  transform: translateY(-1px);
+  filter: brightness(130%);
 }
 
 .post-cancel {

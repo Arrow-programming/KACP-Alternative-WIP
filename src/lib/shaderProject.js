@@ -1,3 +1,7 @@
+/**
+ * Files and assets for shader projects.
+ * @module lib/shaderProject
+ */
 import blueNoiseUrl from '../assets/shader_assets/blue_noise_RGBA.png?url';
 import cubemapUrl from '../assets/shader_assets/cubemap.png?url';
 import organicUrl from '../assets/shader_assets/organic.png?url';
@@ -55,6 +59,14 @@ const indexHtml = `<!doctype html>
 </body>
 </html>`;
 
+/**
+ * Builds the shader preview page.
+ * @param {Object} shaderFiles
+ * @param {Object} shaderAssets
+ * @param {string} shaderRuntimeUrl
+ * @param {Object} [bufferOptions]
+ * @returns {string} HTML.
+ */
 export function getShaderIndexHtml(shaderFiles, shaderAssets, shaderRuntimeUrl, bufferOptions = {}) {
   const safeJson = value => JSON.stringify(value).replace(/</g, '\\u003c');
   const safeUrl = shaderRuntimeUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
@@ -65,10 +77,23 @@ export function getShaderIndexHtml(shaderFiles, shaderAssets, shaderRuntimeUrl, 
     .replace('/*SHADER_RUNTIME_URL*/', safeUrl);
 }
 
+/**
+ * @param {string} origin
+ * @param {string} baseUrl
+ * @returns {string} URL of shader-runtime.js.
+ */
 export function getShaderRuntimeUrl(origin, baseUrl) {
   return `${origin}${baseUrl}`.replace(/\/$/, '') + '/shader-runtime.js';
 }
 
+/**
+ * Replaces (or adds) index.html with the generated preview page.
+ * @param {Object[]} files
+ * @param {Object} shaderFiles
+ * @param {string} shaderRuntimeUrl
+ * @param {Object} [bufferOptions]
+ * @returns {Object[]}
+ */
 export function getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl, bufferOptions = {}) {
   const shaderAssetUrls = Object.fromEntries(
     SHADER_ASSETS.map(asset => [asset.channel, asset.url]),
@@ -95,6 +120,9 @@ export const DEFAULT_SHADER_FILES = [
   },
 ];
 
+/**
+ * @returns {string} Starting GLSL for a new pass.
+ */
 export function getShaderPassStarter() {
   return `${shaderHeader}
 void main() {

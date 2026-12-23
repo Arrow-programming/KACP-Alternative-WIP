@@ -1,7 +1,19 @@
+/**
+ * Textarea with @username suggestions.
+ * @module components/MentionTextarea
+ */
 import { useEffect, useRef, useState } from 'react';
 import ProfileAvatar from './ProfileAvatar';
 import { supabase } from '../lib/supabase';
 
+/**
+ * Finds the mention being typed at the cursor.
+ * @param {string} value
+ * @param {number} cursor
+ * @returns {?Object} `query` and `start`.
+ * @function getActiveMention
+ * @memberof module:components/MentionTextarea~
+ */
 function getActiveMention(value, cursor) {
   const beforeCursor = value.slice(0, cursor);
   const match = beforeCursor.match(/(^|[^a-zA-Z0-9_])@([a-zA-Z0-9_]*)$/);
@@ -12,6 +24,11 @@ function getActiveMention(value, cursor) {
   };
 }
 
+/**
+ * @param {Object} props `value`, `onChange` and other textarea props.
+ * @function MentionTextarea
+ * @memberof module:components/MentionTextarea~
+ */
 export default function MentionTextarea({ value, onChange, ...props }) {
   const textareaRef = useRef(null);
   const [cursor, setCursor] = useState(0);
@@ -55,6 +72,12 @@ export default function MentionTextarea({ value, onChange, ...props }) {
   const visibleSuggestions = mentionQuery !== null && suggestions?.query === mentionQuery
     ? suggestions.profiles
     : [];
+  /**
+   * Inserts the chosen username.
+   * @param {Object} profile
+   * @function chooseSuggestion
+   * @memberof module:components/MentionTextarea~
+   */
   function chooseSuggestion(profile) {
     if (!activeMention) return;
     const nextValue = `${value.slice(0, activeMention.start)}@${profile.username} ${value.slice(cursor)}`;
@@ -68,6 +91,12 @@ export default function MentionTextarea({ value, onChange, ...props }) {
     });
   }
 
+  /**
+   * Arrow keys move, Enter or Tab chooses, Escape closes.
+   * @param {KeyboardEvent} event
+   * @function handleKeyDown
+   * @memberof module:components/MentionTextarea~
+   */
   function handleKeyDown(event) {
     if (visibleSuggestions.length && activeMention) {
       if (event.key === 'ArrowDown') {

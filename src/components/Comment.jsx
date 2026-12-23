@@ -1,3 +1,7 @@
+/**
+ * One comment or comment form.
+ * @module components/Comment
+ */
 import ProfileAvatar from './ProfileAvatar';
 import MentionText from './MentionText';
 import MentionTextarea from './MentionTextarea';
@@ -6,7 +10,16 @@ import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { supabase } from "../lib/supabase";
 import { contentId, contentRequest } from '../lib/content-api';
+import { useEffect, useRef } from "react";
+import OutlinedFlagIcon from '@mui/icons-material/OutlinedFlag';
+import FlagForm from './FlagForm'
 
+/**
+ * @param {string} value
+ * @returns {string} Such as '3 days ago', or ''.
+ * @function formatTimeAgo
+ * @memberof module:components/Comment~
+ */
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return '';
@@ -30,6 +43,11 @@ function formatTimeAgo(value) {
   return 'just now';
 }
 
+/**
+ * Pin icon.
+ * @function PinIcon
+ * @memberof module:components/Comment~
+ */
 function PinIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 16 16">
@@ -39,6 +57,13 @@ function PinIcon() {
 }
 //Wrap the text between two symbols and this parses it for formatting.
 //Does not support nested formatting, but does support escaping with a backslash.
+/**
+ * Turns `*`, `_`, backtick, `~` and `|` markers into formatted elements. A backslash escapes one.
+ * @param {string} text
+ * @returns {Array}
+ * @function parseFormatting
+ * @memberof module:components/Comment~
+ */
 function parseFormatting(text) {
   //All the different text formatting symbols and their corresponding HTML tags.
   let delineations = {
@@ -79,12 +104,20 @@ function parseFormatting(text) {
   return fragments;
 }
 
+/**
+ * Renders a comment with its author card, votes and actions, or the form for writing one.
+ * @param {Object} props The comment plus grouped `form`, `edit`, `delete`, `pin`, `vote` and `reply` options.
+ * @function Comment
+ * @memberof module:components/Comment~
+ */
 export default function Comment({
   currentProfile,
   profile,
   userInfoCache,
   comment,
   isForm,
+  focused,
+  onFocusedLoaded,
   form: { formPrompt, formAriaLabel, formId, formPlaceholder, onSubmit, onCancel, onTextChange, text, submitting } = {},
   edit: { onEdit, showEdit, onEditSubmit, onEditTextChange, onEditCancel, submittingEdit, editingCommentId, editingCommentText } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
@@ -92,6 +125,18 @@ export default function Comment({
   vote: { onVote, vote, pendingVoteId, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
+  const itemRef = useRef(null);
+  const [highlighted, setHighlighted] = useState(false);
+
+  useEffect(() => {
+    if(focused && itemRef.current){
+      // 0ms timeout to queue the operation until rendering finishes
+      requestAnimationFrame(() => {
+        onFocusedLoaded(itemRef.current, comment.id, setHighlighted);
+      });
+    }
+  }, []);
+
   const [pinMenuOpen, setPinMenuOpen] = useState(false);
   
   // Updating `updateTrigger` forces the author info to update.
@@ -100,6 +145,11 @@ export default function Comment({
   const [updateTrigger, setUpdateTrigger] = useState(0);
   const forceUpdate = () => setUpdateTrigger(val => val + 1);
 
+  /**
+   * Loads the author's details once, into the shared `userInfoCache`.
+   * @function loadData
+   * @memberof module:components/Comment~
+   */
   function loadData() {
     if (!(comment.author_id in userInfoCache)) {
       userInfoCache[comment.author_id] = null;
@@ -108,9 +158,9 @@ export default function Comment({
           .select('id,username,bio,project_moderators(role)')
           .eq('id', comment.author_id)
           .maybeSingle(),
-        contentRequest(`/api/v2/profiles/${contentId(comment.author_id)}/subscription`),
+        supabase.rpc('get_profile_subscription', { profile_id: comment.author_id })
       ]).then(([generalInfo, subInfo]) => {
-        if (generalInfo.error) {
+        if (generalInfo.error || subInfo.error) {
           userInfoCache[comment.author_id] = { error: true };
           forceUpdate();
           return;
@@ -118,8 +168,8 @@ export default function Comment({
         userInfoCache[comment.author_id] = {
           username: generalInfo.data.username,
           bio: generalInfo.data.bio,
-          isSubscribed: subInfo.viewerSubscribed,
-          subscriberCount: subInfo.subscriberCount,
+          isSubscribed: subInfo.data.is_subscribed,
+          subscriberCount: subInfo.data.subscriber_count,
         };
         forceUpdate();
       }).catch(() => {
@@ -131,14 +181,20 @@ export default function Comment({
     }
   }
 
+  /**
+   * Clears the cached author details and loads them again.
+   * @function reloadData
+   * @memberof module:components/Comment~
+   */
   function reloadData() {
     delete userInfoCache[comment.author_id];
     forceUpdate();
     loadData();
   }
 
+  const [flagFormOpen, setFlagFormOpen] = useState(false);
   return (
-    <div className="comment">
+    <div className={highlighted ? "focused-comment comment" : "comment"} ref={itemRef}>
       <div className="comment-author-info-wrapper">
         <div className="comment-author-info">
           { void updateTrigger /* This is why updateTrigger forces an update */ }
@@ -268,7 +324,7 @@ export default function Comment({
               </button>
               <span className="comment-vote-total">{voteCount}</span>
               <button
-                className={`comment-vote${vote === -1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
+                className={`comment-vote${vote === -1 ? ' is-selected' : ''}`}
                 aria-label="Downvote"
                 aria-pressed={vote === -1}
                 disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
@@ -277,6 +333,8 @@ export default function Comment({
                 {/* downvote */}
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3.5 5 8.5 15L20.5 5h-17Z" /></svg>
               </button>
+
+              <OutlinedFlagIcon className="comment-flag" onClick={() => setFlagFormOpen(true)} />
             </div>
           )}
         </header>
@@ -343,6 +401,7 @@ export default function Comment({
           </div>
         }
       </div>
+      {flagFormOpen && <FlagForm target={{ ...comment }} targetType='comment' setFlagFormIsOpen={setFlagFormOpen} />}
     </div>
   );
 }

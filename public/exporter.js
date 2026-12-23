@@ -1,3 +1,7 @@
+/**
+ * Khan Academy style helpers for Processing.js sketches: assets, sound, music, scaling and startup.
+ * @module preview/exporter
+ */
 /******************************************************************************
 
 MIT License
@@ -37,6 +41,12 @@ SOFTWARE.
 		}
 	})();
 
+	/**
+	 * @param {Function|string} func
+	 * @returns {string} The code between the outer braces.
+	 * @function getFunctionBody
+	 * @memberof module:preview/exporter~
+	 */
 	function getFunctionBody(func) {
 		if (typeof func === "function") {
 			func = func.toString();
@@ -44,6 +54,12 @@ SOFTWARE.
 		return func.substring(func.indexOf("{") + 1, func.lastIndexOf("}"));
 	}
 	// Whether a url has a file extension or not.
+	/**
+	 * @param {string} source
+	 * @returns {boolean}
+	 * @function hasFileExtension
+	 * @memberof module:preview/exporter~
+	 */
 	function hasFileExtension(source) {
 		var a = source.split('/');
 		return a[a.length - 1].includes('.');
@@ -55,6 +71,12 @@ SOFTWARE.
 			soundURLs = [];
 		let currentProgress = 0;
 
+		/**
+		 * Preloads queued images and sounds. Failed files do not block startup.
+		 * @returns {Promise<Array>}
+		 * @function loadCache
+		 * @memberof module:preview/exporter~
+		 */
 		function loadCache() {
 			return Promise.all([
 				// Load cached image URLs
@@ -82,10 +104,21 @@ SOFTWARE.
 						};
 					if (soundURLs.length === 0) return void resolve();
 					soundURLs.forEach(url => {
-						cache[url] = new Audio(url);
-						cache[url].crossOrigin = "anonymous";
-						cache[url].oncanplaythrough = next;
-						cache[url].onerror = next;
+						const audio = cache[url] = new Audio();
+						let settled = false;
+						const finish = () => {
+							if (settled) return;
+							settled = true;
+							clearTimeout(timeout);
+							next();
+						};
+						const timeout = setTimeout(finish, 10000);
+						audio.preload = 'auto';
+						audio.oncanplaythrough = finish;
+						audio.onloadeddata = finish;
+						audio.onerror = finish;
+						// playback does not need cors access to decoded audio data
+						audio.src = url;
 					});
 				}).catch(console.error),
 			]);
@@ -98,15 +131,37 @@ SOFTWARE.
 			},
 			load: loadCache,
 			cache: cache,
+			/**
+			 * Queues an image for preloading, once.
+			 * @param {string} url
+			 * @function cacheImageURL
+			 * @memberof module:preview/exporter~
+			 */
 			cacheImageURL: url => {
 				if (imageURLs.indexOf(url) !== -1) return;
 				imageURLs.push(url);
 			},
+			/**
+			 * Queues a sound for preloading, once.
+			 * @param {string} url
+			 * @function cacheSoundURL
+			 * @memberof module:preview/exporter~
+			 */
 			cacheSoundURL: url => {
 				if (soundURLs.indexOf(url) !== -1) return;
 				soundURLs.push(url);
 			},
+			/**
+			 * Turns an image name into a URL, preferring CloverCode's bundled images.
+			 * @param {string} source
+			 * @returns {string}
+			 * @function getImageURL
+			 * @memberof module:preview/exporter~
+			 */
 			getImageURL: source => {
+				if (Object.prototype.hasOwnProperty.call(window.__cloverImages || {}, source)) {
+					return window.__cloverImages[source];
+				}
 				if (window.location.href.includes("kasandbox.org"))
 					source = "https://cdn.kastatic.org/third_party/javascript-khansrc/live-editor/build/images/" + source + ".png";
 				else if (!source.startsWith(assetRoot + 'images'))
@@ -115,7 +170,18 @@ SOFTWARE.
 					source += '.png';
 				return source;
 			},
+			/**
+			 * Turns a sound name into a URL, preferring bundled sounds.
+			 * @param {string} source
+			 * @returns {string}
+			 * @function getSoundURL
+			 * @memberof module:preview/exporter~
+			 */
 			getSoundURL: source => {
+				const name = source.replace(/\.(wav|mp3)$/i, '');
+				if (Object.prototype.hasOwnProperty.call(window.__cloverSounds || {}, name)) {
+					return window.__cloverSounds[name];
+				}
 				if (window.location.href.includes("kasandbox.org"))
 					source = "https://cdn.kastatic.org/third_party/javascript-khansrc/live-editor/sounds/" + source;
 				else if (!source.startsWith(assetRoot + 'sounds'))
@@ -124,9 +190,28 @@ SOFTWARE.
 					source += '.mp3';
 				return source;
 			},
+			/**
+			 * @param {string} source
+			 * @returns {string}
+			 * @throws {Error} If the track is not bundled.
+			 * @function getMusicURL
+			 * @memberof module:preview/exporter~
+			 */
+			getMusicURL: source => {
+				const name = source.replace(/\.wav$/i, '');
+				if (!Object.prototype.hasOwnProperty.call(window.__cloverMusic || {}, name)) {
+					throw new Error('Unknown bundled music: ' + source);
+				}
+				return window.__cloverMusic[name];
+			},
 		};
 	})();
 	const fullscreen = (function() {
+		/**
+		 * Requests full screen.
+		 * @function enableFullscreen
+		 * @memberof module:preview/exporter~
+		 */
 		function enableFullscreen() {
 			if (document.documentElement.reqestFullscreen) {
 				document.documentElement.requestFullscreen();
@@ -137,6 +222,11 @@ SOFTWARE.
 			}
 		}
 
+		/**
+		 * Leaves full screen.
+		 * @function disableFullscreen
+		 * @memberof module:preview/exporter~
+		 */
 		function disableFullscreen() {
 			if (document.exitFullScreen) {
 				document.exitFullScreen();
@@ -154,10 +244,20 @@ SOFTWARE.
 			}
 		}
 
+		/**
+		 * @returns {Element|undefined} The full screen element, if any.
+		 * @function isFullscreen
+		 * @memberof module:preview/exporter~
+		 */
 		function isFullscreen() {
 			return document.fullscreenElement || document.mozFullScreenElement || document.webkitFullscreenElement;
 		}
 		// Fullscreen toggle
+		/**
+		 * Switches full screen on or off.
+		 * @function toggleFullscreen
+		 * @memberof module:preview/exporter~
+		 */
 		function toggleFullscreen() {
 			if (!isFullscreen())
 				enableFullscreen();
@@ -173,10 +273,27 @@ SOFTWARE.
 	// Loaded assets that are ready for PJS to use
 	const pjsImages = {},
 		pjsSounds = {};
+	const pjsMusic = {};
+	let activeMusic = null;
+	let musicPlaybackRevision = 0;
+	let cancelMusicRetry = () => {};
 	// Initializes the program to make it load
+	/**
+	 * Adds CloverCode's functions and overrides to a Processing instance.
+	 * @param {Object} processing
+	 * @param {HTMLCanvasElement} canvas
+	 * @function importerKA
+	 * @memberof module:preview/exporter~
+	 */
 	window.importerKA = function(processing, canvas) {
 		const layout = (function(canvas) {
+			let lastWidth, lastHeight, lastScale;
 			// Updates the scale of the canvas to fit its parent element
+			/**
+			 * Scales the canvas to fit its parent.
+			 * @function updateScaling
+			 * @memberof module:preview/exporter~
+			 */
 			function updateScaling() {
 				var parent = canvas.parentElement;
 				var parentRect = parent.getBoundingClientRect();
@@ -186,10 +303,18 @@ SOFTWARE.
 				var scaleX = parentWidth / canvas.width;
 				var scaleY = parentHeight / canvas.height;
 
-				canvas.style.width = canvas.width + "px";
-				canvas.style.height = canvas.height + "px";
-				canvas.style.transformOrigin = "top left";
-				canvas.style.scale = Math.min(scaleX, scaleY);
+				const scale = Math.min(scaleX, scaleY);
+				if (canvas.width !== lastWidth || canvas.height !== lastHeight) {
+					canvas.style.width = canvas.width + "px";
+					canvas.style.height = canvas.height + "px";
+					canvas.style.transformOrigin = "top left";
+					lastWidth = canvas.width;
+					lastHeight = canvas.height;
+				}
+				if (scale !== lastScale) {
+					canvas.style.scale = scale;
+					lastScale = scale;
+				}
 			}
 
 			return {
@@ -198,8 +323,13 @@ SOFTWARE.
 				},
 			};
 		})(canvas);
+		if (typeof ResizeObserver === "function") {
+			const observer = new ResizeObserver(layout.update);
+			observer.observe(canvas.parentElement);
+			window.addEventListener("pagehide", () => observer.disconnect(), { once: true });
+		}
 		// Subsribe to various events to update the layout.
-		screen.orientation.addEventListener("change", layout.update);
+		screen.orientation?.addEventListener("change", layout.update);
 		window.addEventListener("resize", layout.update);
 		window.addEventListener("load", layout.update);
 		// To fix an issue where Processing.js throws an error on mobile and breaks the layout
@@ -215,11 +345,21 @@ SOFTWARE.
 		var canvasScaleX = 1;
 		var canvasScaleY = 1;
 		// Tells processing.js what the width and height actually is for certain rendering functions
+		/**
+		 * Temporarily applies the canvas scale to width and height.
+		 * @function pushSize
+		 * @memberof module:preview/exporter~
+		 */
 		function pushSize() {
 			processing.width *= canvasScaleX;
 			processing.height *= canvasScaleY;
 		}
 
+		/**
+		 * Undoes pushSize.
+		 * @function popSize
+		 * @memberof module:preview/exporter~
+		 */
 		function popSize() {
 			processing.width /= canvasScaleX;
 			processing.height /= canvasScaleY;
@@ -235,6 +375,11 @@ SOFTWARE.
 		};
 
 		// Ignore sketch-level size() requests; project settings own the canvas dimensions.
+		/**
+		 * Ignores the sketch's requested size; project settings control it. Resets the canvas.
+		 * @function size
+		 * @memberof module:preview/exporter~
+		 */
 		processing.size = function() {
 			processing.width = canvasWidth;
 			processing.height = canvasHeight;
@@ -246,11 +391,23 @@ SOFTWARE.
 		};
 		
 		// Sets the title for the project
+		/**
+		 * @param {string} value New page title.
+		 * @function title
+		 * @memberof module:preview/exporter~
+		 */
 		processing.title = function(value) {
 			document.title = value;
 		};
 		// Override loadImage and getImage.
 		// Image files should be stored in /images/filePath
+		/**
+		 * Loads an image once and reuses it. Also available as loadImage.
+		 * @param {string} source
+		 * @returns {Object} PImage.
+		 * @function getImage
+		 * @memberof module:preview/exporter~
+		 */
 		processing.loadImage = processing.getImage = function(source) {
 			source = assets.getImageURL(source);
 			if (!pjsImages[source]) {
@@ -270,6 +427,12 @@ SOFTWARE.
 		}
 		// Override getSound and playSound.
 		// Sound files should be stored in /sounds/filePath
+		/**
+		 * @param {string} source
+		 * @returns {HTMLAudioElement}
+		 * @function getSound
+		 * @memberof module:preview/exporter~
+		 */
 		processing.getSound = function(source) {
 			source = assets.getSoundURL(source);
 			if (!pjsSounds[source]) {
@@ -278,6 +441,12 @@ SOFTWARE.
 			}
 			return pjsSounds[source];
 		}
+		/**
+		 * @param {Object} sound
+		 * @param {number} [volume]
+		 * @function playSound
+		 * @memberof module:preview/exporter~
+		 */
 		processing.playSound = function(sound, volume = 1) {
 			sound.volume = volume;
 			sound.currentTime = 0;
@@ -285,13 +454,91 @@ SOFTWARE.
 				console.warn(e);
 			});
 		}
+		/**
+		 * @param {string} source Bundled track name.
+		 * @returns {HTMLAudioElement}
+		 * @function getMusic
+		 * @memberof module:preview/exporter~
+		 */
+		processing.getMusic = function(source) {
+			const url = assets.getMusicURL(source);
+			if (!pjsMusic[url]) pjsMusic[url] = assets.cache[url] || new Audio(url);
+			return pjsMusic[url];
+		};
+		/**
+		 * Plays one track at a time. If the browser blocks it, retries on the next click or key press.
+		 * @param {HTMLAudioElement} music
+		 * @param {Object} [options] `loop`, `volume` and `restart`.
+		 * @function playMusic
+		 * @memberof module:preview/exporter~
+		 */
+		processing.playMusic = function(music, options = {}) {
+			const revision = ++musicPlaybackRevision;
+			cancelMusicRetry();
+			if (activeMusic && activeMusic !== music) activeMusic.pause();
+			activeMusic = music;
+			if (options.loop !== undefined) music.loop = Boolean(options.loop);
+			if (options.volume !== undefined) music.volume = Math.max(0, Math.min(1, Number(options.volume) || 0));
+			if (options.restart || music.ended) music.currentTime = 0;
+			music.play().catch(error => {
+				if (revision !== musicPlaybackRevision) return;
+				if (error.name !== 'NotAllowedError') {
+					console.warn('Could not play music (' + music.src + '): ' + error.message);
+					return;
+				}
+				// retry blocked initialization playback on the next interaction
+				const retry = () => {
+					cancelMusicRetry();
+					if (revision === musicPlaybackRevision) processing.playMusic(music);
+				};
+				cancelMusicRetry = () => {
+					window.removeEventListener('pointerdown', retry);
+					window.removeEventListener('keydown', retry);
+				};
+				window.addEventListener('pointerdown', retry);
+				window.addEventListener('keydown', retry);
+			});
+		};
+		/**
+		 * @param {HTMLAudioElement} [music] Defaults to the current track.
+		 * @function pauseMusic
+		 * @memberof module:preview/exporter~
+		 */
+		processing.pauseMusic = function(music = activeMusic) {
+			if (music === activeMusic) {
+				musicPlaybackRevision++;
+				cancelMusicRetry();
+			}
+			if (music) music.pause();
+		};
+		/**
+		 * Pauses and rewinds.
+		 * @param {HTMLAudioElement} [music]
+		 * @function stopMusic
+		 * @memberof module:preview/exporter~
+		 */
+		processing.stopMusic = function(music = activeMusic) {
+			if (!music) return;
+			processing.pauseMusic(music);
+			music.currentTime = 0;
+		};
 		// Draws at the correct scale when no width and height are given
+		/**
+		 * Draws an image; captured screen images keep their original scale.
+		 * @function image
+		 * @memberof module:preview/exporter~
+		 */
 		processing.image = function(img, x, y, w, h) {
 			if (!w && !h)
 				old.image(img, x, y, img.width / (img.originScaleX || 1), img.height / (img.originScaleY || 1));
 			else old.image(img, x, y, w, h);
 		};
 		// Captures the correct part of the screen
+		/**
+		 * Reads a pixel or region of the canvas, allowing for canvas scale.
+		 * @function get
+		 * @memberof module:preview/exporter~
+		 */
 		processing.get = function() {
 			var ret;
 			if (arguments.length == 0)
@@ -306,17 +553,32 @@ SOFTWARE.
 			return ret;
 		};
 		// Makes sure these render on the whole canvas
+		/**
+		 * Paints the whole canvas.
+		 * @function background
+		 * @memberof module:preview/exporter~
+		 */
 		processing.background = function(...args) {
 			pushSize();
 			old.background.apply(processing, args);
 			popSize();
 		};
+		/**
+		 * Applies a filter to the whole canvas.
+		 * @function filter
+		 * @memberof module:preview/exporter~
+		 */
 		processing.filter = function(...args) {
 			pushSize();
 			old.filter.apply(processing, args);
 			popSize();
 		};
 		// Makes sure the canvas is still scaled correctly
+		/**
+		 * Resets transforms but keeps the canvas scale.
+		 * @function resetMatrix
+		 * @memberof module:preview/exporter~
+		 */
 		processing.resetMatrix = function() {
 			old.resetMatrix();
 			processing.scale(canvasScaleX, canvasScaleY);
@@ -333,26 +595,53 @@ SOFTWARE.
 		});
 		// Scales an axis based on the size of the canvas
 		// Takes a screen position as input
+		/**
+		 * @param {number} x Screen position.
+		 * @returns {number} Canvas position.
+		 * @function canvasX
+		 * @memberof module:preview/exporter~
+		 */
 		processing.canvasX = function(x) {
 			var clientRect = canvas.getBoundingClientRect();
 			var scaleX = clientRect.width / (processing.width * canvasScaleX);
 			return (x - clientRect.left) / (scaleX * canvasScaleX);
 		};
+		/**
+		 * @param {number} y Screen position.
+		 * @returns {number} Canvas position.
+		 * @function canvasY
+		 * @memberof module:preview/exporter~
+		 */
 		processing.canvasY = function(y) {
 			var clientRect = canvas.getBoundingClientRect();
 			var scaleY = clientRect.height / (processing.height * canvasScaleY);
 			return (y - clientRect.top) / (scaleY * canvasScaleY);
 		};
 		// Sets/toggles the fullscreen state
+		/**
+		 * @param {boolean} [bool] Omit to toggle.
+		 * @function fullscreen
+		 * @memberof module:preview/exporter~
+		 */
 		processing.fullscreen = function(bool) {
 			if (bool == true) fullscreen.enable();
 			else if (bool == false) fullscreen.disable();
 			else fullscreen.toggle();
 		};
 		// Disabled scaling the canvas to be fullscreen
+		/**
+		 * Only refreshes the layout.
+		 * @function noResize
+		 * @memberof module:preview/exporter~
+		 */
 		processing.noResize = function() {
 			layout.update();
 		};
+		/**
+		 * Hides the pointer.
+		 * @function noCursor
+		 * @memberof module:preview/exporter~
+		 */
 		processing.noCursor = function() {
 			processing.cursor("none");
 		};
@@ -367,7 +656,15 @@ SOFTWARE.
 	}
 
 	let pjsInstanceCount = 0;
-	window.runPJS = async function(program) {
+	/**
+	 * Preloads the assets named in a sketch, then runs it on the next `canvas.sketch`.
+	 * @param {Function} program
+	 * @param {?string} [compiledProgram] Output of compilePjs; without it the sketch runs inside `with`.
+	 * @returns {Promise<void>}
+	 * @function runPJS
+	 * @memberof module:preview/exporter~
+	 */
+	window.runPJS = async function(program, compiledProgram = null) {
 
 		const programString = program.toString();
 		// Find all getImage() or loadImage() calls to preload before the program starts
@@ -793,6 +1090,14 @@ SOFTWARE.
 				}
 			});
 		})();
+		// preload bundled music named in the sketch
+		(function() {
+			const music = /\bgetMusic\s*\(\s*(['"])(.*?)\1\s*\)/g;
+			let match;
+			while ((match = music.exec(programString)) !== null) {
+				assets.cacheSoundURL(assets.getMusicURL(match[2]));
+			}
+		})();
 		// Find all getSound() calls to preload
 		(function() {
 			const rpg = [
@@ -890,25 +1195,30 @@ SOFTWARE.
 				}
 			}
 		});
-		(function() {
+		canvas.addEventListener("keydown", event => {
+			if (event.key === "F11") __processing.fullscreen();
+		});
+		${compiledProgram ? `
+		(${compiledProgram}).call(__processing, __processing, window);
+		var sketchDraw = __processing.draw;
+		__processing.draw = function() {
+			window.__frameRate = __processing.__frameRate;
+			sketchDraw.call(__processing);
+		};
+		` : `(function() {
 			with (__processing) {
-				canvas.addEventListener("keydown", event => {
-					if (event.key === "F11") {
-						fullscreen();
-					}
-				});
 				${getFunctionBody(program)}
 				if (typeof draw !== "undefined") {
 				    var old = draw;
     					__processing.draw = function() {
 						window.__frameRate = processing.__frameRate;
-      						__processing.updateLayout();
       						old.call(__processing);
       					};
 				}
 				console.log("---Processing sketch sucessfully loaded---");
 			}
-		}).call(__processing);
+		}).call(__processing);`}
+		window.__cloverPreviewReady?.();
 				`;
 		script.type = "text/javascript";
 		document.body.appendChild(script);

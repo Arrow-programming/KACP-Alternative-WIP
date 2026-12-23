@@ -1,6 +1,19 @@
+/**
+ * Loading a project's comments.
+ * @module lib/community-comments
+ */
 import { supabase } from './supabase';
 import { contentId, contentPages } from './content-api';
 
+/**
+ * Combines older and v2 comments, oldest first. v2 rows are converted to the older shape
+ * and marked `source: 'v2'`.
+ * @param {string} projectId
+ * @param {string} category `tips_thanks` includes both tips and thanks in the older store.
+ * @param {Object} session
+ * @returns {Promise<Object[]>}
+ * @throws {Error} If any request fails.
+ */
 export async function loadProjectComments(projectId, category, session) {
   let legacy = supabase.from('project_comments')
     .select('id,project_id,author_id,parent_id,category,body,upvotes,downvotes,is_pinned,pinned_at,created_at,profiles(username,avatar_url,project_moderators(role)),project_comment_votes(value)')

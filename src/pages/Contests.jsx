@@ -11,7 +11,7 @@ export default function Contests() {
     let active = true
     supabase
       .from('contests')
-      .select('id,title,status,description,project_id,created_at,projects(id,title,thumbnail:code->>thumbnail)')
+      .select('id,status,description,project_id,created_at,projects(id,title,thumbnail:code->>thumbnail)')
       .order('created_at', { ascending: false })
       .then(({ data, error: loadError }) => {
         if (!active) return
@@ -62,12 +62,12 @@ export default function Contests() {
                 : <div className="project-card-preview" aria-hidden="true" />}
               <div className="project-card-details">
                 <div className="project-card-title-row">
-                  <h2>{contest.title}</h2>
+                  <h2>TITLE</h2>
                 </div>
                 <p>{contest.description}</p>
                 <div className="project-card-author-row">
-                  <Link className="button-primary" to="/new/html">
-                    Create entry
+                  <Link className="button-primary submit-entry" to="/new/html">
+                    Submit entry
                   </Link>
                 </div>
               </div>

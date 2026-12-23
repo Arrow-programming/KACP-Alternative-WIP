@@ -1,3 +1,7 @@
+/**
+ * Multi-file HTML projects: naming, parsing and bundling into one preview page.
+ * @module lib/projectFiles
+ */
 export const DEFAULT_HTML_FILES = [
   {
     name: 'index.html',
@@ -69,6 +73,10 @@ const LABEL_BY_EXT = {
 
 const INVALID_CHARS_RE = /[<>:"|?*]/;
 
+/**
+ * @param {string} text
+ * @returns {boolean}
+ */
 function hasControlChars(text) {
   for (let i = 0; i < text.length; i += 1) {
     if (text.charCodeAt(i) < 32) return true;
@@ -76,6 +84,10 @@ function hasControlChars(text) {
   return false;
 }
 
+/**
+ * @param {string} name
+ * @returns {string} Lowercase extension, or '' (also for dotfiles).
+ */
 export function getFileExtension(name) {
   const base = String(name ?? '').split('/').pop() ?? '';
   const dotIndex = base.lastIndexOf('.');
@@ -83,28 +95,52 @@ export function getFileExtension(name) {
   return base.slice(dotIndex + 1).toLowerCase();
 }
 
+/**
+ * @param {string} name
+ * @returns {boolean}
+ */
 export function isHtmlFile(name) {
   const ext = getFileExtension(name);
   return ext === 'html' || ext === 'htm';
 }
 
+/**
+ * @param {string} name
+ * @returns {boolean}
+ */
 export function isCssFile(name) {
   return getFileExtension(name) === 'css';
 }
 
+/**
+ * @param {string} name
+ * @returns {boolean} True for js, mjs and cjs.
+ */
 export function isJsFile(name) {
   const ext = getFileExtension(name);
   return ext === 'js' || ext === 'mjs' || ext === 'cjs';
 }
 
+/**
+ * @param {string} name
+ * @returns {string} Defaults to `text/plain`.
+ */
 export function getMimeType(name) {
   return MIME_BY_EXT[getFileExtension(name)] ?? 'text/plain';
 }
 
+/**
+ * @param {string} name
+ * @returns {string} Short label, defaulting to `FILE`.
+ */
 export function getFileKindLabel(name) {
   return LABEL_BY_EXT[getFileExtension(name)] ?? 'FILE';
 }
 
+/**
+ * @param {string} name
+ * @returns {string} Starting text for a new file of this type.
+ */
 export function getStarterContent(name) {
   const ext = getFileExtension(name);
   if (ext === 'html' || ext === 'htm') {
@@ -132,6 +168,11 @@ export function getStarterContent(name) {
   return '';
 }
 
+/**
+ * Cleans and validates a file path typed by the user.
+ * @param {string} rawName
+ * @returns {Object} `ok` with either `name` or `error`.
+ */
 export function normalizeFileName(rawName) {
   if (typeof rawName !== 'string') {
     return { ok: false, error: 'Enter a valid file name.' };
@@ -168,6 +209,12 @@ export function normalizeFileName(rawName) {
   return { ok: true, name: segments.join('/') };
 }
 
+/**
+ * Entry file first, then alphabetical. Returns a copy.
+ * @param {Object[]} files
+ * @param {string} [entryName]
+ * @returns {Object[]}
+ */
 export function sortFilesForTabs(files, entryName = 'index.html') {
   const entryLower = entryName.toLowerCase();
   return [...files].sort((a, b) => {
@@ -179,6 +226,12 @@ export function sortFilesForTabs(files, entryName = 'index.html') {
   });
 }
 
+/**
+ * Resolves a reference from one project file to another.
+ * @param {string} fromFile
+ * @param {string} rawRef
+ * @returns {?string} Null for external links, anchors, or paths above the root.
+ */
 export function resolveRelativePath(fromFile, rawRef) {
   if (typeof rawRef !== 'string') return null;
   let ref = rawRef.trim();
@@ -224,6 +277,12 @@ export function resolveRelativePath(fromFile, rawRef) {
   return stack.length > 0 ? stack.join('/') : null;
 }
 
+/**
+ * Reads any saved format (multi-file, single, or separate html/css/js).
+ * Falls back to the starter files.
+ * @param {?Object} code
+ * @returns {Object} `entry` and `files`.
+ */
 export function parseHtmlProjectFiles(code) {
   if (code?.format === 'multifile' && Array.isArray(code.files) && code.files.length > 0) {
     const seen = new Set();
@@ -292,6 +351,10 @@ export function parseHtmlProjectFiles(code) {
   };
 }
 
+/**
+ * @param {string} text
+ * @returns {string}
+ */
 function toBase64Utf8(text) {
   const bytes = new TextEncoder().encode(text);
   let binary = '';
@@ -301,6 +364,10 @@ function toBase64Utf8(text) {
   return btoa(binary);
 }
 
+/**
+ * @param {Object} file
+ * @returns {string}
+ */
 function toDataUrl(file) {
   const mime = getMimeType(file.name);
   if (mime === 'image/svg+xml' || mime.startsWith('text/') || mime === 'application/json' || mime === 'application/xml') {
@@ -309,10 +376,20 @@ function toDataUrl(file) {
   return `data:${mime};base64,${toBase64Utf8(file.content)}`;
 }
 
+/**
+ * Stops code from closing its script tag early.
+ * @param {string} source
+ * @returns {string}
+ */
 function escapeInlineScript(source) {
   return String(source ?? '').replace(/<\/script/gi, '<\\/script');
 }
 
+/**
+ * Lookup by exact name, then ignoring case.
+ * @param {Object[]} files
+ * @returns {Object}
+ */
 function createFileMap(files) {
   const exact = new Map();
   const lower = new Map();
@@ -328,6 +405,14 @@ function createFileMap(files) {
   };
 }
 
+/**
+ * Inlines local `@import` and `url()` references.
+ * @param {string} cssText
+ * @param {string} fromFile
+ * @param {Object} fileMap
+ * @param {Set<string>} [visited] Prevents import loops.
+ * @returns {string}
+ */
 function inlineCss(cssText, fromFile, fileMap, visited = new Set()) {
   if (visited.has(fromFile.toLowerCase())) return cssText;
   const nextVisited = new Set(visited);
@@ -357,6 +442,14 @@ function inlineCss(cssText, fromFile, fileMap, visited = new Set()) {
   return result;
 }
 
+/**
+ * Replaces local imports with data URLs.
+ * @param {string} jsText
+ * @param {string} fromFile
+ * @param {Object} fileMap
+ * @param {Set<string>} [visited] Prevents import loops.
+ * @returns {string}
+ */
 function rewriteModuleImports(jsText, fromFile, fileMap, visited = new Set()) {
   if (visited.has(fromFile.toLowerCase())) return jsText;
   const nextVisited = new Set(visited);
@@ -397,6 +490,12 @@ function rewriteModuleImports(jsText, fromFile, fileMap, visited = new Set()) {
   return output;
 }
 
+/**
+ * Script that lets the preview fetch, XHR and link to project files.
+ * @param {Object[]} files
+ * @param {string} currentFile
+ * @returns {string} JavaScript source.
+ */
 function buildVirtualFsScript(files, currentFile) {
   const vfs = {};
   for (const file of files) {
@@ -551,6 +650,15 @@ function buildVirtualFsScript(files, currentFile) {
 })();`;
 }
 
+/**
+ * Inlines a page's local styles, scripts, media and frames. Without DOMParser the
+ * page is returned unchanged.
+ * @param {Object} htmlFile
+ * @param {Object[]} files
+ * @param {Object} fileMap
+ * @param {Set<string>} [visitedHtml] Prevents frame loops.
+ * @returns {string}
+ */
 function bundleHtmlDocument(htmlFile, files, fileMap, visitedHtml = new Set()) {
   const htmlName = htmlFile.name;
   const htmlKey = htmlName.toLowerCase();
@@ -665,6 +773,12 @@ function bundleHtmlDocument(htmlFile, files, fileMap, visitedHtml = new Set()) {
   return hasDoctype ? `<!doctype html>\n${serialized}` : `<!doctype html>\n${serialized}`;
 }
 
+/**
+ * Builds the preview document. A non-HTML entry is shown as plain text.
+ * @param {Object[]} files
+ * @param {string} [entryName]
+ * @returns {string} HTML.
+ */
 export function bundleProjectFiles(files, entryName = 'index.html') {
   if (!Array.isArray(files) || files.length === 0) {
     return '<!doctype html><html><head></head><body></body></html>';

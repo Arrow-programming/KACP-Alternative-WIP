@@ -1,3 +1,17 @@
+/**
+ * Comment voting.
+ * @module lib/comment-votes
+ */
+/**
+ * Saves a vote. Voting the same way again removes it.
+ * @param {Object} comment `source === 'v2'` selects the content API, otherwise Supabase.
+ * @param {number} value 1 or -1.
+ * @param {Object} session
+ * @param {Object} supabase
+ * @param {Function} contentRequest
+ * @returns {Promise<void>}
+ * @throws {Error} If voting on your own comment, or saving fails.
+ */
 export async function saveCommentVote(comment, value, session, supabase, contentRequest) {
   if (comment.author_id === session.user.id) {
     throw new Error('You cannot vote on your own comment.');

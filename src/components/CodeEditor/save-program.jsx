@@ -1,5 +1,17 @@
+/**
+ * Saving a program.
+ * @module components/CodeEditor/save-program
+ */
 import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../../lib/project-storage';
 import { getCanvasDimension } from '../../lib/canvasDimensions';
+/**
+ * Captures a thumbnail, uploads the code and updates Supabase. Creates a new project for a
+ * spin-off or a first save. Errors are reported through the setters, not thrown.
+ * @param {Object} data Session, project, editor contents and state setters. `shouldSaveAsSpinOff` makes a copy.
+ * @returns {Promise<void>}
+ * @function saveProgram
+ * @memberof module:components/CodeEditor/save-program~
+ */
 export default async function saveProgram(data) {
 
   let session = data.session;
@@ -81,6 +93,13 @@ export default async function saveProgram(data) {
         : { ...liveCode, thumbnail, canvasWidth, canvasHeight };
     const codeMetadata = storedCodeMetadata(code);
 
+    /**
+     * Uploads the code, then inserts an unpublished project row. Removes the upload if the insert fails.
+     * @param {Object} fields Extra columns, such as `title`.
+     * @returns {Promise<void>}
+     * @function createProject
+     * @memberof module:components/CodeEditor/save-program~
+     */
     async function createProject(fields) {
       const id = crypto.randomUUID();
       await putProjectCode(id, code, session);
