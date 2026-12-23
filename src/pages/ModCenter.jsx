@@ -27,7 +27,7 @@ const VerificationPopup = ({ actionName, action, setVerifyOpen }) => {
     );
 };
 
-const ResolveForm = ({ report, target, setResolveFormOpen }) => {
+const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onCommentRemoved }) => {
     const [verifyOpen, setVerifyOpen] = useState(false);
     const { session } = useAuth();
     const [actionError, setActionError] = useState('');
@@ -43,6 +43,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
                 .eq('id', report.id);
             if (error) throw error;
         }
+        onResolved(report.id, report.source === 'v2' ? 'resolved' : `resolved:${resolution}`);
         setResolveFormOpen(false);
     };
     const hideProgram = async (id) => {
@@ -65,6 +66,14 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
         if (error) throw error;
         await resolveReport(newStanding);
     };
+    const removeComment = async () => {
+        if (!window.confirm('Remove this comment and its replies?')) return;
+        await contentRequest(`/api/v2/comments/${contentId(report.target_id)}`, {
+            method: 'DELETE', session,
+        });
+        onCommentRemoved();
+        await resolveReport('removed');
+    };
     const perform = async (action) => {
         try { setActionError(''); await action(); }
         catch (error) { setActionError(error.message ?? String(error)); }
@@ -76,7 +85,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
         : report.target_type === 'user'
           ? `${baseURL}profile/${report.target_id}`
           : null;
-    const targetName = target.title ?? target.username ?? 'Reported content';
+    const targetName = target.title ?? target.username ?? (report.target_type === 'post' ? 'comment' : 'Reported content');
     return (
         <section className='resolve-form-cover'>
             <div className='resolve-form'>
@@ -95,6 +104,15 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
                 </h2>
                 <h4>{report.profiles?.username ?? 'Member'} reported for <span style={{ color: "var(--primary)" }}>{report.reason}</span></h4>
                 <i style={{ color: "var(--muted)", marginBottom: "1rem" }}>{report.notes || "They did not provide any additional reasoning"}</i>
+                {report.target_type === 'post' && (
+                    <div className='reported-comment'>
+                        <p>{target.body ?? 'Comment content is unavailable.'}</p>
+                        {target.projectId && <a href={`${baseURL}project/${target.projectId}`} target="_blank" rel="noreferrer">View program</a>}
+                        {target.authorId && <a href={`${baseURL}profile/${target.authorId}`} target="_blank" rel="noreferrer">View author</a>}
+                        {target.category && <span>Category: {target.category}</span>}
+                        {target.deletedAt && <span>Comment already removed</span>}
+                    </div>
+                )}
                 {report.target_type === 'user' &&
                     <i style={{ color: "var(--muted)", marginBottom: "1rem" }}>Recommended action:
                         {' '}<span style={{ fontWeight: 'bold' }}>
@@ -123,6 +141,9 @@ const ResolveForm = ({ report, target, setResolveFormOpen }) => {
                                 Ban User
                             </button>
                         </>
+                    )}
+                    {report.source === 'v2' && report.target_type === 'post' && report.status === 'unresolved' && target.id && !target.deletedAt && (
+                        <button onClick={() => void perform(removeComment)}>Remove Comment</button>
                     )}
                 </div>
                 {verifyOpen && <VerificationPopup actionName='dismiss' action={() => void perform(() => resolveReport('dismissed'))} setVerifyOpen={setVerifyOpen} />}
@@ -180,13 +201,14 @@ const ModCenter = () => {
                         target_id: row.targetId, reason: row.reason, notes: row.notes,
                         status: row.status, created_at: row.createdAt,
                         profiles: byId.get(row.reporterId) ?? {}, source: 'v2',
+                        comment: row.comment,
                     })),
                 ].filter(row => row.target_type === category)
                     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
                 const data = combined.slice(curPage * reportsPerPage, (curPage + 1) * reportsPerPage);
                 const fetchedTargets = await Promise.all(data.map(report =>
                     report.source === 'v2' && report.target_type === 'post'
-                        ? Promise.resolve([{ id: report.target_id, title: 'Comment' }])
+                        ? Promise.resolve(report.comment ? [report.comment] : [])
                         : fetchTarget(report.target_type, report.target_id)));
                 if (!active) return;
                 setTargets(fetchedTargets);
@@ -275,7 +297,7 @@ const ModCenter = () => {
                             : report.target_type === 'user'
                               ? `${import.meta.env.BASE_URL}app/#/profile/${report.target_id}`
                               : null;
-                        const targetName = target.title ?? target.username ?? 'Reported content';
+                        const targetName = target.title ?? target.username ?? (report.target_type === 'post' ? 'comment' : 'Reported content');
                         // console.log(target)
                         return (
                             <div key={report.id} className='report-log'>
@@ -291,6 +313,9 @@ const ModCenter = () => {
                                 </div>
                                 <h4>Reason: <span style={{ color: "var(--primary)", fontWeight: "normal" }}>{report.reason}</span></h4>
                                 <p><span style={{ fontWeight: "bold" }}>Additional Info</span>: {report.notes ?? "None provided"}</p>
+                                {report.target_type === 'post' && (
+                                    <p className="reported-comment-preview">{target.body ? target.body.slice(0, 200) : 'Comment content is unavailable.'}</p>
+                                )}
                                 <div className='report-actions'>
                                     <button onClick={() => {
                                         setResolveFormOpen(true);
@@ -332,7 +357,17 @@ const ModCenter = () => {
             {resolveFormOpen &&
                 reports.length > 0 &&
                 targets.length > 0 &&
-                <ResolveForm report={reports[selectedReportIndex]} target={targets[selectedReportIndex]?.[0] ?? {}} setResolveFormOpen={setResolveFormOpen} />}
+                <ResolveForm
+                    report={reports[selectedReportIndex]}
+                    target={targets[selectedReportIndex]?.[0] ?? {}}
+                    setResolveFormOpen={setResolveFormOpen}
+                    onResolved={(reportId, status) => setReports(current => current.map(item =>
+                        item.id === reportId ? { ...item, status } : item))}
+                    onCommentRemoved={() => setTargets(current => current.map((items, index) =>
+                        index === selectedReportIndex
+                            ? items.map(item => ({ ...item, deletedAt: new Date().toISOString() }))
+                            : items))}
+                />}
         </main>
     );
 };

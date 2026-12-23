@@ -140,6 +140,8 @@ Profile IDs, usernames, roles, and profile discovery stay in Supabase. V2 holds 
 | `GET` | `/api/v2/mod/reports?status=&limit=&cursor=` | Moderator only; status `resolved` or `unresolved` |
 | `POST` | `/api/v2/mod/reports/{reportId}/resolve` | `{ "resolution": "..." }`; moderator only |
 
+For comment reports, the moderator-only report list includes the reported comment's body, author ID, project ID, category, and removal status in `comment`. Moderators can remove a live V2 comment with `DELETE /api/v2/comments/{commentId}` and then resolve the report. Removed comments remain visible in the report list for review.
+
 `notes` is optional on a report. Publication notification is a separate call after publication metadata changes; it does not publish the project itself.
 
 ## Additional content types
