@@ -10,6 +10,27 @@ import FullscreenButton from './Buttons/FullscreenButton';
 import { getFileExtension } from '../../lib/projectFiles';
 import useEditorTheme from '../../lib/useEditorTheme';
 import { editorValueTools } from '../../lib/editorValueToolsExtension';
+import { editorSearch } from '../../lib/editorSearch';
+import { editorControlIcon } from '../../lib/editorControlIcon';
+import { editorFoldPersistence } from '../../lib/editorFoldPersistence';
+import { editorCommentFolding } from '../../lib/editorCommentFolding';
+import { foldAll, foldGutter } from '@codemirror/language';
+import { Prec } from '@codemirror/state';
+import { keymap } from '@codemirror/view';
+import { getSearchQuery, openSearchPanel, searchPanelOpen, setSearchQuery } from '@codemirror/search';
+
+const editorBasicSetup = { foldGutter: false };
+const editorFoldKeymap = Prec.highest(keymap.of([
+  { key: 'Ctrl-Alt-0', run: foldAll, preventDefault: true },
+]));
+const editorFoldGutter = foldGutter({
+  markerDOM(open) {
+    const marker = document.createElement('span');
+    marker.title = open ? 'Fold line' : 'Unfold line';
+    marker.append(editorControlIcon(open ? 'down' : 'right'));
+    return marker;
+  },
+});
 
 // Picks the CodeMirror language support for a file. Unknown types (txt, md, csv, ...)
 // fall back to plain text instead of being mis-highlighted.
@@ -73,6 +94,7 @@ export default function Workspace({ type, data }) {
   const editorTheme = useEditorTheme();
   const consoleRef = useRef(null);
   const codeRef = useRef(null);
+  const finderRef = useRef({ open: false, query: null });
   const handleConsole = useCallback((entries, reset) => consoleRef.current?.push(entries, reset), []);
   const isJsMode = type === 'js';
   const hiddenFileNames = new Set((data.hiddenFileNames ?? []).map(name => name.toLowerCase()));
@@ -214,8 +236,11 @@ export default function Workspace({ type, data }) {
   // Memoised so CodeMirror isn't reconfigured with a fresh array on every keystroke.
   const activeName = activeFile?.name;
   const editorExtensions = useMemo(
-    () => [...getExtensionsForFile(activeName, isJsMode), editorValueTools],
-    [activeName, isJsMode],
+    () => [
+      ...getExtensionsForFile(activeName, isJsMode), editorValueTools, editorSearch,
+      editorFoldGutter, editorFoldKeymap, editorCommentFolding, editorFoldPersistence(projectId, editorKey),
+    ],
+    [activeName, isJsMode, projectId, editorKey],
   );
 
   const hasConsole = type !== 'shader';
@@ -800,8 +825,20 @@ export default function Workspace({ type, data }) {
           value={editorValue}
           height={`${canvasHeight}px`}
           extensions={editorExtensions}
+          basicSetup={editorBasicSetup}
           theme={editorTheme}
           editable={editorReady}
+          onCreateEditor={view => {
+            const { open, query } = finderRef.current;
+            if (query) view.dispatch({ effects: setSearchQuery.of(query) });
+            if (open) openSearchPanel(view);
+          }}
+          onUpdate={update => {
+            finderRef.current = {
+              open: searchPanelOpen(update.state),
+              query: getSearchQuery(update.state),
+            };
+          }}
           onChange={value => {
             if (isJsMode) {
               setEditedSource(value);

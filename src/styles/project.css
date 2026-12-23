@@ -804,6 +804,183 @@
   /* Text colour comes from the CodeMirror theme (light/dark), set in Workspace.jsx. */
 }
 
+.project-editor-panel .cm-foldGutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 3px;
+  color: var(--ink);
+}
+
+.project-editor-panel .cm-foldGutter span {
+  display: inline-flex;
+  width: 20px;
+  height: 16px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.project-editor-panel .cm-foldGutter svg,
+.editor-search-panel button svg {
+  display: block;
+  flex: none;
+}
+
+.project-editor-panel .cm-foldGutter span:hover {
+  background: var(--surface-hover);
+  color: var(--primary);
+}
+
+.project-editor-panel .cm-panels-top {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: auto;
+  z-index: 5;
+  width: min(100%, 390px);
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 0 6px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 3px 10px var(--shadow);
+}
+
+.editor-search-panel {
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  font-family: 'Segoe UI', Arial, sans-serif;
+}
+
+.editor-search-rows {
+  flex: 1;
+  min-width: 0;
+}
+
+.editor-search-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.editor-search-field {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface-code, var(--surface));
+}
+
+.editor-search-row input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
+  padding: 2px 5px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface-code, var(--surface));
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+}
+
+.editor-search-field input {
+  flex: 1;
+  width: 0;
+  border: 0;
+  background: transparent;
+}
+
+.editor-search-panel button {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 0 auto;
+  min-width: 22px;
+  height: 22px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.editor-search-row button {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+}
+
+.editor-search-panel button svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.75;
+}
+
+.editor-search-panel .editor-search-expand {
+  min-width: 16px;
+  width: 16px;
+  height: auto;
+  align-self: stretch;
+}
+
+.editor-replace-row {
+  margin-top: 3px;
+  padding-right: 24px;
+}
+
+.editor-replace-row[hidden] {
+  display: none;
+}
+
+.editor-search-panel button:hover,
+.editor-search-panel button[aria-pressed='true'] {
+  border-color: var(--border);
+  background: var(--surface-hover);
+  color: var(--primary);
+}
+
+.editor-search-panel button[aria-pressed='true'] {
+  border-color: var(--primary);
+}
+
+.editor-search-panel :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.editor-search-options {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+}
+
+.editor-search-message {
+  min-width: 58px;
+  padding: 0 3px;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.editor-search-message.is-error {
+  color: var(--urgent);
+}
+
 /* Dark editor: keep One Dark's syntax colours but sit on the app's panel colours. */
 :root.dark .project-editor-panel .cm-editor,
 :root.dark .project-editor-panel .cm-editor .cm-gutters {
