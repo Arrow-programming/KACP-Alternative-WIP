@@ -180,7 +180,7 @@ export default function Notifications() {
     if (notification.notification_type === 'profile_post') {
       openPage(`profile/${notification.actor_id}`);
     } else {
-      openPage(`project/${notification.project_id}`);
+      openPage(`project/${notification.project_id}?comment=${notification.comment_id}`);
     }
   }
 
