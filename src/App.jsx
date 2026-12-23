@@ -17,6 +17,7 @@ import Notifications from './pages/Notifications';
 import ModCenter from './pages/ModCenter'
 import DarkModeBtn from './components/DarkModeButton';
 import HamburgerMenu from './components/HamburgerMenu';
+import Settings from './pages/settings/main';
 
 export function useProfileStatus(userId) {
     const [profileStatus, setProfileStatus] = useState(null);
@@ -405,6 +406,7 @@ function AppContent() {
           <Route path="/profile/:id" element={<Profile />} />
           <Route path="/subscriptions/:id" element={<Subscriptions />} />
           <Route path="/mod-center" element={<ModCenter />} />
+          <Route path="/settings-test" element={<Settings />} />
         </Routes>
       </div>
       {isNotificationsOpen && (

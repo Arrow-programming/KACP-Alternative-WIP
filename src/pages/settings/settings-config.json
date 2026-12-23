@@ -1,0 +1,38 @@
+
+// Do not import this file.
+// Do not import this file.
+
+// Import ./settings-config.js as it has built in checks to make sure that the json does not get messed up
+
+{
+	"tabs": ["profile", "account", "appearance", "behavior"],
+	"settings": [
+		{
+			"id": "darkmode",
+			"name": "Dark Mode",
+			"tab": "appearance",
+			"description": "",
+			"type": "toggle",
+			"allowedValues": [true, false]
+		},
+		{
+			"id": "defaultlanguage",
+			"name": "Default Programming Language",
+			"tab": "behavior",
+			"description": "test description",
+			"type": "select",
+			"allowedValues": ["HTML", "pjs", "p5.js", "glsl"]
+		},
+		{
+			"id": "receivenotifications",
+			"name": "Receive Notifications",
+			"tab": "behavior",
+			"description": "",
+			"type": "toggle",
+			"allowedValues": [true, false]
+		}
+	],
+	"checks": {
+		"allowedTypes": ["toggle", "select"]
+	}
+}
