@@ -95,6 +95,9 @@ export default function Comment({
   vote: { onVote, vote, pendingVoteId, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
+  const itemRef = useRef(null);
+  const [highlighted, setHighlighted] = useState(false);
+
   useEffect(() => {
     if(focused && itemRef.current){
       // 0ms timeout to queue the operation until rendering finishes
@@ -111,10 +114,6 @@ export default function Comment({
   // rerender the entire discussion forums, which is super undesirable.
   const [updateTrigger, setUpdateTrigger] = useState(0);
   const forceUpdate = () => setUpdateTrigger(val => val + 1);
-
-  const itemRef = useRef(null);
-
-  const [highlighted, setHighlighted] = useState(false);
 
   function loadData() {
     if (!(comment.author_id in userInfoCache)) {
