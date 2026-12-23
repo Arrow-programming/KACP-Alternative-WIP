@@ -11,4 +11,5 @@
 @import './styles/dark-mode.css';
 @import './styles/footer.css';
 @import './styles/login.css';
-@import './styles/mod-center.css'
+@import './styles/mod-center.css';
+@import './styles/settings.css';

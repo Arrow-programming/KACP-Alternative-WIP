@@ -5,12 +5,32 @@
 // Import ./settings-config.js as it has built in checks to make sure that the json does not get messed up
 
 {
-	"tabs": ["profile", "account", "appearance", "behavior"],
+	"tabs": [
+		{
+			"id": "profile",
+			"name": "Profile",
+			"children": []
+		},
+		{
+			"id": "account",
+			"name": "Account",
+			"children": []
+		},
+		{
+			"id": "appearance",
+			"name": "Appearance",
+			"children": ["darkmode"]
+		},
+		{
+			"id": "behavior",
+			"name": "Behavior",
+			"children": ["defaultlanguage", "receivenotifications"]
+		}
+	],
 	"settings": [
 		{
 			"id": "darkmode",
 			"name": "Dark Mode",
-			"tab": "appearance",
 			"description": "",
 			"type": "toggle",
 			"allowedValues": [true, false],
@@ -19,7 +39,6 @@
 		{
 			"id": "defaultlanguage",
 			"name": "Default Programming Language",
-			"tab": "behavior",
 			"description": "test description",
 			"type": "select",
 			"allowedValues": ["none", "HTML", "pjs", "p5.js", "glsl"],
@@ -28,7 +47,6 @@
 		{
 			"id": "receivenotifications",
 			"name": "Receive Notifications",
-			"tab": "behavior",
 			"description": "",
 			"type": "toggle",
 			"allowedValues": [true, false],

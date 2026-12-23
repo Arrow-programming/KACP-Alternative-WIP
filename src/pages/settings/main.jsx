@@ -17,12 +17,17 @@ export default function Settings () {
 		<main className="settings-container">
 			
 			<SettingsHero />
-			<SettingsTabBar />
-			<SettingsOptions 
-				session={session}
-				currentTab={currentTab}
-			/>
 
+			<div className="settings-contents">
+				<SettingsTabBar 
+					currentTab={currentTab}
+					setCurrentTab={setCurrentTab}
+				/>
+				<SettingsOptions 
+					session={session}
+					currentTab={currentTab}
+				/>
+			</div>
 		</main>
 
 	)
