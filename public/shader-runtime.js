@@ -689,6 +689,7 @@ void main() {
       previousTime = timestamp;
 
       drawFrame(time, deltaTime);
+      if (!hasRenderedFrame) window.__cloverPreviewReady?.();
       frameCount += 1;
       hasRenderedFrame = true;
       //Handle paused time correctly this time to preserve edit pause.
@@ -704,6 +705,7 @@ void main() {
 
   //light this candle
   start().catch(error => {
+    window.__cloverPreviewFailed?.();
     releaseResources();
     showStatus(error instanceof Error ? error.message : String(error), true);
   });

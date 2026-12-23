@@ -421,7 +421,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       />
       <ActionBar
         data={{
-          currentUserId, project, openSettings, openHelpRequests, openCollab, savingProject, save, editorReady, restartProgram,
+          currentUserId, project, openSettings, openHelpRequests, openCollab, savingProject, save, editorReady, restartProgram, documentation,
         }}
       />
       {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}

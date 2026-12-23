@@ -18,7 +18,9 @@ function objectPath(projectId) {
 
 async function storageError(response) {
   const detail = await response.json().catch(() => null);
-  return new Error(detail?.error || `Project storage request failed (${response.status}).`);
+  const error = new Error(detail?.error || `Project storage request failed (${response.status}).`);
+  error.status = response.status;
+  return error;
 }
 
 export async function putProjectCode(projectId, code, session) {

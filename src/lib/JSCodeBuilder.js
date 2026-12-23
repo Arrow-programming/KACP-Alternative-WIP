@@ -1,4 +1,6 @@
 import { programImageSources } from './programImages.js';
+import { programSoundSources } from './programSounds.js';
+import { programMusicSources } from './programMusic.js';
 import { compilePjs } from './compilePjs.js';
 
 function parseDirectives(baseCode) {
@@ -139,15 +141,21 @@ export default function buildJs(width, height, title, baseCode) {
     if (useLegacyRenderer) {
         imports = `<canvas class="sketch" width="${width}" height="${height}"></canvas>
                           <script>window.__cloverImages = ${JSON.stringify(programImageSources).replace(/</g, '\\u003c')};</script>
+                          <script>window.__cloverSounds = ${JSON.stringify(programSoundSources).replace(/</g, '\\u003c')};</script>
+                          <script>window.__cloverMusic = ${JSON.stringify(Object.fromEntries(Object.entries(programMusicSources).map(([name, src]) => [name, new URL(src, `${baseURL}/`).href]))).replace(/</g, '\\u003c')};</script>
                          <script type="text/javascript" src="${baseURL}/processing.js"></script>
                          <script type="text/javascript" src="${baseURL}/exporter.js"></script>`;
         codeWithBackend = `const Program = () => {
             ${baseCode}
         };
         try {
-            runPJS(Program, ${JSON.stringify(compilePjs(baseCode))});
+            runPJS(Program, ${JSON.stringify(compilePjs(baseCode))}).catch(err => {
+                console.error(err);
+                window.__cloverPreviewFailed?.();
+            });
         } catch (err) {
             console.error(err);
+            window.__cloverPreviewFailed?.();
         }`;
     } else {
         codeWithBackend = `(() => {
@@ -157,7 +165,9 @@ export default function buildJs(width, height, title, baseCode) {
             p5.prototype.createCanvas = function (...args) {
                 if (configuredCanvas) return originalCreateCanvas.apply(this, args);
                 configuredCanvas = true;
-                return originalCreateCanvas.call(this, ${width}, ${height}, ...args.slice(2));
+                const canvas = originalCreateCanvas.call(this, ${width}, ${height}, ...args.slice(2));
+                requestAnimationFrame(() => window.__cloverPreviewReady?.());
+                return canvas;
             };
         })();
         ${baseCode}`;
@@ -179,6 +189,7 @@ export default function buildJs(width, height, title, baseCode) {
 <html lang="en">
     <head>
         <meta charset="UTF-8">
+        <meta name="clover-runtime" content="${useLegacyRenderer ? 'pjs' : 'p5'}">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>${escapeHtml(title)}</title>
 

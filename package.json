@@ -10,6 +10,7 @@
     "test:storage": "node --test --test-concurrency=1 tests/comment-actions.test.mjs tests/comment-votes.test.mjs tests/mod-center-render.test.mjs tests/new-program-sign-in.test.mjs tests/notification-compat.test.mjs tests/project-storage.test.mjs tests/supabase-write-path.test.mjs tests/v2-api-boundary.test.mjs",
     "test:docs": "node --test tests/processing-docs.test.mjs tests/processing-image.test.mjs",
     "test:editor": "node --test tests/editor-value-tools.test.mjs tests/pjs-layout.test.mjs tests/pjs-compiler.test.mjs",
+    "test:loading": "node --test tests/project-loading.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -18,6 +19,7 @@
     "@codemirror/lang-html": "^6.4.12",
     "@codemirror/lang-javascript": "^6.2.5",
     "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.4",
     "@emotion/react": "^11.14.0",

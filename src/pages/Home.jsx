@@ -11,9 +11,9 @@ const sortTabs = [
   {id: "votes", label: "Popular"}
 ]
 
-function fetchProjectsPage({ page, term, searchType, category, sort, range, rangeStart, rangeEnd }) {
+function fetchProjectsPage({ page, term, searchType, category, sort, range, rangeStart, rangeEnd }, signal) {
   const query = new URLSearchParams({ page, term, searchType, category, sort, range, rangeStart, rangeEnd });
-  return contentRequest(`/api/v2/discovery/projects?${query}`)
+  return contentRequest(`/api/v2/discovery/projects?${query}`, { signal })
     .then(({ items, total }) => ({ data: items, count: total, error: null }))
     .catch(error => ({ data: null, count: 0, error }));
 }
@@ -98,12 +98,9 @@ function VotesRange({ rangeStart, rangeEnd, onStartChange, onEndChange }) {
 }
 
 export default function Home() {
-  const [projects, setProjects] = useState([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [results, setResults] = useState(null);
   const [sort, setSort] = useState('hot');
-  const [page, setPage] = useState(1);
+  const [request, setRequest] = useState(null);
   const [search, setSearch] = useState('');
   const [term, setTerm] = useState(''); // search text after a short typing pause
   const [searchType, setSearchType] = useState('project');
@@ -113,42 +110,71 @@ export default function Home() {
   const [rangeStart, setRangeStart] = useState('');
   const [rangeEnd, setRangeEnd] = useState('');
   const latestRequest = useRef(0);
+  const loadMoreRef = useRef(null);
+  const filterKey = JSON.stringify([term, searchType, category, sort, range, rangeStart, rangeEnd]);
+  const page = request?.filterKey === filterKey ? request.page : 1;
+  const attempt = request?.filterKey === filterKey ? request.attempt : 0;
+  const requestKey = JSON.stringify([filterKey, page, attempt]);
+  const projects = results?.filterKey === filterKey ? results.projects : [];
+  const total = results?.filterKey === filterKey ? results.total : 0;
+  const loading = results?.requestKey !== requestKey;
+  const error = !loading ? results.error : '';
+  const hasMore = results?.filterKey === filterKey && results.hasMore;
 
   // Wait for a pause in typing so we don't query on every keystroke
   useEffect(() => {
-    const timer = setTimeout(() => setTerm(search.trim()), 300);
+    const timer = setTimeout(() => {
+      setTerm(search.trim());
+      setRequest(null);
+    }, 300);
     return () => clearTimeout(timer);
   }, [search]);
 
   useEffect(() => {
     const requestId = ++latestRequest.current;
+    const controller = new AbortController();
     const filters = { page, term, searchType, category, sort, range, rangeStart, rangeEnd };
 
-    fetchProjectsPage(filters).then(result => {
+    fetchProjectsPage(filters, controller.signal).then(result => {
       if (requestId !== latestRequest.current) return; // a newer request replaced this one
 
       const { data, count, error: queryError } = result;
 
-      if (queryError) {
-        setError(queryError.message);
-        setProjects([]);
-        setTotal(0);
-      } else {
-        const lastPage = Math.max(1, Math.ceil((count ?? 0) / PAGE_SIZE));
-        if (page > lastPage) {
-          setPage(lastPage);
-          return;
-        }
-        setError('');
-        setProjects(data ?? []);
-        setTotal(count ?? 0);
-      }
-      setLoading(false);
+      setResults(previous => {
+        const existing = previous?.filterKey === filterKey ? previous.projects : [];
+        const items = data ?? [];
+        const seen = new Set(existing.map(project => project.id));
+        return {
+          filterKey,
+          requestKey,
+          projects: queryError ? existing : page === 1 ? items : [
+            ...existing, ...items.filter(project => !seen.has(project.id)),
+          ],
+          total: queryError ? (previous?.filterKey === filterKey ? previous.total : 0) : count ?? 0,
+          error: queryError ? queryError.message : '',
+          hasMore: !queryError && items.length > 0 && page * PAGE_SIZE < (count ?? 0),
+        };
+      });
     });
-  }, [page, term, searchType, category, sort, range, rangeStart, rangeEnd]);
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const currentPage = Math.min(page, totalPages);
+    return () => {
+      latestRequest.current++;
+      controller.abort();
+    };
+  }, [page, term, searchType, category, sort, range, rangeStart, rangeEnd, filterKey, requestKey]);
+
+  useEffect(() => {
+    if (loading || error || !hasMore || !loadMoreRef.current || !('IntersectionObserver' in window)) return;
+
+    const preloadDistance = Math.max(800, window.innerHeight);
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      setRequest({ filterKey, page: page + 1, attempt: 0 });
+    }, { rootMargin: `0px 0px ${preloadDistance}px 0px` });
+    observer.observe(loadMoreRef.current);
+    return () => observer.disconnect();
+  }, [loading, error, hasMore, filterKey, page]);
   const filtering = term !== '' || category !== 'all' || range !== 'none';
   const activeSortTab = sortTabs.findIndex(tab => tab.id === sort);
 
@@ -177,7 +203,6 @@ export default function Home() {
                     value={search}
                     onChange={event => {
                       setSearch(event.target.value);
-                      setPage(1);
                     }}
                   />
                 </div>
@@ -188,7 +213,7 @@ export default function Home() {
                     value={searchType}
                     onChange={event => {
                       setSearchType(event.target.value);
-                      setPage(1);
+                      setRequest(null);
                     }}
                   >
                     <option value="project">Title</option>
@@ -222,7 +247,7 @@ export default function Home() {
                       value={category}
                       onChange={event => {
                         setCategory(event.target.value);
-                        setPage(1);
+                        setRequest(null);
                       }}
                     >
                       <option value="all">All programs</option>
@@ -237,7 +262,7 @@ export default function Home() {
                       value={sort}
                       onChange={event => {
                         setSort(event.target.value);
-                        setPage(1);
+                        setRequest(null);
                       }}
                     >
                       <option value="hot">Hot</option>
@@ -256,7 +281,7 @@ export default function Home() {
                         setRange(event.target.value);
                         setRangeStart(event.target.value === 'age' ? 'week' : '');
                         setRangeEnd('');
-                        setPage(1);
+                        setRequest(null);
                       }}
                     >
                       <option value="none">No additional filter</option>
@@ -273,11 +298,11 @@ export default function Home() {
                         rangeEnd={rangeEnd}
                         onStartChange={value => {
                           setRangeStart(value);
-                          setPage(1);
+                          setRequest(null);
                         }}
                         onEndChange={value => {
                           setRangeEnd(value);
-                          setPage(1);
+                          setRequest(null);
                         }}
                       />
                     </div>
@@ -289,7 +314,7 @@ export default function Home() {
                         rangeStart={rangeStart}
                         onChange={value => {
                           setRangeStart(value);
-                          setPage(1);
+                          setRequest(null);
                         }}
                       />
                     </label>
@@ -302,11 +327,11 @@ export default function Home() {
                         rangeEnd={rangeEnd}
                         onStartChange={value => {
                           setRangeStart(value);
-                          setPage(1);
+                          setRequest(null);
                         }}
                         onEndChange={value => {
                           setRangeEnd(value);
-                          setPage(1);
+                          setRequest(null);
                         }}
                       />
                     </div>
@@ -318,7 +343,7 @@ export default function Home() {
           <div className="section-heading">
             <div className="program-results-heading">
               <h2>Browse programs</h2>
-              {!loading && !error && <span>{total.toLocaleString()} {total === 1 ? 'program' : 'programs'}</span>}
+              {(!loading || projects.length > 0) && !error && <span>{total.toLocaleString()} {total === 1 ? 'program' : 'programs'}</span>}
             </div>
             <div className="project-controls">
               <div
@@ -334,7 +359,7 @@ export default function Home() {
                     key={tab.id}
                     onClick={() => {
                       setSort(tab.id);
-                      setPage(1);
+                      setRequest(null);
                     }}
                     role="tab"
                     aria-selected={sort === tab.id}
@@ -347,7 +372,7 @@ export default function Home() {
             </div>
 
           </div>
-        {loading && <div className="project-grid">{
+        {loading && projects.length === 0 && <div className="project-grid">{
           (() => {
             const out = []
 
@@ -410,27 +435,23 @@ export default function Home() {
             })}
           </div>
 
-          {!loading && !error && total > 0 && (
-            <nav className="project-pagination" aria-label="Project pages">
+          <div className="project-load-more" ref={loadMoreRef}>
+            <span role="status">{loading && projects.length > 0 ? 'Loading more programs…' : ''}</span>
+            {!loading && (error || hasMore) && (
               <button
                 className="button-secondary"
                 type="button"
-                onClick={() => setPage(current => Math.max(1, current - 1))}
-                disabled={currentPage === 1}
+                disabled={loading}
+                onClick={() => setRequest({
+                  filterKey,
+                  page: error ? page : page + 1,
+                  attempt: error ? attempt + 1 : 0,
+                })}
               >
-                Previous
+                {error && projects.length === 0 ? 'Retry' : 'Load more'}
               </button>
-              <span>Page {currentPage} of {totalPages}</span>
-              <button
-                className="button-secondary"
-                type="button"
-                onClick={() => setPage(current => Math.min(totalPages, current + 1))}
-                disabled={currentPage === totalPages}
-              >
-                Next
-              </button>
-            </nav>
-          )}
+            )}
+          </div>
           </div>
         </section>
     </main>

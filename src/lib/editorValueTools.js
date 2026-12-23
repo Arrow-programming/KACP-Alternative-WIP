@@ -51,11 +51,13 @@ export function valueToolTarget(state) {
     const callee = call?.firstChild;
     const text = state.sliceDoc(node.from, node.to);
     if (args?.name === 'ArgList' && call?.name === 'CallExpression'
-      && ['getImage', 'loadImage'].includes(state.sliceDoc(callee.from, callee.to))
+      && ['getImage', 'loadImage', 'getSound', 'getMusic'].includes(state.sliceDoc(callee.from, callee.to))
       && args.getChildren('String').length === 1
       && state.sliceDoc(args.from + 1, args.to - 1).trim() === text
       && /^(['"])[^\\\r\n]*\1$/.test(text)) {
-      return { kind: 'image', from: node.from + 1, to: node.to - 1, name: text.slice(1, -1) };
+      const name = state.sliceDoc(callee.from, callee.to);
+      const kind = name === 'getMusic' ? 'music' : name === 'getSound' ? 'sound' : 'image';
+      return { kind, from: node.from + 1, to: node.to - 1, name: text.slice(1, -1) };
     }
   }
   if (ancestors.some(item => /Comment|String|Template|RegExp/.test(item.name))) return null;

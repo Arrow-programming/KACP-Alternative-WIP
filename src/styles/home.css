@@ -577,7 +577,7 @@
   color: var(--urgent);
 }
 
-.project-pagination {
+.project-load-more {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -587,17 +587,17 @@
   font-size: 13px;
 }
 
-.project-pagination button {
+.project-load-more button {
   color: var(--ink);
   font: inherit;
   cursor: pointer;
 }
 
-.project-pagination button:hover:not(:disabled) {
+.project-load-more button:hover:not(:disabled) {
   border-color: var(--mint);
 }
 
-.project-pagination button:disabled {
+.project-load-more button:disabled {
   cursor: default;
   opacity: .45;
 }

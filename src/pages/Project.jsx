@@ -7,7 +7,10 @@ import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
 import { saveCommentVote } from '../lib/comment-votes';
 import { createComment, removeComment, updateComment, setCommentPin } from '../lib/comment-actions';
-import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
+import { deleteProjectCode } from '../lib/project-storage';
+import { loadProject, ProjectNotFoundError } from '../lib/loadProject';
+import NotFound from './NotFound';
+import CloverLoading from '../components/CloverLoading';
 import { saveProjectSettings } from '../lib/projectSettings';
 import { useProfileStatus } from '../App';
 import FlagForm from '../components/FlagForm'
@@ -89,6 +92,9 @@ export default function Project() {
   const { session, loading: authLoading } = useAuth();
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadedFor, setLoadedFor] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  const [loadRevision, setLoadRevision] = useState(0);
   const [error, setError] = useState('');
   const [discussionTab, setDiscussionTab] = useState('tips_thanks');
   const [projectTab, setProjectTab] = useState('documentation');
@@ -217,55 +223,32 @@ export default function Project() {
     if (authLoading) return;
     let active = true;
 
-    async function loadProject() {
-      if (!id) {
-        setError('This project link is missing an ID.');
-        setLoading(false);
-        return;
-      }
-
-      const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
-        .eq('id', id)
-        .maybeSingle();
-
-      if (data.is_published) setProjectTab("discussion");
-
-      if (!active) return;
-      if (queryError) {
-        setError(queryError.message);
-      } else if (!data || (!data.is_published
-        && data.author_id !== currentUserId
-        && !(data.project_contributors ?? []).some(contributor => contributor.user_id === currentUserId))) {
-        setError('This project doesn’t exist or isn’t available to you.');
-      } else {
-        try {
-          const stored = isStoredProject(data.code);
-          const storageSession = stored && !data.is_published
-            ? (await supabase.auth.getSession()).data.session
-            : null;
-          const code = await getProjectCode(data, storageSession);
-          if (!active) return;
-          const loaded = {
-            ...data,
-            canvas_width: code.canvasWidth,
-            canvas_height: code.canvasHeight,
-            code,
-            code_storage: stored ? 'spektor' : 'supabase',
-          };
-          if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
-          setProject(loaded);
-        } catch (loadError) {
-          if (!active) return;
-          setError(loadError instanceof Error ? loadError.message : String(loadError));
+    async function fetchProject() {
+      setLoading(true);
+      setError('');
+      setNotFound(false);
+      setProject(null);
+      try {
+        const loaded = await loadProject(supabase, id, currentUserId);
+        if (!active) return;
+        if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
+        setProjectTab(loaded.is_published ? 'discussion' : 'documentation');
+        setProject(loaded);
+      } catch (loadError) {
+        if (!active) return;
+        if (loadError instanceof ProjectNotFoundError) setNotFound(true);
+        else setError(loadError instanceof Error ? loadError.message : String(loadError));
+      } finally {
+        if (active) {
+          setLoadedFor(`${id}:${currentUserId ?? 'guest'}:${loadRevision}`);
+          setLoading(false);
         }
       }
-      if (active) setLoading(false);
     }
 
-    void loadProject();
+    void fetchProject();
     return () => { active = false; };
-  }, [authLoading, id, currentUserId]);
+  }, [authLoading, id, currentUserId, loadRevision]);
 
   useEffect(() => {
     if (!projectId || projectTab !== 'spin-offs') return;
@@ -836,15 +819,17 @@ export default function Project() {
     return rightTime - leftTime;
   });
 
-  if (loading) {
-    return <main className="project-page"><p className="state-message">Loading project…</p></main>;
+  if (authLoading || loading || loadedFor !== `${id}:${currentUserId ?? 'guest'}:${loadRevision}`) {
+    return <main className="project-page"><CloverLoading label="Loading project…" /></main>;
   }
+  if (notFound) return <NotFound />;
   if (error || !project) {
     return (
       <main className="project-page">
         <section className="project-error">
           <h1>Unavailable</h1>
           <p role="alert">{error || 'This project doesn’t exist or isn’t available to you.'}</p>
+          <button className="button-secondary" type="button" onClick={() => setLoadRevision(value => value + 1)}>Try again</button>
           <Link className="button-primary" to="/">Browse</Link>
         </section>
       </main>

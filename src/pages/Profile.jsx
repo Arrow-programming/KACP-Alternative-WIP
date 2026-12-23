@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
+import ProfileSkeleton from '../components/ProfileSkeleton';
 import RoleBadges from '../components/RoleBadges'
 import FlagForm from '../components/FlagForm'
 import { useAuth } from '../lib/AuthContext'
@@ -228,7 +229,7 @@ export default function Profile() {
   }, [id, session]);
 
   if (loading || loadedId !== id) {
-    return <main className="profile-page"><p className="state-message">Loading profile…</p></main>;
+    return <ProfileSkeleton />;
   }
   if (error || !profile) {
     return (

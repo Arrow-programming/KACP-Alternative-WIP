@@ -4,7 +4,8 @@ import ProfileAvatar from '../components/ProfileAvatar'
 import { useAuth, signIn } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import { contentId, contentRequest } from '../lib/content-api'
-import pencilIcon from '../assets/pencil.png'
+import EditProfileIcon from '../components/EditProfileIcon';
+import EditProfileSkeleton from '../components/EditProfileSkeleton';
 import { avatarOptions, avatarUnlocks, isAvatarUnlocked, unlockHint } from '../lib/avatars'
 
 import { DEFAULT_AVATAR_VALUE } from '../lib/avatars'
@@ -292,7 +293,7 @@ export default function EditProfile() {
   }
 
   if (authLoading || loading || loadedForUser !== (session?.user.id ?? null)) {
-    return <main className="profile-page"><p className="state-message">Loading profile settings…</p></main>;
+    return <EditProfileSkeleton />;
   }
   if (!session) {
     return (
@@ -326,7 +327,7 @@ export default function EditProfile() {
               >
                 <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
                 <span className="avatar-edit-overlay">
-                  <img src={pencilIcon} alt="" />
+                  <EditProfileIcon />
                 </span>
               </button>
               <div>

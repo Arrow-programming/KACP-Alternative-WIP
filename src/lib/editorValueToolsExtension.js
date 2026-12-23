@@ -1,6 +1,8 @@
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { isolateHistory } from '@codemirror/commands';
 import { programImages } from './programImages';
+import { programSounds } from './programSounds';
+import { programMusic } from './programMusic';
 import { rgbHex, hexRgb, rgbHsv, hsvRgb, scrubNumber, valueToolTarget } from './editorValueTools';
 import '../styles/editor-value-tools.css';
 
@@ -36,6 +38,8 @@ class ValueTools {
   }
 
   close() {
+    this.soundPreview?.pause();
+    this.soundPreview = null;
     this.eyedropperAbort?.abort();
     this.eyedropperAbort = null;
     this.cleanupDrag?.();
@@ -70,9 +74,11 @@ class ValueTools {
     this.target = target;
     const dom = document.createElement('div');
     this.dom = dom;
-    dom.className = `editor-value-tools editor-value-tools-${target.kind}`;
+    dom.className = `editor-value-tools editor-value-tools-${target.kind === 'music' ? 'sound' : target.kind}`;
     dom.setAttribute('role', 'group');
     dom.setAttribute('aria-label', target.kind === 'image' ? 'Choose a program image'
+      : target.kind === 'sound' ? 'Choose a game sound'
+      : target.kind === 'music' ? 'Choose game music'
       : target.kind === 'number' ? 'Adjust number' : 'RGB color picker');
 
     if (target.kind === 'number') {
@@ -162,6 +168,92 @@ class ValueTools {
       };
       search.addEventListener('input', render);
       dom.append(heading, search, list);
+      render();
+    } else if (target.kind === 'sound' || target.kind === 'music') {
+      const isMusic = target.kind === 'music';
+      const catalog = isMusic ? programMusic : programSounds;
+      const heading = document.createElement('strong');
+      heading.textContent = isMusic ? 'Clover game music' : 'Clover game sounds';
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.placeholder = isMusic ? 'Search arcade, battle, ambient, piano…' : 'Search jumps, coins, lasers…';
+      search.setAttribute('aria-label', isMusic ? 'Search game music' : 'Search game sounds');
+      const list = document.createElement('div');
+      list.className = 'editor-sound-list';
+      const status = document.createElement('span');
+      status.className = 'editor-sound-status';
+      status.setAttribute('role', 'status');
+      const player = document.createElement('audio');
+      player.className = 'editor-sound-player';
+      player.controls = true;
+      player.preload = 'metadata';
+      player.setAttribute('aria-label', 'Sound preview: play, pause, and seek');
+      this.soundPreview = player;
+      const initialSound = catalog.find(sound => sound.name === target.name);
+      if (initialSound) {
+        player.src = initialSound.src;
+        status.textContent = `${initialSound.name} · ${initialSound.duration.toFixed(2)}s`;
+      }
+      player.addEventListener('error', () => {
+        if (this.dom === dom) status.textContent = 'Could not preview this sound.';
+      });
+      const render = () => {
+        const terms = search.value.trim().toLowerCase().split(/\s+/);
+        list.replaceChildren();
+        for (const sound of catalog.filter(item => terms.every(term =>
+          `${item.name} ${item.label}`.toLowerCase().includes(term)))) {
+          const row = document.createElement('div');
+          row.className = 'editor-sound-choice';
+          const select = document.createElement('button');
+          select.type = 'button';
+          select.className = 'editor-sound-select';
+          const name = document.createElement('span');
+          name.textContent = sound.name;
+          const duration = document.createElement('span');
+          duration.className = 'editor-sound-duration';
+          duration.textContent = `${sound.duration.toFixed(2)}s`;
+          select.append(name, duration);
+          select.title = sound.label;
+          select.setAttribute('aria-label', `Select ${sound.name}`);
+          select.setAttribute('aria-pressed', String(sound.name === this.target.name));
+          select.addEventListener('click', () => {
+            this.replace(sound.name, true);
+            this.target.name = sound.name;
+            for (const choice of list.querySelectorAll('.editor-sound-select')) {
+              choice.setAttribute('aria-pressed', String(choice === select));
+            }
+          });
+          const preview = document.createElement('button');
+          preview.type = 'button';
+          preview.textContent = '▶';
+          preview.title = `Preview ${sound.name}`;
+          preview.setAttribute('aria-label', `Preview ${sound.name}`);
+          preview.addEventListener('click', () => {
+            player.pause();
+            if (player.getAttribute('src') !== sound.src) player.src = sound.src;
+            player.currentTime = 0;
+            player.volume = 0.5;
+            status.textContent = `${sound.name} · ${sound.duration.toFixed(2)}s`;
+            player.play().catch(() => {
+              if (this.dom === dom) status.textContent = 'Could not preview this sound. Try the player’s play button.';
+            });
+          });
+          row.append(select, preview);
+          list.append(row);
+        }
+        if (!list.children.length) list.textContent = isMusic ? 'No matching music.' : 'No matching sounds.';
+      };
+      search.addEventListener('input', render);
+      dom.append(heading, search, list, status, player);
+      const repeat = document.createElement('button');
+      repeat.type = 'button';
+      repeat.textContent = 'Repeat preview';
+      repeat.setAttribute('aria-pressed', 'false');
+      repeat.addEventListener('click', () => {
+        player.loop = !player.loop;
+        repeat.setAttribute('aria-pressed', String(player.loop));
+      });
+      dom.append(repeat);
       render();
     } else {
       let hsv = rgbHsv(target.rgb);

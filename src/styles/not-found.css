@@ -11,12 +11,13 @@
   --404-button: #193c2d;
   --404-button-hover: #28583f;
   --404-button-ink: #fff;
-  --404-background-bleed: 40px;
+  --404-background-bleed: 0px;
 
   position: relative;
   isolation: isolate;
   display: grid;
-  min-height: 64vh;
+  min-height: calc(100svh - 72px);
+  flex: 1;
   overflow-x: clip;
   overflow-y: visible;
   place-items: center;
@@ -49,6 +50,16 @@
 
 :root:has(.not-found) .site-header {
   background: var(--surface);
+}
+
+.page-content:has(> .not-found) {
+  display: flex;
+  flex-direction: column;
+}
+
+.not-found .not-found__home-link,
+.not-found .not-found__browse-link {
+  text-decoration: none;
 }
 
 .not-found__content {
@@ -131,7 +142,6 @@
 
 .not-found__browse-link:hover {
   color: var(--404-ink);
-  text-decoration: underline;
 }
 
 :root.dark .not-found {
@@ -151,8 +161,6 @@
 
 @media (max-width: 700px) {
   .not-found {
-    --404-background-bleed: 40px;
-    min-height: 65vh;
     padding: 3rem 1.25rem 2rem;
     place-items: start center;
   }
@@ -192,6 +200,12 @@
   .not-found__browse-link {
     margin-left: 0;
     justify-content: center;
+  }
+}
+
+@media (max-width: 760px) {
+  .not-found {
+    min-height: calc(100svh - 64px);
   }
 }
 
