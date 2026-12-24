@@ -559,24 +559,15 @@ export default function CodeEditor({ project, setProject, projectTab, setProject
       />
       <ActionBar
         data={{
-          currentUserId, project, setProject, projectTab, setProjectTab,
-          openSettings: project?.newly_made ? () => setDraftDialog('settings') : openSettings,
-          openCollab: project?.newly_made ? () => setDraftDialog('contributors') : openCollab,
+          currentUserId, project, setProject, projectTab, setProjectTab, onApply: settings => {
+            if (settings.title !== undefined) setEditorTitle(settings.title);
+            setProject(current => ({ ...current, ...settings }));
+          },
+          openCollab: project?.newly_made ? () => {} : openCollab,
           openHelpRequests, savingProject, save, editorReady, restartProgram, documentation,
           saveProjectError, saveProjectStatus,
         }}
       />
-      {project?.newly_made && draftDialog && <DraftSettings
-        key={draftDialog}
-        project={project}
-        title={editorTitle}
-        contributorsOnly={draftDialog === 'contributors'}
-        onClose={closeDraftDialog}
-        onApply={settings => {
-          if (settings.title !== undefined) setEditorTitle(settings.title);
-          setProject(current => ({ ...current, ...settings }));
-        }}
-      />}
     </div>
   );
 }

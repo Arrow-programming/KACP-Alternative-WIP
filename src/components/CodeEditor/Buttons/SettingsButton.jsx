@@ -19,11 +19,13 @@ import { deleteProjectCode } from '../../../lib/project-storage';
 // Display the settings button, with conditions
 /**
  * Shown to the author, including unsaved drafts.
- * @param {Object} props `userId`, `project` and `openSettings`.
+ * onApply is only used if the project is a draft.
+ * 
+ * @param {Object} props `project`, `setProject`, `projectTab`, `setProjectTab`, and `onApply`.
  * @function SettingsButton
  * @memberof module:components/CodeEditor/SettingsButton~
  */
-export default function SettingsButton({ userId, project, setProject, projectTab, setProjectTab }) {
+export default function SettingsButton({ project, setProject, projectTab, setProjectTab, onApply }) {
   const { session } = useAuth();
   const navigate = useNavigate();
 
@@ -38,6 +40,7 @@ export default function SettingsButton({ userId, project, setProject, projectTab
   const [settingError, setSettingError] = useState('');
 
   if (!session) return null;
+  if (!project) return null;
 
   useEffect(() => {
     if (!settingOpen) return;
@@ -89,6 +92,18 @@ export default function SettingsButton({ userId, project, setProject, projectTab
   const saveSettings = useCallback(async (event) => {
     event.preventDefault();
 
+    const title = settingTitle.trim() || project.title;
+    const canvasWidth = Number(settingCanvasWidth);
+    const canvasHeight = Number(settingCanvasHeight);
+
+    if (project.newly_made) {
+      onApply({
+        title: title, canvas_width: canvasWidth, canvas_height: canvasHeight,
+        tags: settingTag, is_published: settingPublished,
+      });
+      return;
+    }
+
     if (session.user.id !== project.author_id) {
       setSettingError('Only the project owner can change these settings.');
       return;
@@ -100,10 +115,6 @@ export default function SettingsButton({ userId, project, setProject, projectTab
     }
 
     if (!settingPublished && projectTab === "discussion") setProjectTab("documentation");
-
-    const title = settingTitle.trim() || project.title;
-    const canvasWidth = Number(settingCanvasWidth);
-    const canvasHeight = Number(settingCanvasHeight);
     setSettingSaving(true);
     setSettingError('');
 
@@ -127,10 +138,6 @@ export default function SettingsButton({ userId, project, setProject, projectTab
       setSettingSaving(false);
     }
   }, [session, project, settingTitle, settingPublished, settingTag, settingCanvasWidth, settingCanvasHeight, projectTab, setProjectTab, setProject])
-
-  if (!session) return null;
-  if (!project) return null;
-  if (userId !== project.author_id) return null;
 
   /**
    * Deletes the project after confirmation. Owner only.
@@ -202,126 +209,79 @@ export default function SettingsButton({ userId, project, setProject, projectTab
             if (event.target === event.currentTarget) closeSettings();
           }}
         >
-          <section
-            className="project-settings-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="project-settings-title"
-          >
+          <section className="project-settings-modal" role="dialog" aria-modal="true" aria-labelledby="project-settings-title">
             <div className="project-settings-heading">
               <h2 id="project-settings-title">Project settings</h2>
-              <button
-                className="discrete-btn project-settings-close"
-                type="button"
-                aria-label="Close settings"
-                onClick={closeSettings}
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
+              <button className="discrete-btn project-settings-close" type="button" aria-label="Close settings" onClick={closeSettings}>
+                {/* Close */}
+                <svg aria-hidden="true" viewBox="0 0 24 24"> <path d="M6 6l12 12M18 6L6 18" /> </svg>
               </button>
             </div>
 
             {session.user.id === project.author_id ? (
               <form className="project-settings-form" onSubmit={saveSettings} noValidate>
                 <label htmlFor="project-settings-name">Project title</label>
-                <input
-                  id="project-settings-name"
-                  type="text"
-                  value={settingTitle}
-                  onChange={event => setSettingTitle(event.target.value)}
+                <input id="project-settings-name" type="text"
+                  value={settingTitle} onChange={event => setSettingTitle(event.target.value)}
                   disabled={settingSaving}
                 />
 
                 <div className="project-settings-dimensions">
-                  <label htmlFor="project-settings-canvas-width">
-                    Canvas width
-                    <input
-                      id="project-settings-canvas-width"
-                      type="number"
-                      min={MIN_CANVAS_DIMENSION}
-                      max={MAX_CANVAS_DIMENSION}
-                      step="1"
+                  <label htmlFor="project-settings-canvas-width">Canvas width
+                    <input id="project-settings-canvas-width" type="number"
+                      min={MIN_CANVAS_DIMENSION} max={MAX_CANVAS_DIMENSION} step="1"
                       required
-                      value={settingCanvasWidth}
-                      onChange={event => setSettingCanvasWidth(event.target.value)}
+                      value={settingCanvasWidth} onChange={event => setSettingCanvasWidth(event.target.value)}
                       disabled={settingSaving}
                     />
                   </label>
-                  <label htmlFor="project-settings-canvas-height">
-                    Canvas height
+                  <label htmlFor="project-settings-canvas-height">Canvas height
                     <input
                       id="project-settings-canvas-height"
                       type="number"
-                      min={MIN_CANVAS_DIMENSION}
-                      max={MAX_CANVAS_DIMENSION}
-                      step="1"
+                      min={MIN_CANVAS_DIMENSION} max={MAX_CANVAS_DIMENSION} step="1"
                       required
-                      value={settingCanvasHeight}
-                      onChange={event => setSettingCanvasHeight(event.target.value)}
+                      value={settingCanvasHeight} onChange={event => setSettingCanvasHeight(event.target.value)}
                       disabled={settingSaving}
                     />
                   </label>
                 </div>
                 <p className="project-settings-dimensions-note">
-                  Use values from {MIN_CANVAS_DIMENSION} to {MAX_CANVAS_DIMENSION}px. Sets the JS canvas size or the HTML preview viewport.
+                  Use values from {MIN_CANVAS_DIMENSION} to {MAX_CANVAS_DIMENSION}px. Sets the JS canvas size or the HTML preview viewport. {project.newly_made && "Changes apply to this draft immediately."}
                 </p>
 
                 <label className="project-settings-visibility">
-                  <span>
-                    <strong>Published</strong>
-                    <small>Allow other users to view this project.</small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={settingPublished}
-                    onChange={event => setSettingPublished(event.target.checked)}
-                  />
+                  {project.newly_made ? (
+                    <span><strong>Publish on first save</strong><small>Allow others to view the program once you save it.</small></span>
+                  ) : (
+                    <span><strong>Published</strong><small>Allow other users to view this project.</small></span>
+                  )}
+                  <input type="checkbox" checked={settingPublished} onChange={event => setSettingPublished(event.target.checked)} />
                 </label>
 
                 <label className="project-settings-visibility">
-                  <span>
-                    <strong>Project Tags</strong>
-                    <small>Tags help other users find your project.</small>
+                  <span><strong>Project Tags</strong><small>Tags help other users find your project.</small>
                   </span>
-                  <select
-                    name="tag"
-                    id="tag-select"
-                    className="project-tag-select"
-                    value={settingTag}
-                    onChange={event => setSettingTag(event.target.value)}
-                  >
-                    <option value="other">Other</option>
-                    <option value="game">Game</option>
-                    <option value="animation">Animation</option>
-                    <option value="graphic">Graphic</option>
-                    <option value="simulation">Simulation</option>
-                    <option value="mathematics">Mathematics</option>
-                    <option value="demo">Demo</option>
+                  <select name="tag" id="tag-select" className="project-tag-select"
+                    value={settingTag} onChange={event => setSettingTag(event.target.value)}>
+                    {['other', 'game', 'animation', 'graphic', 'simulation', 'mathematics', 'demo'].map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
                   </select>
                 </label>
 
                 {settingError && <p className="project-settings-error" role="alert">{settingError}</p>}
+                {project.newly_made && <p>These settings stay in your draft until you save the program.</p>}
 
                 <div className="project-settings-actions">
-                  <button
-                    className="project-delete-button"
-                    type="button"
-                    onClick={deleteProject}
-                    disabled={settingSaving || settingDeleting}
-                  >
-                    {settingDeleting ? 'Deleting…' : 'Delete project'}
-                  </button>
-                  <button
-                    className="button-secondary"
-                    type="button"
-                    onClick={closeSettings}
-                    disabled={settingSaving || settingDeleting}
-                  >
+                  {!project.newly_made && 
+                    <button className="project-delete-button" type="button" onClick={deleteProject} disabled={settingSaving || settingDeleting}>
+                      {settingDeleting ? 'Deleting…' : 'Delete project'}
+                    </button>
+                  }
+                  <button className="button-secondary" type="button" onClick={closeSettings} disabled={settingSaving || settingDeleting}>
                     Cancel
                   </button>
                   <button className="button-primary" type="submit" disabled={settingSaving || settingDeleting}>
-                    {settingSaving ? 'Saving…' : 'Save'}
+                    {project.newly_made ? "Apply to draft" : (settingSaving ? 'Saving…' : 'Save')}
                   </button>
                 </div>
               </form>
