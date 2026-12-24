@@ -41,11 +41,11 @@ function applyAllSettings (settings) {
 }
 
 function LoginRequired () {
-	return (<p className="settings-error">You must be logged in to view settings</p>);
+	return (<p className="state-message">You must be logged in to view settings</p>);
 }
 
 function Loading () {
-	return (<p> loadingdasf </p>);
+	return (<p className="state-message">Loading settings…</p>);
 }
 
 function ErrorMessage ({ message, onAnimationEnd}) {

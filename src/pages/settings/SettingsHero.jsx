@@ -3,11 +3,7 @@ export default function SettingsHero () {
 
 	return (
 		<section className="settings-hero">
-			<br/>
-			<br/>
-			<p> Settings Hero </p>
-			<br/>
-			<br/>
+			<h1>Settings</h1>
 		</section>
 	)
 }

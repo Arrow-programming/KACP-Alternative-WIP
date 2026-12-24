@@ -41,10 +41,6 @@ export default function SettingsTabBar ({ currentTab, setCurrentTab }) {
 	return (
 		<section className="settings-tab-bar">
 			
-			<div>
-				Settings Tab Bar
-			</div>
-
 			<Tabs
 				tabs={settingsConfig.tabs}
 				currentTab={currentTab}

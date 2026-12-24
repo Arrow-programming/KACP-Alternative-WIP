@@ -1,45 +1,178 @@
 .settings-container {
-	display: flex;
-	flex-direction: column;
+	width: min(1120px, calc(100% - 48px));
+	margin: 0 auto;
+	padding: 32px 0 72px;
+}
 
-	padding: 1rem;
+.settings-hero {
+	margin-bottom: 20px;
+}
+
+.settings-hero h1 {
+	margin: 0;
+	color: var(--ink);
+	font-size: clamp(32px, 5vw, 46px);
+	letter-spacing: -.045em;
 }
 
 .settings-contents {
 	display: flex;
-	flex-direction: row;
-	justify-content: space-between;
-
-	padding: 6rem;
-
-	width: 100%;
+	align-items: flex-start;
+	gap: 24px;
 }
 
-.settings-options {
-	width: 70%;
+.settings-tab-bar, .settings-options {
+	border: 1px solid var(--border);
+	border-radius: var(--bigger-radius);
+	background: var(--surface);
+	box-shadow: 0 4px 16px var(--shadow);
 }
 
 .settings-tab-bar {
+	position: sticky;
+	top: 88px;
 	display: flex;
+	flex: 0 0 auto;
 	flex-direction: column;
+	gap: 8px;
+	width: min(260px, 28%);
+	padding: 20px;
+}
+
+.settings-tab {
+	min-height: 40px;
+	padding: 10px 12px;
+	border: 1px solid transparent;
+	border-radius: var(--radius);
+	background: transparent;
+	color: var(--muted);
+	font-size: 14px;
+	font-weight: 700;
+	text-align: left;
+}
+
+.settings-tab:hover {
+	color: var(--primary);
+}
+
+.settings-tab-active {
+	border-color: var(--border);
+	background: var(--surface-hover);
+	color: var(--primary);
+}
+
+.settings-tab:focus-visible, .settings-button:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+.settings-options {
+	flex: 1;
+	min-width: 0;
+	padding: 8px 24px;
+}
+
+.settings-options:empty {
+	display: none;
 }
 
 .settings-option {
 	display: flex;
-	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 24px;
+	padding: 16px 0;
+}
+
+.settings-option + .settings-option {
+	border-top: 1px solid var(--border);
+}
+
+.settings-name {
+	color: var(--ink);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.settings-option-switcher {
+	display: flex;
+	flex-wrap: wrap;
+	padding: 4px;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	background: var(--surface-hover);
+}
+
+.settings-button {
+	min-height: 36px;
+	padding: 8px 13px;
+	border: 0;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--muted);
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.settings-button:not(.settings-button-active):hover {
+	color: var(--ink);
 }
 
 .settings-button-active {
-	background-color: green;
+	background: var(--primary);
+	color: #fff;
+}
+
+:root.dark .settings-button-active {
+	color: var(--dark-primary-text);
 }
 
 .settings-error {
-	color: #c0262d;
+	margin: 0;
+	color: var(--urgent);
+	font-size: 13px;
 	animation: fade-out 0.5s ease-in 2.5s forwards;
+}
+
+.settings-option .settings-error {
+	flex-basis: 100%;
+}
+
+:root.dark .settings-error {
+	color: var(--dark-error);
 }
 
 @keyframes fade-out {
 	to {
 		opacity: 0;
+	}
+}
+
+@media (max-width: 760px) {
+	.settings-container {
+		width: min(100% - 32px, 600px);
+	}
+	.settings-contents {
+		flex-direction: column;
+		align-items: stretch;
+	}
+	.settings-tab-bar {
+		position: static;
+		flex-flow: row wrap;
+		width: 100%;
+		padding: 12px;
+	}
+	.settings-options {
+		padding: 4px 20px;
+	}
+}
+
+@media (max-width: 420px) {
+	.settings-container {
+		width: calc(100% - 24px);
+	}
+	.settings-options {
+		padding: 4px 16px;
 	}
 }
