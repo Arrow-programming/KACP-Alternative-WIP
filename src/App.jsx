@@ -25,6 +25,8 @@ import ModCenter from './pages/ModCenter'
 import Documentation from './pages/Documentation';
 import DarkModeBtn from './components/DarkModeButton';
 import HamburgerMenu from './components/HamburgerMenu';
+import Contests from './pages/Contests';
+import CreateContest from './pages/CreateContest';
 import logo from './assets/logo.png';
 
 /**
@@ -214,6 +216,7 @@ function Nav() {
 
           {isModerator && <NavLink to='/mod-center'>Mod Center</NavLink>}
           <NavLink to="/docs">Documentation</NavLink>
+          <Link to="/contests">Contests</Link>
           <NavLink to="/" end>Browse Projects</NavLink>
           {session && (
             <button
@@ -460,7 +463,9 @@ function AppContent() {
       <div className="page-content">
         <Routes location={backgroundLocation || location}>
           <Route path="/" element={<Home />} />
-          <Route path="/new/html" element={newProgram(<Editor />)} />
+          <Route path="/contests" element={<Contests />} />
+          <Route path="/contests/new" element={<CreateContest />} />
+          <Route path="/new/html" element={<Editor />} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/register" element={<AuthPage />} />
           <Route path="/new/js" element={newProgram(<EditorJS key="p5" />)} />
