@@ -87,7 +87,6 @@ export function setJsRenderer(baseCode, renderer) {
     if (!lines.length || (lines.length === 1 && lines[0] === '')) {
         return directiveLine + '\n';
     }
-    console.log(directiveLine, baseCode);
     return `${directiveLine}\n${baseCode}`;
 }
 
@@ -273,8 +272,5 @@ export default function buildJs(width, height, title, baseCode) {
     </body>
 </html>
     `;
-
-    console.log(wrapped)
-
     return wrapped;
 }
