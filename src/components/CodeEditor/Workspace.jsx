@@ -17,8 +17,8 @@ import { editorValueTools } from '../../lib/editorValueToolsExtension';
 import { editorSearch } from '../../lib/editorSearch';
 import { editorControlIcon } from '../../lib/editorControlIcon';
 import { editorCommentFolding } from '../../lib/editorCommentFolding';
-import { foldAll, foldGutter } from '@codemirror/language';
-import { Prec } from '@codemirror/state';
+import { foldAll, foldGutter, indentUnit } from '@codemirror/language';
+import { EditorState, Prec } from '@codemirror/state';
 import { EditorView, keymap } from '@codemirror/view';
 import { getSearchQuery, openSearchPanel, searchPanelOpen, setSearchQuery } from '@codemirror/search';
 
@@ -105,6 +105,7 @@ export default function Workspace({ type, data }) {
     defaultShaderBufferOptions,
     shaderPaused = false,
     setShaderPaused,
+    tabWidth,
   } = data;
 
   const editorTheme = useEditorTheme();
@@ -313,8 +314,9 @@ export default function Workspace({ type, data }) {
     () => [
       ...getExtensionsForFile(activeName, isJsMode), editorValueTools, editorSearch,
       editorFoldGutter, editorFoldKeymap, editorCommentFolding, EditorView.lineWrapping, saveKeymap,
+      ...(tabWidth ? [EditorState.tabSize.of(tabWidth), indentUnit.of(' '.repeat(tabWidth))] : []),
     ],
-    [activeName, isJsMode, saveKeymap],
+    [activeName, isJsMode, saveKeymap, tabWidth],
   );
 
   const hasConsole = type !== 'shader';

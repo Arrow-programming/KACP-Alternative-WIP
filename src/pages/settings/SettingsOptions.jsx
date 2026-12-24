@@ -5,9 +5,8 @@ import settingsConfig from './settings-config.js';
 import settingsAppliers from './settings-appliers.js';
 
 function getDefaultSettings (data) {
-	if (data != null) return data;
-
-	return settingsConfig.defaults;
+	// Saved data may be missing settings that were added later
+	return { ...settingsConfig.defaults, ...data };
 }
 
 function getDisplayedSettings (settings, tab) {

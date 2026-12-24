@@ -26,6 +26,7 @@ import {
 import { useAuth } from '../../lib/AuthContext';
 import { supabase } from '../../lib/supabase';
 import { uploadDataUrl } from '../../lib/storage';
+import { getTabWidth } from '../../lib/tabWidth';
 import { getCanvasDimension } from '../../lib/canvasDimensions';
 import { getDocumentationSection } from '../../lib/documentationSections';
 
@@ -144,6 +145,13 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   const editorReady = Boolean(project);
   const canvasWidth = getCanvasDimension(project?.canvas_width ?? project?.code?.canvasWidth);
   const canvasHeight = getCanvasDimension(project?.canvas_height ?? project?.code?.canvasHeight);
+
+  // Only the user's own programs use their tab width setting.
+  const isOwnProgram = Boolean(currentUserId) && currentUserId === project?.author_id;
+  const tabWidth = useMemo(
+    () => isOwnProgram ? getTabWidth(currentUserId) : undefined,
+    [isOwnProgram, currentUserId],
+  );
 
   const initialHtmlState = useMemo(() => parseHtmlProjectFiles(project?.code), [project?.code]);
   const [files, setFiles] = useState(initialHtmlState.files);
@@ -555,6 +563,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           changeJsRenderer,
           canvasWidth,
           canvasHeight,
+          tabWidth,
         }}
       />
       <ActionBar

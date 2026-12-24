@@ -24,7 +24,7 @@
 		{
 			"id": "behavior",
 			"name": "Behavior",
-			"children": ["defaultlanguage", "receivenotifications"]
+			"children": ["defaultlanguage", "tabwidth", "receivenotifications"]
 		}
 	],
 	"settings": [
@@ -34,7 +34,7 @@
 			"description": "",
 			"type": "selectInline",
 			"allowedValues": ["On", "Off"],
-			"default": "Off",
+			"default": "Off"
 		},
 		{
 			"id": "defaultlanguage",
@@ -42,7 +42,15 @@
 			"description": "test description",
 			"type": "selectInline",
 			"allowedValues": ["none", "HTML", "pjs", "p5.js", "glsl"],
-			"default": "none",
+			"default": "none"
+		},
+		{
+			"id": "tabwidth",
+			"name": "Tab Width",
+			"description": "",
+			"type": "selectInline",
+			"allowedValues": ["2 spaces", "4 spaces"],
+			"default": "4 spaces"
 		},
 		{
 			"id": "receivenotifications",

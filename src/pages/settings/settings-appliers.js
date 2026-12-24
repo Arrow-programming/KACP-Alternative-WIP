@@ -35,6 +35,10 @@ const appliers = {
 	defaultlanguage(value) {
 		return Promise.reject("not implemented");
 	},
+	// The code editor reads the saved value when it opens (see src/lib/tabWidth.js)
+	tabwidth(value) {
+		return Promise.resolve(value);
+	},
 	receivenotifications(value) {
 		return Promise.reject("not implemented");
 	},
