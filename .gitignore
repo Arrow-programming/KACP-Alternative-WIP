@@ -33,3 +33,6 @@ supabase/.temp
 
 # xyzyyxxs crap
 get-pr
+
+# API docs
+*/docs-api/*
