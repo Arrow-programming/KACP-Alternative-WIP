@@ -22,9 +22,14 @@
 			"children": ["darkmode"]
 		},
 		{
+			"id": "editor",
+			"name": "Editor",
+			"children": ["tabwidth", "linewrap"]
+		},
+		{
 			"id": "behavior",
 			"name": "Behavior",
-			"children": ["defaultlanguage", "tabwidth", "linewrap", "receivenotifications"]
+			"children": ["defaultlanguage", "receivenotifications"]
 		}
 	],
 	"settings": [
