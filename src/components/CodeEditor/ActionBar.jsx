@@ -3,7 +3,7 @@
  * @module components/CodeEditor/ActionBar
  */
 
-import SettingsButton from './Buttons/SettingsButton';
+import Settings from './Buttons/Settings';
 import HelpRequestButton from './Buttons/HelpRequestButton';
 import RestartButton from './Buttons/RestartButton';
 import SpinoffButton from './Buttons/SpinoffButton';
@@ -31,7 +31,7 @@ export default function ActionBar ({ data }) {
 			)}
 
 			<HelpRequestButton userId={userId} project={project} openHelpRequests={openHelpRequests}/>
-			<SettingsButton
+			<Settings
 				userId={userId}
 				project={project}
 				setProject={setProject}
