@@ -201,7 +201,8 @@ export default function Project() {
   const subscribed = Boolean(currentUserId && authorId && subscribedAuthorId === authorId);
   const canDiscuss = Boolean(project?.is_published);
   const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId);
-  const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`;
+  // Excludes discussionRefresh so the current comments stay visible while they reload.
+  const discussionKey = `${projectId ?? ''}:${discussionTab}`;
   const hasDiscussionData = discussionData.key === discussionKey;
   const hasSpinOffData = spinOffData.key === projectId;
   const comments = hasDiscussionData ? discussionData.comments : [];
@@ -456,6 +457,12 @@ export default function Project() {
           comments: [],
           error: loadError instanceof Error ? loadError.message : String(loadError),
         });
+      })
+      .finally(() => {
+        if (!active) return;
+        // Kept pending until now so nobody can act on outdated comments.
+        setPendingVote('');
+        setDeletingCommentId('');
       });
 
     return () => { active = false; };
@@ -688,7 +695,6 @@ export default function Project() {
       setDiscussionRefresh(version => version + 1);
     } catch (voteError) {
       setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError));
-    } finally {
       setPendingVote('');
     }
 
@@ -711,7 +717,6 @@ export default function Project() {
       setDiscussionRefresh(version => version + 1);
     } catch (deleteError) {
       setDiscussionActionError(deleteError instanceof Error ? deleteError.message : String(deleteError));
-    } finally {
       setDeletingCommentId('');
     }
   }
@@ -753,6 +758,10 @@ export default function Project() {
     setDiscussionActionError('');
     try {
       await updateComment(comment, body, session, supabase, contentRequest);
+      setDiscussionData(current => ({
+        ...current,
+        comments: current.comments.map(item => item.id === comment.id ? { ...item, body } : item),
+      }));
       cancelCommentEdit();
       setDiscussionRefresh(version => version + 1);
     } catch (updateError) {
