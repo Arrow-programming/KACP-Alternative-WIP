@@ -11,6 +11,7 @@ import DocumentationSections from '../../components/DocumentationSections';
 import { getDocumentationSection } from '../../lib/documentationSections';
 import { supabase } from '../../lib/supabase';
 import ContestEntryModal from '../../components/ContestEntryModal';
+import ProjectSectionSkeleton from '../../components/ProjectSectionSkeleton';
 
 /**
  * @returns {?string} The `comment` URL parameter.
@@ -252,7 +253,7 @@ export default function ProjectLowerSection({
             </div>
           )}
           {!discussionLoadError && (commentsLoading
-            ? <p className="comments-status">Loading…</p>
+            ? <ProjectSectionSkeleton />
             : threads.length === 0
               ? <p className="comments-status">No comments.</p>
               : <div className="comment-list">
@@ -312,7 +313,7 @@ export default function ProjectLowerSection({
             <h2>All Spin-offs</h2>
             <span>Recent</span>
           </div>
-          {!hasSpinOffData && <p className="state-message">Loading spin-offs…</p>}
+          {!hasSpinOffData && <ProjectSectionSkeleton cards label="Loading spin-offs" />}
           {hasSpinOffData && spinOffData.error && (
             <p className="state-message state-error" role="alert">{spinOffData.error}</p>
           )}
@@ -393,7 +394,7 @@ export default function ProjectLowerSection({
             <h2>All entries</h2>
             <span>{entries?.length ?? 0}</span>
           </div>
-          {!hasEntriesData && <p className="state-message">Loading entries…</p>}
+          {!hasEntriesData && <ProjectSectionSkeleton cards label="Loading entries" />}
           {hasEntriesData && entriesError && <p className="state-message state-error" role="alert">{entriesError}</p>}
           {hasEntriesData && !entriesError && entries.length === 0 && <p className="state-message">No entries yet.</p>}
           {hasEntriesData && !entriesError && entries.length > 0 && (

@@ -34,15 +34,18 @@ function unavailable(error) {
  * @param {string} id Project ID.
  * @param {string} [userId] Signed-in user's ID.
  * @param {Function} [loadCode] Code loader; replaceable in tests.
+ * @param {Object} [options] `deferDetails` omits optional profile joins from the initial request.
  * @returns {Promise<object>} The row, plus `canvas_width`, `canvas_height` and
  *   `code_storage` ('spektor' or 'supabase').
  * @throws {ProjectNotFoundError} If the project is missing or not accessible.
  * @throws {Error} For other loading failures.
  */
-export async function loadProject(client, id, userId, loadCode = getProjectCode) {
+export async function loadProject(client, id, userId, loadCode = getProjectCode, { deferDetails = false } = {}) {
   if (!id) throw new ProjectNotFoundError();
   const { data, error, status } = await client.from('projects')
-    .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
+    .select(deferDetails
+      ? 'id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,project_contributors(user_id)'
+      : 'id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
     .eq('id', id)
     .maybeSingle();
 
@@ -67,6 +70,7 @@ export async function loadProject(client, id, userId, loadCode = getProjectCode)
     const code = await loadCode(data, session);
     return {
       ...data,
+      ...(deferDetails ? { detailsLoading: true } : {}),
       canvas_width: code?.canvasWidth,
       canvas_height: code?.canvasHeight,
       code,
