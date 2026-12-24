@@ -6,14 +6,14 @@
 
 
 /**
- * Shown to the owner and contributors of a saved project.
+ * Shown to owners and contributors, including signed-in draft owners.
  * @param {Object} props `userId`, `project` and `openCollab`.
  * @function CollabButton
  * @memberof module:components/CodeEditor/CollabButton~
  */
 export default function CollabButton({ userId, project, openCollab }) {
   if (!project) return null;
-  if (project.newly_made) return null;
+  if (!userId || !openCollab) return null;
   const isOwner = userId === project.author_id;
   const isContributor = Boolean(project.project_contributors?.some(
     contributor => contributor.user_id === userId

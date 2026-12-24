@@ -7,7 +7,7 @@ import DocumentationSections from '../components/DocumentationSections';
 import { readDocumentationSection } from '../lib/documentationSections';
 
 /**
- * Redirects to the last viewed section if none is given.
+ * Opens the last viewed library, with references under each library's own route.
  * @function Documentation
  * @memberof module:pages/Documentation~
  */

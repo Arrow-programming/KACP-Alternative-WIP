@@ -138,7 +138,7 @@ test('documentation links directly to the shared editor without an intermediate 
   assert.ok(editor.includes('<CodeEditor'));
   assert.ok(editor.includes('documentation={item}'));
   assert.ok(editor.includes('processingExampleSource(item)'));
-  assert.ok(app.includes('<strong>Clover Processing</strong>'));
+  assert.ok(app.includes('<strong>ProcessingJS</strong>'));
   assert.ok(!app.includes('Khan Processing'));
   assert.ok(!app.includes('KA-compatible'));
 });

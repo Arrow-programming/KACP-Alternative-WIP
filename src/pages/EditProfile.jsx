@@ -5,7 +5,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
-import { useAuth, signIn } from '../lib/AuthContext'
+import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import { contentId, contentRequest } from '../lib/content-api'
 import EditProfileIcon from '../components/EditProfileIcon';
@@ -383,8 +383,7 @@ export default function EditProfile() {
         <section className="profile-form-card profile-signin">
           <h1>Sign in</h1>
           <div className="profile-signin-actions">
-            <button className="button-primary" onClick={() => signIn('github')}>GitHub</button>
-            <button className="button-secondary" onClick={() => signIn('discord')}>Discord</button>
+            <Link className="button-primary" to="/login">Log in</Link>
           </div>
         </section>
       </main>

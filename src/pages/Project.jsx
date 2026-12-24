@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
-import { signIn, useAuth } from '../lib/AuthContext';
+import ProjectHeaderActions from '../components/ProjectHeaderActions';
+import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
@@ -191,6 +192,8 @@ export default function Project() {
   const voted = Boolean(currentUserId && projectId && votedProjectId === projectId);
   const starred = Boolean(currentUserId && projectId && starredProjectId === projectId);
   const [subscribedAuthorId, setSubscribedAuthorId] = useState(null);
+  const [authorSubscription, setAuthorSubscription] = useState(null);
+  const [subscriptionSaving, setSubscriptionSaving] = useState(false);
   const authorId = project?.author_id;
   const subscribed = Boolean(currentUserId && authorId && subscribedAuthorId === authorId);
   const canDiscuss = Boolean(project?.is_published);
@@ -475,28 +478,41 @@ export default function Project() {
     return () => { active = false; };
   }, [projectId, currentUserId, session]);
   useEffect(() => {
-    if (!authorId || !currentUserId) return;
+    if (!authorId) return;
     let active = true;
 
     contentRequest(`/api/v2/profiles/${contentId(authorId)}/subscription`, { session })
       .then(data => {
-        if (active) setSubscribedAuthorId(data.viewerSubscribed ? authorId : null);
-      }).catch(() => {});
+        if (active) {
+          setSubscribedAuthorId(data.viewerSubscribed ? authorId : null);
+          setAuthorSubscription({ authorId, count: data.subscriberCount ?? null });
+        }
+      }).catch(() => {
+        if (active) setAuthorSubscription({ authorId, count: null });
+      });
 
     return () => { active = false; };
   }, [authorId, currentUserId, session]);
 
   /**
-   * Starts GitHub sign-in.
+   * Opens the login page.
    * @function startDiscussionSignIn
    * @memberof module:pages/Project~
    */
-  async function startDiscussionSignIn() {
+  function startDiscussionSignIn() {
+    navigate('/login');
+  }
+
+  async function subscribeToAuthor() {
+    if (!session) { startDiscussionSignIn(); return; }
+    if (subscriptionSaving || subscribed || currentUserId === authorId) return;
+    setSubscriptionSaving(true);
     try {
-      const { error: signInError } = await signIn('github');
-      if (signInError) setDiscussionActionError(signInError.message);
-    } catch (signInError) {
-      setDiscussionActionError(signInError instanceof Error ? signInError.message : String(signInError));
+      await handleSubscribe(session, { id: authorId }, supabase,
+        count => setAuthorSubscription({ authorId, count }),
+        value => setSubscribedAuthorId(value ? authorId : null));
+    } finally {
+      setSubscriptionSaving(false);
     }
   }
 
@@ -1342,7 +1358,7 @@ export default function Project() {
         </div>
       )}
 
-      
+
 
       <CodeEditor
         onDocumentationSectionChange={setDocumentationSection}
@@ -1352,6 +1368,25 @@ export default function Project() {
         openHelpRequests={openHelpRequests}
         openSettings={openSettings}
         openCollab={openCollab}
+        headingActions={project.is_published && <ProjectHeaderActions
+          isAuthor={currentUserId === authorId} voted={voted} voteCount={project.vote_count ?? 0}
+          onVote={voteUpProject} starred={starred} starSaving={starSaving} starredSource={starredSource} onStar={toggleStar}
+          onFlag={() => setFlagFormIsOpen(true)}
+        />}
+        authorSubscription={<>
+          <span className="project-author-subscribers" role="status">
+            {authorSubscription?.authorId !== authorId ? 'Loading subscribers…'
+              : authorSubscription.count === null ? 'Subscribers unavailable'
+                : `${authorSubscription.count.toLocaleString()} ${authorSubscription.count === 1 ? 'subscriber' : 'subscribers'}`}
+          </span>
+          {currentUserId !== authorId && <button type="button" className="button-primary project-author-subscribe"
+            onClick={subscribeToAuthor} disabled={subscriptionSaving || subscribed}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+            </svg>
+            {subscriptionSaving ? 'Subscribing…' : subscribed ? 'Subscribed' : 'Subscribe'}
+          </button>}
+        </>}
         contestRules={contestData.key === projectId ? contestData.contest?.rules : null}
       />
 
@@ -1360,10 +1395,6 @@ export default function Project() {
         isNew={false}
         isPublished={project.is_published}
         identity={{ project, currentUserId, session, profile }}
-        starring={{ toggleStar, starSaving, starred, starredSource }}
-        voting={{ voted, voteUpProject }}
-        flagging={{ setFlagFormIsOpen }}
-        subscribing={{ subscribed, handleSubscribe, setSubscribedAuthorId }}
         tabs={{ projectTab, setProjectTab }}
         discussion={{
           discussionTabs,

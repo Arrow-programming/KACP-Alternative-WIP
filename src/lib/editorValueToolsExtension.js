@@ -114,7 +114,7 @@ class ValueTools {
       arrow.setAttribute('viewBox', '0 0 24 24');
       arrow.setAttribute('aria-hidden', 'true');
       const arrowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      arrowPath.setAttribute('d', 'M4 12h16M8 8l-4 4 4 4m8-8 4 4-4 4');
+      arrowPath.setAttribute('d', 'M3 12l4-3v6ZM10 12l2-2 2 2-2 2ZM21 12l-4-3v6Z');
       arrow.append(arrowPath);
       handle.append(arrow);
       handle.setAttribute('aria-label', 'Drag left or right to adjust number');
@@ -132,23 +132,39 @@ class ValueTools {
         event.preventDefault();
         const original = this.view.state.sliceDoc(this.target.from, this.target.to);
         const start = event.clientX;
+        const bounds = dom.getBoundingClientRect();
+        const offsetX = event.clientX - bounds.left;
+        dom.classList.add('is-dragging');
+        handle.removeAttribute('title');
         let first = true;
         let current = original;
         handle.setPointerCapture(event.pointerId);
         const move = next => {
+          dom.style.left = `${Math.max(8, Math.min(next.clientX - offsetX, window.innerWidth - bounds.width - 8))}px`;
           const value = scrubNumber(original, next.clientX - start, next.altKey ? .1 : next.shiftKey ? 10 : 1);
           if (value === current) return;
           this.replace(value, first);
           first = false;
           current = value;
         };
-        const stop = () => {
+        const stop = releaseEvent => {
+          if (releaseEvent?.type === 'pointerup') move(releaseEvent);
           handle.removeEventListener('pointermove', move);
           handle.removeEventListener('pointerup', stop);
           handle.removeEventListener('pointercancel', stop);
           handle.removeEventListener('lostpointercapture', stop);
           if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
           this.cleanupDrag = null;
+          dom.classList.remove('is-dragging');
+          handle.title = 'Drag to adjust · Shift: faster · Alt: finer';
+          if (this.dom === dom && this.target) {
+            const coords = this.view.coordsAtPos(this.target.from);
+            if (coords) {
+              dom.style.left = `${Math.max(8, Math.min(coords.left - bounds.width / 2, window.innerWidth - bounds.width - 8))}px`;
+              dom.style.top = `${Math.max(8, coords.top - bounds.height - 10)}px`;
+            }
+          }
+          if (releaseEvent?.type === 'pointerup') this.view.focus();
         };
         this.cleanupDrag = stop;
         handle.addEventListener('pointermove', move);
@@ -414,7 +430,7 @@ class ValueTools {
         const side = (end?.right ?? coords.right) + 12;
         const left = target.kind !== 'number'
           ? (side + width < window.innerWidth - 8 ? side : coords.left - width - 12)
-          : coords.left;
+          : coords.left - width / 2;
         const top = target.kind !== 'number' ? coords.top : (coords.top > height + 12 ? coords.top - height - 8 : coords.bottom + 8);
         dom.style.left = `${Math.max(8, Math.min(left, window.innerWidth - width - 8))}px`;
         dom.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;

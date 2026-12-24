@@ -113,6 +113,7 @@ const SandboxPreview = forwardRef(function SandboxPreview(
   ref,
 ) {
   const previewFrameRef = useRef(null);
+  const liveValuesRef = useRef(null);
   const storageKey = projectId ? `clovercode:program-storage:${viewerId || 'guest'}:${projectId}` : null;
   const storageChannel = useMemo(() => `${storageKey}:${Date.now()}-${Math.random()}`, [storageKey]);
   const initialStorage = useMemo(() => {
@@ -288,7 +289,9 @@ window.addEventListener('message', async event => {
   const isSingleFile = format === 'single';
   const doc = isSingleFile ? addToHead(source, headScripts) : `<!doctype html><html><head>${headScripts}<style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`;
-  const [previewDoc, setPreviewDoc] = useState(doc);
+  const [preview, setPreview] = useState({ doc, channel: loadingChannel });
+  const previewDoc = preview.doc;
+  const previewChannel = preview.channel;
   const [previewStatus, setPreviewStatus] = useState(null);
   const [previewRetry, setPreviewRetry] = useState(null);
   const previewAttempt = previewRetry?.doc === previewDoc ? previewRetry.attempt : 0;
@@ -308,7 +311,10 @@ window.addEventListener('message', async event => {
     };
     const onReady = event => {
       if (event.source !== previewFrameRef.current?.contentWindow) return;
-      if (event.data?.type !== 'clover:preview-ready' || event.data.channel !== loadingChannel) return;
+      if (event.data?.type !== 'clover:preview-ready' || event.data.channel !== previewChannel) return;
+      if (!event.data.error && liveValuesRef.current?.doc === previewDoc) {
+        event.source.postMessage(liveValuesRef.current.message, '*');
+      }
       finish(event.data.error ? 'The program could not start. Check the console or restart the preview.' : null);
     };
     const timeout = window.setTimeout(() => finish('This program is taking a while to load. Try restarting the preview.'), 20000);
@@ -318,7 +324,7 @@ window.addEventListener('message', async event => {
       window.clearTimeout(timeout);
       window.removeEventListener('message', onReady);
     };
-  }, [previewDoc, loadingChannel, previewAttempt]);
+  }, [previewDoc, previewChannel, previewAttempt]);
 
   useEffect(() => {
     if (!onConsole) return undefined;
@@ -341,8 +347,12 @@ window.addEventListener('message', async event => {
   }, [onConsole, previewDoc, programCode]);
 
   useLayoutEffect(() => {
-    if (!shaderPaused) setPreviewDoc(doc);
-  }, [doc, shaderPaused]);
+    if (!shaderPaused) {
+      // replace the iframe and its document together, never with stale source
+      setPreview(current => current.doc === doc && current.channel === loadingChannel
+        ? current : { doc, channel: loadingChannel });
+    }
+  }, [doc, loadingChannel, shaderPaused]);
 
   useEffect(() => {
     const frame = previewFrameRef.current;
@@ -356,9 +366,29 @@ window.addEventListener('message', async event => {
     frame.addEventListener('load', syncShaderState);
     syncShaderState();
     return () => frame.removeEventListener('load', syncShaderState);
-  }, [doc, shaderBufferOptions, shaderPaused, previewAttempt]);
+  }, [previewDoc, shaderBufferOptions, shaderPaused, previewAttempt]);
 
   useImperativeHandle(ref, () => ({
+    applyLiveValues(plan) {
+      const target = previewFrameRef.current?.contentWindow;
+      if (!target || previewPending || previewStatus?.error) return Promise.resolve(false);
+      const requestId = `${Date.now()}-${Math.random()}`;
+      const message = { type: 'clover:live-values', name: plan.name, values: plan.values, requestId };
+      return new Promise(resolve => {
+        const finish = applied => {
+          window.clearTimeout(timeout);
+          window.removeEventListener('message', onMessage);
+          if (applied) liveValuesRef.current = { doc: previewDoc, message };
+          resolve(applied);
+        };
+        const onMessage = event => {
+          if (event.source === target && event.data?.type === 'clover:live-values-applied' && event.data.requestId === requestId) finish(true);
+        };
+        const timeout = window.setTimeout(() => finish(false), 500);
+        window.addEventListener('message', onMessage);
+        target.postMessage(message, '*');
+      });
+    },
     /**
      * Opens the preview in a new tab, still sandboxed.
      * @throws {Error} If the pop-up is blocked.
@@ -524,7 +554,7 @@ window.addEventListener('message', async event => {
         captureFrame.remove();
       }
     },
-  }), [captureEnabled, captureScript, css, html, isSingleFile, js, previewDoc, source, storageScript, viewportHeight, viewportWidth]);
+  }), [captureEnabled, captureScript, css, html, isSingleFile, js, previewDoc, previewPending, previewStatus, source, storageScript, viewportHeight, viewportWidth]);
 
   return (
     <div className="sandbox-preview" aria-busy={previewPending} style={{
@@ -532,7 +562,7 @@ window.addEventListener('message', async event => {
       height: scaleCanvasToFit ? '100%' : viewportHeight,
     }}>
     <iframe
-      key={`${loadingChannel}:${previewAttempt}`}
+      key={`${previewChannel}:${previewAttempt}`}
       ref={previewFrameRef}
       title="Project preview"
       sandbox="allow-scripts"
@@ -548,7 +578,7 @@ window.addEventListener('message', async event => {
     {!previewPending && previewStatus.error && <div className="preview-loading preview-loading-error" role="alert">
       <p>{previewStatus.error}</p>
       <button className="button-secondary" type="button"
-        onClick={() => setPreviewStatus({ doc: previewDoc, attempt: previewAttempt, error: null })}>Show preview</button>
+        onClick={() => setPreviewRetry({ doc: previewDoc, attempt: previewAttempt + 1 })}>Restart preview</button>
     </div>}
     </div>
   );

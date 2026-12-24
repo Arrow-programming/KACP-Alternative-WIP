@@ -107,7 +107,7 @@ export default function Contests() {
         </div>
 
         <div className="section-heading">
-          
+
           <div className="program-results-heading">
             <h2>{contestTab === 'active' ? 'Active contests' : contestTab === 'upcoming' ? 'Upcoming contests' : 'Archived contests'}</h2>
             <span>{visibleContests.length} {visibleContests.length === 1 ? 'contest' : 'contests'}</span>

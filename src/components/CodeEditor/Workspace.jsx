@@ -2,8 +2,8 @@
  * Code editor, file tabs, preview and shader tools.
  * @module components/CodeEditor/Workspace
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import CodeMirror from '@uiw/react-codemirror';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import CodeMirror from './SourceEditor';
 import SandboxPreview from '../SandboxPreview';
 import ConsolePanel from './ConsolePanel';
 import { css as cssLang } from '@codemirror/lang-css';
@@ -16,11 +16,10 @@ import useEditorTheme from '../../lib/useEditorTheme';
 import { editorValueTools } from '../../lib/editorValueToolsExtension';
 import { editorSearch } from '../../lib/editorSearch';
 import { editorControlIcon } from '../../lib/editorControlIcon';
-import { editorFoldPersistence } from '../../lib/editorFoldPersistence';
 import { editorCommentFolding } from '../../lib/editorCommentFolding';
 import { foldAll, foldGutter } from '@codemirror/language';
 import { Prec } from '@codemirror/state';
-import { keymap } from '@codemirror/view';
+import { EditorView, keymap } from '@codemirror/view';
 import { getSearchQuery, openSearchPanel, searchPanelOpen, setSearchQuery } from '@codemirror/search';
 
 const editorBasicSetup = { foldGutter: false };
@@ -111,7 +110,23 @@ export default function Workspace({ type, data }) {
   const editorTheme = useEditorTheme();
   const consoleRef = useRef(null);
   const codeRef = useRef(null);
+  const workspaceId = useId();
+  const [mobilePanel, setMobilePanel] = useState('preview');
+  const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-width: 760px)').matches));
+  const previewContainerRef = useRef(null);
+  const [previewAvailableWidth, setPreviewAvailableWidth] = useState(null);
   const finderRef = useRef({ open: false, query: null });
+  useEffect(() => {
+    try {
+      // remove legacy fold settings without touching other saved data
+      for (let index = localStorage.length - 1; index >= 0; index--) {
+        const key = localStorage.key(index);
+        if (key?.startsWith('clover:editor-folds:')) localStorage.removeItem(key);
+      }
+    } catch {
+      // storage may be disabled
+    }
+  }, []);
   const handleConsole = useCallback((entries, reset) => consoleRef.current?.push(entries, reset), []);
   const isJsMode = type === 'js';
   const hiddenFileNames = new Set((data.hiddenFileNames ?? []).map(name => name.toLowerCase()));
@@ -120,6 +135,29 @@ export default function Workspace({ type, data }) {
   const canvasWidth = data.canvasWidth ?? 400;
   const canvasHeight = data.canvasHeight ?? 400;
   const wideCanvas = canvasWidth > 600;
+  const previewScale = isMobile && previewAvailableWidth ? Math.min(1, previewAvailableWidth / canvasWidth) : 1;
+
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 760px)');
+    const update = () => setIsMobile(query.matches);
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+
+  useEffect(() => {
+    const container = previewContainerRef.current;
+    if (!container || typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(entries => {
+      const width = entries[0]?.contentRect.width;
+      if (width > 0) setPreviewAvailableWidth(width);
+    });
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (isMobile && mobilePanel === 'code') codeRef.current?.view?.requestMeasure();
+  }, [isMobile, mobilePanel]);
   const [addingFile, setAddingFile] = useState(false);
   const [newFileName, setNewFileName] = useState('');
   const [fileError, setFileError] = useState('');
@@ -266,12 +304,17 @@ export default function Workspace({ type, data }) {
   ].filter(Boolean).join(' ');
   // Memoised so CodeMirror isn't reconfigured with a fresh array on every keystroke.
   const activeName = activeFile?.name;
+  const saveFromShortcut = data.saveFromShortcut;
+  const saveKeymap = useMemo(() => Prec.highest(keymap.of([
+    { key: 'Ctrl-s', preventDefault: true, run: () => { saveFromShortcut?.(); return true; } },
+    { key: 'Meta-s', preventDefault: true, run: () => { saveFromShortcut?.(); return true; } },
+  ])), [saveFromShortcut]);
   const editorExtensions = useMemo(
     () => [
       ...getExtensionsForFile(activeName, isJsMode), editorValueTools, editorSearch,
-      editorFoldGutter, editorFoldKeymap, editorCommentFolding, editorFoldPersistence(projectId, editorKey),
+      editorFoldGutter, editorFoldKeymap, editorCommentFolding, EditorView.lineWrapping, saveKeymap,
     ],
-    [activeName, isJsMode, projectId, editorKey],
+    [activeName, isJsMode, saveKeymap],
   );
 
   const hasConsole = type !== 'shader';
@@ -285,6 +328,7 @@ export default function Workspace({ type, data }) {
    * @memberof module:components/CodeEditor/Workspace~
    */
   function jumpToProblem(line, column) {
+    setMobilePanel('code');
     const view = codeRef.current?.view;
     if (!view) return;
     const target = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines));
@@ -369,6 +413,21 @@ export default function Workspace({ type, data }) {
 
   return (
     <>
+    <div className="workspace-mobile-tabs" role="tablist" aria-label="Program workspace" hidden={!isMobile}>
+      {['preview', 'code'].map(panel => <button key={panel} type="button" role="tab"
+        id={`${workspaceId}-${panel}-tab`} aria-controls={`${workspaceId}-${panel}`}
+        aria-selected={mobilePanel === panel} tabIndex={mobilePanel === panel ? 0 : -1}
+        onClick={() => setMobilePanel(panel)} onKeyDown={event => {
+          if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+          event.preventDefault();
+          const next = event.key === 'Home' ? 'preview' : event.key === 'End' ? 'code'
+            : mobilePanel === 'preview' ? 'code' : 'preview';
+          setMobilePanel(next);
+          document.getElementById(`${workspaceId}-${next}-tab`)?.focus();
+        }}>
+        {panel === 'preview' ? 'Preview' : 'Code'}
+      </button>)}
+    </div>
     <section
       className={workspaceClassName}
       aria-label="Program"
@@ -379,6 +438,10 @@ export default function Workspace({ type, data }) {
       }}
     >
       <section
+        id={`${workspaceId}-code`}
+        hidden={isMobile && mobilePanel !== 'code'}
+        role={isMobile ? 'tabpanel' : undefined}
+        aria-labelledby={isMobile ? `${workspaceId}-code-tab` : undefined}
         className="workspace-panel project-editor-panel"
         aria-label={isJsMode ? 'JavaScript editor' : type === 'shader' ? 'Shader editor' : 'HTML project editor'}
       >
@@ -554,7 +617,9 @@ export default function Workspace({ type, data }) {
                     setAddingFile(open => !open);
                   }}
                 >
-                  +
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
                 </button>
               )}
               {type === 'shader' && (
@@ -915,7 +980,9 @@ export default function Workspace({ type, data }) {
         />
       </section>
 
-      <section className="workspace-panel preview-panel" aria-label="Preview">
+      <section className="workspace-panel preview-panel" aria-label="Preview"
+        id={`${workspaceId}-preview`} hidden={isMobile && mobilePanel !== 'preview'}
+        role={isMobile ? 'tabpanel' : undefined} aria-labelledby={isMobile ? `${workspaceId}-preview-tab` : undefined}>
         <div className="panel-heading">
           <div className="panel-title">{type === 'shader' ? 'Shader preview' : 'Preview'}</div>
           {type === 'shader' && (
@@ -961,7 +1028,15 @@ export default function Workspace({ type, data }) {
             />
           )}
         </div>
-        <div className="preview-frame preview-frame-canvas">
+        <div className="preview-frame preview-frame-canvas" ref={previewContainerRef}
+          style={isMobile ? { height: canvasHeight * previewScale } : undefined}>
+          <div className="workspace-preview-scaler" style={isMobile ? {
+            width: canvasWidth * previewScale, height: canvasHeight * previewScale,
+          } : undefined}>
+          <div style={isMobile ? {
+            width: canvasWidth, height: canvasHeight,
+            transform: `scale(${previewScale})`, transformOrigin: 'top left',
+          } : undefined}>
           <SandboxPreview
             key={previewVersion}
             ref={previewRef}
@@ -976,6 +1051,8 @@ export default function Workspace({ type, data }) {
             shaderBufferOptions={type === 'shader' ? shaderBufferOptions : undefined}
             shaderPaused={type === 'shader' ? shaderPaused : false}
           />
+          </div>
+          </div>
         </div>
       </section>
     </section>

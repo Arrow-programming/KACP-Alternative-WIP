@@ -1,3 +1,11 @@
+.docs-section-nav a:not([aria-current="page"]):hover,
+.docs-section-nav button:not([aria-pressed="true"]):hover {
+  border-color: var(--primary);
+  background: var(--surface-hover);
+  color: var(--primary);
+  text-decoration: none;
+}
+
 .docs-section-nav {
   display: flex;
   flex-wrap: wrap;
