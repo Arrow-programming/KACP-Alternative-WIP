@@ -703,3 +703,74 @@ button {
   flex: 1;
   min-height: 0;
 }
+
+.popup-cover {
+  position: fixed;
+  inset: 0;
+
+  z-index: 60;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  width: 100%;
+  height: 100%;
+
+  background-color: rgba(0, 0, 0, 0.5);
+}
+.popup {
+  background: var(--bg);
+  padding: 3rem;
+
+  border-radius: var(--bigger-radius);
+
+  position: relative;
+
+  z-index: 65;
+
+  pointer-events: auto;
+}
+.popup i, .popup-subtle {
+  color: var(--subtle);
+}
+.popup-close {
+  padding: 1.5rem;
+
+  position: absolute;
+  right: 1rem;
+  top: 1rem;
+
+  width: 24px;
+  height: 24px;
+
+  border-radius: 100%;
+  border: var(--border);
+
+  color: white;
+
+  display: flex;
+  justify-content: center;
+  align-items: center;
+
+  cursor: pointer;
+}
+.popup-close:hover {
+  background-color: var(--surface-hover);
+}
+:root.dark .popup-close {
+  background-color: var(--dark-surface);
+  border: 1px solid var(--dark-border);
+}
+:root.dark .popup-close:hover {
+  background-color: var(--dark-surface-hover);
+}
+:root.dark .popup {
+  background-color: var(--dark-bg);
+  
+  box-shadow: 0 0 10px rgba(0, 0, 0, 0.8);
+}
+:root.dark .popup i,
+:root.dark .popup-subtle {
+  color: var(--dark-subtle);
+}

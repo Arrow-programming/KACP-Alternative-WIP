@@ -216,13 +216,16 @@
     cursor: pointer;
     user-select: none;
 
-    margin: 8px 0 0;
-    padding: 10px 12px;
+    padding: 10px 0;
 
     border: 1px solid transparent;
     border-radius: var(--radius);
     color: var(--muted);
     font-size: 14px;
+
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
 }
 .mod-center-nav h2:hover {
     color: var(--primary);
@@ -231,6 +234,56 @@
     border-color: var(--border);
     background-color: var(--surface-hover);
     color: var(--primary);
+}
+.mod-center-nav select {
+    appearance: base-select;
+
+    padding: 1rem;
+
+    cursor: pointer;
+}
+.mod-center-nav select::picker(select) {
+    appearance: base-select;
+
+    margin-top: 0.5rem;
+
+    border-radius: var(--radius);
+
+    background-color: var(--dark-surface);
+}
+.mod-center-nav select option {
+    padding: 0.5rem;
+}
+.mod-center nav select::picker-icon {
+    transition: 300ms all;
+}
+.mod-center-nav select:open::picker-icon {
+    rotate: 180deg;
+}
+.mod-center-nav select option::checkmark {
+    content: "≫";
+}
+.mod-center input {
+    padding: 1rem;
+
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+
+    outline: none;
+
+    transition: 300ms all;
+}
+.mod-center input:focus {
+    background-color: var(--surface-hover);
+    border: 1px solid var(--muted);
+}
+:root.dark .mod-center input {
+    background-color: var(--dark-surface);
+    border: 1px solid var(--dark-border);
+}
+:root.dark .mod-center input:focus {
+    background-color: var(--dark-surface-hover);
 }
 .resolve-dismiss {
     background-color: var(--surface) !important;
@@ -304,4 +357,51 @@
     .resolve-form {
         width: 100%;
     }
+}
+.user-lookup-standing {
+    padding: 1.5rem;
+    margin-top: 2rem;
+
+    border-radius: var(--bigger-radius);
+}
+.user-lookup-standing[data-standing='outstanding'] {
+    background-color: rgba(0, 161, 35, 0.4);
+
+    border: 1px solid rgb(8, 226, 0);
+}
+.user-lookup-standing[data-standing='suspended'] {
+    background-color: rgba(150, 135, 0, 0.4);
+
+    border: 1px solid rgb(179, 167, 0);
+}
+.user-lookup-standing[data-standing='banned'] {
+    background-color: rgba(214, 0, 0, 0.4);
+
+    border: 1px solid rgb(231, 0, 0);
+}
+.user-lookup-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+
+    margin-top: 1rem;
+}
+.user-lookup-actions button {
+    border-radius: var(--bigger-radius);
+
+    background-color: var(--primary);
+    color: var(--primary-text);
+
+    padding: 1rem;
+
+    border: none;
+    outline: none;
+}
+.user-lookup-actions button:hover {
+    background-color: var(--primary-hover);
+}
+.user-lookup input {
+    margin-top: 1rem;
+    border-radius: var(--bigger-radius);
+    width: 100%;
 }

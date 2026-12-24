@@ -405,6 +405,7 @@ function AppContent() {
       ? { ...location, pathname: '/', search: '', hash: '', state: null }
       : null);
 
+
   return (
     <>
       <Nav />
