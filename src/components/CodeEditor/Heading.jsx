@@ -86,7 +86,7 @@ function formatExactProgramDate(value) {
  * @function AuthorBar
  * @memberof module:components/CodeEditor/Heading~
  */
-function AuthorBar ({ project }) {
+function AuthorBar ({ project, subscription }) {
 	const createdAt = formatProgramDate(project?.created_at);
 	const updatedAt = formatProgramDate(project?.updated_at);
 	const exactCreatedAt = formatExactProgramDate(project?.created_at);
@@ -94,10 +94,16 @@ function AuthorBar ({ project }) {
 
 	return (
 		<div className="project-above-bar">
+			<div className="project-author-pill">
 			<Link className="project-byline" to={`/profile/${project?.author_id}`}>
+				<ProfileAvatar avatarUrl={getProfile(project?.profiles)?.avatar_url} size="small" />
+				<span className="project-author-name">
 				{getProfile(project?.profiles)?.username || 'Member'}
+				</span>
 			<RoleBadges roles={getProfile(project?.profiles)?.project_moderators} />
 			</Link>
+			{subscription}
+			</div>
 			{(createdAt || updatedAt) && (
 				<span className="project-timestamps">
 					{createdAt && (
@@ -159,15 +165,18 @@ function ContributorsBar({ project }) {
  * @function Heading
  * @memberof module:components/CodeEditor/Heading~
  */
-export default function Heading({ project, documentation }) {
+export default function Heading({ project, documentation, actions, subscription }) {
 
 	return (
 		<section className="project-heading">
-			<div>
+			<div className="project-heading-content">
 				
 				<UnpublishedBadge project={project} />
 				
-				<Title project={project} />
+				<div className="project-title-row">
+					<Title project={project} />
+					{!documentation && actions}
+				</div>
 
 				{documentation ? (
 					<div className="docs-editor-information">
@@ -178,7 +187,7 @@ export default function Heading({ project, documentation }) {
 						<p className="docs-note">Edit the code below to experiment. The preview runs automatically.
 							{' '}Save creates your own program; it does not change this reference example.</p>
 					</div>
-				) : <><AuthorBar project={project} /><ContributorsBar project={project} /></>}
+				) : <><AuthorBar project={project} subscription={subscription} /><ContributorsBar project={project} /></>}
 			  
 			</div>
 		</section>

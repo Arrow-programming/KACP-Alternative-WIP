@@ -212,9 +212,9 @@ function Nav() {
           className={`site-nav${mobileMenuOpen ? ' is-open' : ''}`}
           aria-label="Main navigation">
 
-          {isModerator && <NavLink to='/mod-center'>Mod Center</NavLink>}
-          <NavLink to="/docs">Documentation</NavLink>
           <NavLink to="/" end>Browse Projects</NavLink>
+          <NavLink to="/docs">Documentation</NavLink>
+          {isModerator && <NavLink to='/mod-center'>Mod Center</NavLink>}
           {session && (
             <button
               className="nav-create"
@@ -223,6 +223,10 @@ function Nav() {
               aria-expanded={newMenuOpen}
               onClick={() => setNewMenuOpen(true)}
             >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
               New Program
             </button>
           )}
@@ -304,7 +308,7 @@ function Nav() {
             </div>
           </details>
           }
-          {!session && <Link to="/login">Login</Link>}
+          {!session && <Link className="nav-login" to="/login">Login</Link>}
           <DarkModeBtn />
         </nav>
         <HamburgerMenu
