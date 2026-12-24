@@ -24,7 +24,7 @@ const settingsConfig = parse(text);
 		if (typeof i.description !== "string") throw ("invalid description" + i.description);
 		if (!i.type || !settingsConfig.checks.allowedTypes.includes(i.type)) throw ("invalid type " + i.type);
 		if (!i.allowedValues) throw ("invalid allowed values " + i.allowedValues);
-		if (i.default == null || !i.allowedValues.includes(i.default)) throw ("invalid default" + i.default);
+		if (i.default == null || (i.allowedValues.length > 0 && !i.allowedValues.includes(i.default))) throw ("invalid default" + i.default);
 	}
 
 	// Duplicate ids

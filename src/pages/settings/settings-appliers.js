@@ -10,8 +10,12 @@
 
 */
 
+import { supabase } from '../../lib/supabase';
+
 const appliers = {
-	darkmode(value) {
+	darkmode(data) {
+
+		const value = data.value;
 
 		function apply (dark) {
 			document.documentElement.classList.toggle('dark', dark);
@@ -32,19 +36,34 @@ const appliers = {
 		}
 	},
 
-	defaultlanguage(value) {
+	defaultlanguage(data) {
+		const value = data.value;
 		return Promise.reject("not implemented");
 	},
 	// The code editor reads these saved values when it opens (see src/lib/editorSettings.js)
-	tabwidth(value) {
+	tabwidth(data) {
+		const value = data.value;
 		return Promise.resolve(value);
 	},
-	linewrap(value) {
+	linewrap(data) {
+		const value = data.value;
 		return Promise.resolve(value);
 	},
-	receivenotifications(value) {
+	receivenotifications(data) {
+		const value = data.value;
 		return Promise.reject("not implemented");
 	},
+	username(data) {
+		const value = data.value;
+		return data.supabase
+			.from('profiles')
+			.update({
+				username: value,
+			})
+			.eq('id', data.session.user.id)
+			.select('id')
+			.single();
+	}
 }
 
 export default appliers

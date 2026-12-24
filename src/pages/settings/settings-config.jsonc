@@ -9,7 +9,7 @@
 		{
 			"id": "profile",
 			"name": "Profile",
-			"children": []
+			"children": ["username"]
 		},
 		{
 			"id": "account",
@@ -33,6 +33,16 @@
 		}
 	],
 	"settings": [
+
+		{
+			"id": "username",
+			"name": "Username",
+			"description": "",
+			"type": "shortText",
+			"allowedValues": [],
+			"default": "Default Username"
+		},
+
 		{
 			"id": "darkmode",
 			"name": "Dark Mode",
@@ -75,6 +85,6 @@
 		}
 	],
 	"checks": {
-		"allowedTypes": ["toggle", "select", "selectInline"]
+		"allowedTypes": ["selectInline", "shortText"]
 	}
 }

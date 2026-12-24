@@ -1,11 +1,35 @@
 
 import { useState, useEffect } from 'react';
 
+import { supabase } from '../../lib/supabase.js';
 import settingsConfig from './settings-config.js';
 import settingsAppliers from './settings-appliers.js';
+import settingsFinders from './find-current-settings.js';
+
+function findCurrentSettings (data) {
+
+	const promises = [];
+
+	for (const i in settingsFinders) {
+		promises.push(
+			settingsFinders[i](data)
+				.then(res => {
+
+					console.log(res);
+					if (res != null) data.data[i] = res;
+
+				})
+		)
+	}
+
+	return Promise.all(promises).then(_ => {
+		return data.data
+	});
+}
 
 function getDefaultSettings (data) {
 	// Saved data may be missing settings that were added later
+
 	return { ...settingsConfig.defaults, ...data };
 }
 
@@ -14,7 +38,7 @@ function getDisplayedSettings (settings, tab) {
 	else return settings.filter(x => x.tab === tab);
 }
 
-function getOptions (settings, settingsData, setSettingsData) {
+function getOptions (settings, settingsData, setSettingsData, session) {
 
 	let result = [];
 
@@ -25,18 +49,12 @@ function getOptions (settings, settingsData, setSettingsData) {
 				key={i.id}
 				settingsData={settingsData}
 				setSettingsData={setSettingsData}
+				session={session}
 			/>
 		)
 	}
 
 	return result;
-}
-
-function applyAllSettings (settings) {
-	for (const i in settings) {
-		settingsAppliers[i](settings[i])
-			.catch(e => console.log(e));
-	}
 }
 
 function LoginRequired () {
@@ -53,20 +71,20 @@ function ErrorMessage ({ message, onAnimationEnd}) {
 
 const optionSwitchers = (() => {
 
-	function applyValue(setting, value) {
-		return settingsAppliers[setting.id](value);
-	}
-
-	function getClasses(value, current) {
-		const classes = ["settings-button", "settings-select-inline"];
-
-		if (value === current) classes.push("settings-button-active");
-
-		return classes.join(" ");
+	function applyValue(setting, value, data) {
+		return settingsAppliers[setting.id]({ value, ...data});
 	}
 
 	return {
-		selectInline (setting, settingsData, setSettingsData, setError) {
+		selectInline (setting, settingsData, setSettingsData, setError, session) {
+
+			function getClasses(value, current) {
+				const classes = ["settings-button", "settings-select-inline"];
+
+				if (value === current) classes.push("settings-button-active");
+
+				return classes.join(" ");
+			}
 
 			let value = settingsData[setting.id];
 			let setValue = newValue => {
@@ -74,7 +92,7 @@ const optionSwitchers = (() => {
 			}
 
 			function onClick (value) {
-				applyValue(setting, value)
+				applyValue(setting, value, { supabase, session})
 					.then(setValue)
 					.then(_ => setError(""))
 					.catch(e => { setError(e.toString()) });
@@ -82,11 +100,7 @@ const optionSwitchers = (() => {
 
 			const buttons = [];
 
-			
-
 			for (const i of setting.allowedValues) {
-
-				
 
 				buttons.push(
 					<button 
@@ -114,17 +128,54 @@ const optionSwitchers = (() => {
 				</div>
 			)
 		},
+		shortText (setting, settingsData, setSettingsData, setError, session) {
+
+
+			let value = settingsData[setting.id];
+			let setValue = newValue => {
+				setSettingsData(prev => ({ ...prev, [setting.id]: newValue }));
+			}
+
+			function onSubmit (value) {
+				applyValue(setting, value, { supabase, session})
+					.then(setValue)
+					.then(_ => setError(""))
+					.catch(e => { setError(e.toString()) });
+			}
+
+			const buttons = [];
+
+			const [inputValue, setInputValue] = useState(value);
+
+			return (
+				<div className="settings-short-text">
+					<input 
+						type="text"
+						value={inputValue}
+						onChange={(e) => setInputValue(e.target.value)}
+					/>
+
+					<button
+						type="button"
+						onClick={_ => onSubmit(inputValue)}
+					>
+						Ok
+					</button>
+
+				</div>
+			)
+		},
 	}
 })();
 
-function SettingsOption ({ setting, settingsData, setSettingsData }) {
+function SettingsOption ({ setting, settingsData, setSettingsData, session }) {
 
 	let [error, setError] = useState("");
 
 	return (
 		<div className="settings-option">
 			<span className="settings-name"> { setting.name } </span>
-			{optionSwitchers[setting.type](setting, settingsData, setSettingsData, setError)}
+			{optionSwitchers[setting.type](setting, settingsData, setSettingsData, setError, session)}
 			{error && <ErrorMessage message={error} onAnimationEnd={() => setError("")} />}
 		</div>
 	)
@@ -179,6 +230,9 @@ const SettingsOptions = (() => {
 				getAllSettings(session.user.id)
 					.then(data => active ? data : Promise.reject("race condition"))
 					.then(data => data.data)
+					.then(
+						data => findCurrentSettings({ data, session, supabase })
+					)
 					.then(getDefaultSettings)
 					.then(setSettingsData)
 					.catch(e => e);
@@ -198,7 +252,7 @@ const SettingsOptions = (() => {
 		if (settingsData.notLoaded) return (<Loading/>);
 		
 		const displayedSettings = getDisplayedSettings(settingsConfig.settings, currentTab);
-		const options = getOptions(displayedSettings, settingsData, setSettingsData);
+		const options = getOptions(displayedSettings, settingsData, setSettingsData, session);
 
 		return (
 			<section className="settings-options">
