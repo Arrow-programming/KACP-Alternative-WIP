@@ -115,7 +115,7 @@ export default function CreateContest() {
   const filteredProjects = projects.filter(project =>
     project.title?.toLowerCase().includes(search.trim().toLowerCase())
   )
-  const visibleProjects = search.trim() ? filteredProjects : filteredProjects.slice(0, 9)
+  const visibleProjects = search.trim() ? filteredProjects : filteredProjects.slice(0, 10)
 
   return (
     <main className="home-page">
@@ -125,9 +125,9 @@ export default function CreateContest() {
             <h1>Create contest</h1>
           </div>
 
-          (!isModerator ?? (
+          {(!isModerator ?? (
             <p className="state-message state-error" role="alert">Only moderators can create contests.</p>
-          ))
+          ))}
           <form className="program-search-panel contest-create-form" onSubmit={handleSubmit}>
             <div className="advanced-filter-grid">
               <label className="program-filter-field contest-date-field">
@@ -221,8 +221,8 @@ export default function CreateContest() {
                       </label>
                     ))}
                   </div>
-                  {!search.trim() && projects.length > 9 && (
-                    <p className="state-message contest-message">Showing 9 most recent projects. Search to find older projects.</p>
+                  {!search.trim() && projects.length > 10 && (
+                    <p className="state-message contest-message">Showing 10 most recent projects. Search to find older projects.</p>
                   )}
                 </>
               )}
