@@ -122,10 +122,11 @@ export default function Comment({
   edit: { showEdit, onEditSubmit } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
   pin: { onTogglePin, showPin, pendingPinId } = {},
-  vote: { onVote, vote, pendingVoteId, voteCount } = {},
+  vote: { onVote, vote, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
   const [isBeingEdited, setIsBeingEdited] = useState(false);
+  const [isPendingVote, setIsPendingVote] = useState(false);
   const [editingCommentText, setEditingCommentText] = useState(false);
   const [submittingEdit, setSubmittingEdit] = useState(false);
   const itemRef = useRef(null);
@@ -321,11 +322,11 @@ export default function Comment({
               )}
 
               <button
-                className={`comment-vote${vote === 1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
+                className={`comment-vote${vote === 1 ? ' is-selected' : ''}${isPendingVote ? ' comment-vote-wait' : ''}`}
                 aria-label="Upvote"
                 aria-pressed={vote === 1}
-                disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
-                onClick={() => onVote(comment, 1)}
+                disabled={isPendingVote || comment.author_id === currentProfile?.userId}
+                onClick={() => onVote(comment, 1, setIsPendingVote)}
               >
                 {/* upvote */}
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4 3.5 19h17L12 4Z" /></svg>
@@ -335,8 +336,8 @@ export default function Comment({
                 className={`comment-vote${vote === -1 ? ' is-selected' : ''}`}
                 aria-label="Downvote"
                 aria-pressed={vote === -1}
-                disabled={pendingVoteId === comment?.id || comment.author_id === currentProfile?.userId}
-                onClick={() => onVote(comment, -1)}
+                disabled={isPendingVote || comment.author_id === currentProfile?.userId}
+                onClick={() => onVote(comment, -1, setIsPendingVote)}
               >
                 {/* downvote */}
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3.5 5 8.5 15L20.5 5h-17Z" /></svg>

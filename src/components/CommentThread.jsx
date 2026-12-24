@@ -58,7 +58,6 @@ export default function CommentThread({
   rootComment = comment,
   isModerator,
   currentUserId,
-  pendingVoteId,
   deletingCommentId,
   pendingPinId,
   canPin,
@@ -130,7 +129,6 @@ export default function CommentThread({
         vote={{
           onVote,
           vote,
-          pendingVoteId,
           voteCount
         }}
         reply={{

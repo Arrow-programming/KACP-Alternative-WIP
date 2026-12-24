@@ -111,7 +111,6 @@ export default function ProjectLowerSection({
     replyToComment,
     setDiscussionActionError,
     isModerator,
-    pendingVote,
     voteOnComment,
     deletingCommentId,
     deleteComment,
@@ -258,7 +257,6 @@ export default function ProjectLowerSection({
                     comment={comment}
                     isModerator={isModerator}
                     currentUserId={currentUserId}
-                    pendingVoteId={pendingVote}
                     deletingCommentId={deletingCommentId}
                     pendingPinId={pendingPinId}
                     canPin={canPinComments}

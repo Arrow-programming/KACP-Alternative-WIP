@@ -147,7 +147,6 @@ export default function Project() {
   const [discussionRefresh, setDiscussionRefresh] = useState(0);
   const [moderatorCheck, setModeratorCheck] = useState({ userId: null, isModerator: false, error: '' });
   const [submittingComment, setSubmittingComment] = useState(false);
-  const [pendingVote, setPendingVote] = useState('');
   const [deletingCommentId, setDeletingCommentId] = useState('');
   const [pendingPinId, setPendingPinId] = useState('');
   const [flagFormIsOpen, setFlagFormIsOpen] = useState(false);
@@ -422,8 +421,6 @@ export default function Project() {
       })
       .finally(() => {
         if (!active) return;
-        // Kept pending until now so nobody can act on outdated comments.
-        setPendingVote('');
         setDeletingCommentId('');
       });
 
@@ -644,20 +641,20 @@ export default function Project() {
    * @function voteOnComment
    * @memberof module:pages/Project~
    */
-  async function voteOnComment(comment, value) {
+  async function voteOnComment(comment, value, setPendingVote) {
     if (!session) {
       await startDiscussionSignIn();
       return;
     }
 
-    setPendingVote(comment.id);
+    setPendingVote(true);
     setDiscussionActionError('');
     try {
       await saveCommentVote(comment, value, session, supabase, contentRequest);
       setDiscussionRefresh(version => version + 1);
     } catch (voteError) {
       setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError));
-      setPendingVote('');
+      setPendingVote(false);
     }
 
   }
@@ -1156,7 +1153,6 @@ export default function Project() {
           replyToComment,
           setDiscussionActionError,
           isModerator,
-          pendingVote,
           voteOnComment,
           deletingCommentId,
           deleteComment,
