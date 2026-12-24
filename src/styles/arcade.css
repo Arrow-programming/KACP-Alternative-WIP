@@ -73,3 +73,18 @@
   cursor: pointer;
 }
 .arcade-game .arcade-play { margin-top: auto; }
+@media (min-width: 1101px) {
+  .site-header .site-nav > a[href$="/arcade"][aria-current="page"] {
+    position: relative;
+    text-decoration: none;
+  }
+  .site-header .site-nav > a[href$="/arcade"][aria-current="page"]::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 6px;
+    height: 3px;
+    background: currentColor;
+  }
+}
