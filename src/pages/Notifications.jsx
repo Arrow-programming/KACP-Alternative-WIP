@@ -1,12 +1,22 @@
+/**
+ * Notifications panel.
+ * @module pages/Notifications
+ */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ProfileAvatar from '../components/ProfileAvatar';
-import { useAuth, signIn } from '../lib/AuthContext';
+import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentPages, contentRequest } from '../lib/content-api';
 import { loadNotificationSources, markUnreadNotificationSources } from '../lib/notification-compat';
 import ModMessage from '../components/ModMessage'
 
+/**
+ * @param {string} value
+ * @returns {string}
+ * @function timeAgo
+ * @memberof module:pages/Notifications~
+ */
 function timeAgo(value) {
   const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
   if (!Number.isFinite(seconds)) return '';
@@ -20,6 +30,11 @@ function timeAgo(value) {
   return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
 }
 
+/**
+ * Lists notifications from both stores.
+ * @function Notifications
+ * @memberof module:pages/Notifications~
+ */
 export default function Notifications() {
   const { session, loading: authLoading } = useAuth();
   const location = useLocation();
@@ -33,6 +48,11 @@ export default function Notifications() {
   const [modMessageOpen, setModMessageOpen] = useState(false);
   const userId = session?.user.id;
   const panelRef = useRef(null);
+  /**
+   * Returns to the page behind the panel.
+   * @function closeNotifications
+   * @memberof module:pages/Notifications~
+   */
   const closeNotifications = useCallback(() => {
     if (modMessageOpen) return;
     const background = location.state?.backgroundLocation;
@@ -43,6 +63,12 @@ export default function Notifications() {
   }, [location.state?.backgroundLocation, navigate, modMessageOpen]);
 
   useEffect(() => {
+    /**
+     * Closes the panel on an outside click.
+     * @param {PointerEvent} event
+     * @function handlePointerDown
+     * @memberof module:pages/Notifications~
+     */
     function handlePointerDown(event) {
       if (panelRef.current && !panelRef.current.contains(event.target)) {
         closeNotifications();
@@ -56,6 +82,11 @@ export default function Notifications() {
     let active = true;
     if (authLoading || !userId) return () => { active = false; };
 
+    /**
+     * Loads and merges notifications.
+     * @function loadNotifications
+     * @memberof module:pages/Notifications~
+     */
     async function loadNotifications() {
       try {
         const legacyCombined = Promise.all([supabase.from('project_notifications')
@@ -167,8 +198,19 @@ export default function Notifications() {
     };
   }, [authLoading, userId, session]);
 
+  /**
+   * Marks a notification read and opens its page in a new tab.
+   * @param {Object} notification
+   * @function openNotification
+   * @memberof module:pages/Notifications~
+   */
   async function openNotification(notification) {
 
+    /**
+     * @param {string} id Path inside the app.
+     * @function openPage
+     * @memberof module:pages/Notifications~
+     */
     function openPage(id) {
       window.open(import.meta.env.BASE_URL + "app/#/"+ id, "_blank", "noopener,noreferrer");
     }
@@ -215,10 +257,17 @@ export default function Notifications() {
     if (notification.notification_type === 'profile_post') {
       openPage(`profile/${notification.actor_id}`);
     } else {
-      openPage(`project/${notification.project_id}`);
+      openPage(`project/${notification.project_id}?comment=${notification.comment_id}`);
     }
   }
 
+  /**
+   * Accepts or declines a contributor invite.
+   * @param {Object} notification
+   * @param {boolean} accept
+   * @function respondToInvite
+   * @memberof module:pages/Notifications~
+   */
   async function respondToInvite(notification, accept) {
     if (respondingNotificationId) return;
     setRespondingNotificationId(notification.id);
@@ -281,7 +330,7 @@ export default function Notifications() {
             <span />
           </header>
           <p>Sign in to view your notifications.</p>
-          <button className="button-primary" onClick={() => signIn('github')}>Sign in</button>
+          <button className="button-primary" onClick={() => navigate('/login')}>Log in</button>
         </section>
       </main>
     );

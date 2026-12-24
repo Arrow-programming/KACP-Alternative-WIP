@@ -1,8 +1,18 @@
+/**
+ * Report form.
+ * @module components/FlagForm
+ */
 import { useState } from 'react'
 import { contentRequest } from '../lib/content-api'
 import { useAuth } from '../lib/AuthContext'
 import { useNavigate } from 'react-router-dom'
 
+/**
+ * Reports a target to moderators. Signed-out users are sent to log in.
+ * @param {Object} props `target`, `targetType` and `setFlagFormIsOpen`.
+ * @function FlagForm
+ * @memberof module:components/FlagForm~
+ */
 const FlagForm = ({ target, targetType, setFlagFormIsOpen }) => {
     const reasons = {
         "AI-Generated" : "The user created all or a majority of the program with artificial intelligence",
@@ -28,6 +38,12 @@ const FlagForm = ({ target, targetType, setFlagFormIsOpen }) => {
         return;
     }
 
+    /**
+     * Submits the report. A `post` is sent as a `comment`.
+     * @param {Event} e
+     * @function sendFlag
+     * @memberof module:components/FlagForm~
+     */
     const sendFlag = async (e) => {
         e.preventDefault();
 
@@ -44,6 +60,11 @@ const FlagForm = ({ target, targetType, setFlagFormIsOpen }) => {
         }
     };
 
+    /**
+     * @param {string} newReason
+     * @function updateReason
+     * @memberof module:components/FlagForm~
+     */
     const updateReason = (newReason) => {
         setReason(newReason);
         setDescription(reasons[newReason]);

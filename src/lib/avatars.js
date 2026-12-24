@@ -1,3 +1,7 @@
+/**
+ * Preset avatars and their unlock rules.
+ * @module lib/avatars
+ */
 
 const colors = ['Blue', 'Red', 'Yellow', 'Green', 'Purple', 'Orange']
 
@@ -8,6 +12,11 @@ const allModules = import.meta.glob(
   { eager: true, import: 'default' }
 )
 
+/**
+ * Finds an avatar asset by file name, ignoring case and extension.
+ * @param {string} id
+ * @returns {?string} Asset URL.
+ */
 const findImage = (id) => {
   const entry = Object.entries(allModules).find(([path]) =>
     path.split('/').pop().toLowerCase().startsWith(id.toLowerCase() + '.')
@@ -15,6 +24,12 @@ const findImage = (id) => {
   return entry ? entry[1] : null
 }
 
+/**
+ * Builds one preset per color for a family, skipping missing images.
+ * @param {string} prefix File name prefix, such as `leaf`.
+ * @param {string} labelSuffix
+ * @returns {Object[]}
+ */
 const buildPresets = (prefix, labelSuffix) =>
   colors
     .map((color) => {
@@ -24,6 +39,11 @@ const buildPresets = (prefix, labelSuffix) =>
     })
     .filter(Boolean)
 
+/**
+ * Builds presets for an evolving avatar, skipping missing images.
+ * @param {Array<Object>} stages Each has an `id` and `label`.
+ * @returns {Object[]}
+ */
 const buildStages = (stages) =>
   stages
     .map(({ id, label }) => {
@@ -65,6 +85,10 @@ export const avatarPresets = [
   ...beautiflyPresets,
 ]
 
+/**
+ * Every preset avatar as a selectable option. `value` is the preset ID prefixed with `image:`.
+ * @type {Object[]}
+ */
 export const avatarOptions = avatarPresets.map(({ id, label, color }) => ({
   id,
   label,
@@ -84,6 +108,12 @@ const legacyMap = {
   wave: 'leafBlue',
 }
 
+/**
+ * Resolves a saved avatar value (`image:id`, or an older `shape:name`) to a preset.
+ * Unknown values give the default avatar.
+ * @param {?string} avatarUrl
+ * @returns {Object}
+ */
 export function getAvatarPreset(avatarUrl) {
   let id = ''
   if (typeof avatarUrl === 'string') {
@@ -106,10 +136,21 @@ export const avatarUnlocks = {
   beautifly: { months: 12 },
 }
 
+/**
+ * True for avatars with no unlock rule, or ones the user has unlocked.
+ * @param {string} id
+ * @param {string[]} [unlockedIds]
+ * @returns {boolean}
+ */
 export function isAvatarUnlocked(id, unlockedIds) {
   return !avatarUnlocks[id] || Boolean(unlockedIds?.includes(id));
 }
 
+/**
+ * Text explaining how to unlock an avatar, or '' if it is always available.
+ * @param {string} id
+ * @returns {string}
+ */
 export function unlockHint(id) {
   const rule = avatarUnlocks[id]
   if (!rule) return ''

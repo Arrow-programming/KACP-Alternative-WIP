@@ -1,6 +1,18 @@
+/**
+ * Builds the preview page for p5.js and PJS programs.
+ * @module lib/JSCodeBuilder
+ */
 import { programImageSources } from './programImages.js';
+import { programSoundSources } from './programSounds.js';
+import { programMusicSources } from './programMusic.js';
 import { compilePjs } from './compilePjs.js';
+import { liveValuesScript } from './livePreviewValues.js';
 
+/**
+ * Reads `///type:value` lines from the comment block at the top of a program.
+ * @param {string} baseCode
+ * @returns {Object} `directives` and `lines`.
+ */
 function parseDirectives(baseCode) {
     const directives = [];
     const lines = String(baseCode ?? '').split('\n');
@@ -24,9 +36,9 @@ function parseDirectives(baseCode) {
 }
 
 /**
- * Returns the active JS renderer ('p5' or 'pjs') based on leading ///renderer directives.
+ * Returns the active JS renderer ('p5', 'pjs', or 'ctx2d') based on leading ///renderer directives.
  * @param {string} baseCode
- * @returns {'p5' | 'pjs'}
+ * @returns {'p5' | 'pjs' | 'ctx2d'}
  */
 export function getJsRenderer(baseCode) {
     const { directives } = parseDirectives(baseCode);
@@ -36,6 +48,7 @@ export function getJsRenderer(baseCode) {
             const arg = directive.arg.toLowerCase();
             if (arg === 'pjs' || arg === 'legacy') renderer = 'pjs';
             else if (arg === 'p5') renderer = 'p5';
+            else if (arg === 'ctx2d') renderer = 'ctx2d';
         }
     }
     return renderer;
@@ -44,11 +57,11 @@ export function getJsRenderer(baseCode) {
 /**
  * Updates or inserts the leading ///renderer directive to match the selected renderer.
  * @param {string} baseCode
- * @param {'p5' | 'pjs'} renderer
+ * @param {'p5' | 'pjs' | 'ctx2d'} renderer
  * @returns {string}
  */
 export function setJsRenderer(baseCode, renderer) {
-    const target = renderer === 'pjs' ? 'pjs' : 'p5';
+    const target = renderer;
     const { directives, lines } = parseDirectives(baseCode);
     const directiveLine = `///renderer:${target}`;
     const rendererDirectives = directives.filter(d => d.type === 'renderer');
@@ -75,10 +88,13 @@ export function setJsRenderer(baseCode, renderer) {
     if (!lines.length || (lines.length === 1 && lines[0] === '')) {
         return directiveLine + '\n';
     }
-
     return `${directiveLine}\n${baseCode}`;
 }
 
+/**
+ * @param {string} text
+ * @returns {string} Text safe to put in HTML content.
+ */
 function escapeHtml(text) {
     return String(text ?? '')
         .replace(/&/g, '&amp;')
@@ -95,11 +111,12 @@ function escapeHtml(text) {
  * @param {string} baseCode The base code.
  * @returns {string}
 */
-export default function buildJs(width, height, title, baseCode) {
+export default function buildJs(width, height, title, baseCode, livePlan = null) {
+    if (livePlan) baseCode = livePlan.source;
     const baseURL = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
     const { directives } = parseDirectives(baseCode);
 
-    let useLegacyRenderer = false;
+    let renderer = 'p5.js';
     /** @type {string[]} */
     let fontNames = [];
 
@@ -107,14 +124,20 @@ export default function buildJs(width, height, title, baseCode) {
         switch (directive.type) {
             case 'renderer': {
                 const arg = directive.arg.toLowerCase();
-                if (arg === 'pjs' || arg === 'legacy') {
-                    useLegacyRenderer = true;
-                } else if (arg === 'p5') {
-                    useLegacyRenderer = false;
-                } else {
-                    console.error(
-                        `Invalid renderer type: must be "pjs", "p5", or "legacy", recieved "${directive.arg}"`
-                    );
+                switch (arg) {
+                    case "pjs":
+                    case "processing":
+                    case "processing.js":
+                    case "legacy":
+                        renderer = 'pjs'; break;
+                    case "p5":
+                    case "p5.js":
+                        renderer = 'p5'; break;
+                    case "ctx2d":
+                        renderer = 'ctx2d'; break;
+                    default:
+                        console.error(`Invalid renderer type: must be "pjs", "p5", or "ctx2d"; recieved "${directive.arg}"`);
+                        renderer = 'p5'; break;
                 }
                 break;
             }
@@ -136,19 +159,53 @@ export default function buildJs(width, height, title, baseCode) {
     let codeWithBackend;
     
     // pjs code requires different imports, a premade canvas element, and some backend wrapping
-    if (useLegacyRenderer) {
+    if (renderer === "pjs") {
         imports = `<canvas class="sketch" width="${width}" height="${height}"></canvas>
                           <script>window.__cloverImages = ${JSON.stringify(programImageSources).replace(/</g, '\\u003c')};</script>
+                          <script>window.__cloverSounds = ${JSON.stringify(programSoundSources).replace(/</g, '\\u003c')};</script>
+                          <script>window.__cloverMusic = ${JSON.stringify(Object.fromEntries(Object.entries(programMusicSources).map(([name, src]) => [name, new URL(src, `${baseURL}/`).href]))).replace(/</g, '\\u003c')};</script>
                          <script type="text/javascript" src="${baseURL}/processing.js"></script>
                          <script type="text/javascript" src="${baseURL}/exporter.js"></script>`;
         codeWithBackend = `const Program = () => {
             ${baseCode}
         };
         try {
-            runPJS(Program, ${JSON.stringify(compilePjs(baseCode))});
+            runPJS(Program, ${JSON.stringify(compilePjs(baseCode))}).catch(err => {
+                console.error(err);
+                window.__cloverPreviewFailed?.();
+            });
         } catch (err) {
             console.error(err);
+            window.__cloverPreviewFailed?.();
         }`;
+    } else if (renderer === "ctx2d") {
+        imports = `<canvas class="sketch" width="${width}" height="${height}"></canvas>`;
+        const workerCode = `
+            self.onmessage = ({ data }) => {
+                const println = (...args) => console.log(...args);
+                const canvas = data.canvas;
+                const ctx = canvas.getContext("2d");
+                const width = ${width}, height = ${height};
+
+                ${baseCode}
+            };
+        `;
+        codeWithBackend = `
+            const workerCode = ${JSON.stringify(workerCode)}
+
+            const blob = new Blob([workerCode], {
+                type: "application/javascript"
+            });
+
+            const workerURL = URL.createObjectURL(blob);
+            const worker = new Worker(workerURL);
+
+            const canvas = document.getElementsByClassName("sketch")[0];
+            const offscreen = canvas.transferControlToOffscreen();
+
+            worker.postMessage({ canvas: offscreen }, [offscreen]);
+            requestAnimationFrame(() => window.__cloverPreviewReady?.());
+        `;
     } else {
         codeWithBackend = `(() => {
             window.println = (...values) => console.log(...values);
@@ -157,11 +214,13 @@ export default function buildJs(width, height, title, baseCode) {
             p5.prototype.createCanvas = function (...args) {
                 if (configuredCanvas) return originalCreateCanvas.apply(this, args);
                 configuredCanvas = true;
-                return originalCreateCanvas.call(this, ${width}, ${height}, ...args.slice(2));
+                const canvas = originalCreateCanvas.call(this, ${width}, ${height}, ...args.slice(2));
+                requestAnimationFrame(() => window.__cloverPreviewReady?.());
+                return canvas;
             };
         })();
         ${baseCode}`;
-    }
+    } 
 
     if (fontNames.length > 0) {
         const linkArg = `family=${fontNames.map((n) => n.split(' ').join('+')).join('&family=')}`;
@@ -179,6 +238,7 @@ export default function buildJs(width, height, title, baseCode) {
 <html lang="en">
     <head>
         <meta charset="UTF-8">
+        <meta name="clover-runtime" content="${renderer}">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>${escapeHtml(title)}</title>
 
@@ -206,6 +266,7 @@ export default function buildJs(width, height, title, baseCode) {
     </head>
     <body>
         <!-- load graphics library -->
+        ${liveValuesScript(livePlan)}
         ${imports}
         
         <script>
@@ -214,6 +275,5 @@ export default function buildJs(width, height, title, baseCode) {
     </body>
 </html>
     `;
-
     return wrapped;
 }

@@ -1,3 +1,7 @@
+/**
+ * Profile update posts.
+ * @module pages/profile/ProfileUpdates
+ */
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import MentionText from '../../components/MentionText';
@@ -6,6 +10,11 @@ import { contentId, contentRequest } from '../../lib/content-api';
 const MAX_UPDATE_LENGTH = 500;
 const PROFILE_UPDATES_PAGE_SIZE = 10;
 
+/**
+ * @param {Object} props `profile`, `initialPosts`, `initialHasMore` and `isOwnProfile`.
+ * @function ProfileUpdates
+ * @memberof module:pages/profile/ProfileUpdates~
+ */
 export default function ProfileUpdates({
   profile,
   initialPosts = [],
@@ -46,6 +55,12 @@ export default function ProfileUpdates({
     return () => { active = false; };
   }, [profile.id]);
 
+  /**
+   * Publishes a post.
+   * @param {Event} event
+   * @function submitUpdate
+   * @memberof module:pages/profile/ProfileUpdates~
+   */
   async function submitUpdate(event) {
     event.preventDefault();
     const trimmedBody = body.trim();
@@ -71,6 +86,11 @@ export default function ProfileUpdates({
     }
   }
 
+  /**
+   * Loads the next page from the newer or older store.
+   * @function loadMorePosts
+   * @memberof module:pages/profile/ProfileUpdates~
+   */
   async function loadMorePosts() {
     if (!(hasMore || newHasMore) || loadingMoreRef.current || saving || deletingPostId) return;
 
@@ -118,6 +138,12 @@ export default function ProfileUpdates({
     }
   }
 
+  /**
+   * Deletes your own post. Only v2 posts can be deleted.
+   * @param {Object} post
+   * @function deletePost
+   * @memberof module:pages/profile/ProfileUpdates~
+   */
   async function deletePost(post) {
     if (post.source !== 'v2') return;
     if (!isOwnProfile || loadingMoreRef.current || deletingPostId ||
@@ -135,6 +161,12 @@ export default function ProfileUpdates({
     }
   }
 
+  /**
+   * Loads more near the bottom.
+   * @param {Event} event
+   * @function handlePostsScroll
+   * @memberof module:pages/profile/ProfileUpdates~
+   */
   function handlePostsScroll(event) {
     const element = event.currentTarget;
     if (element.scrollTop + element.clientHeight >= element.scrollHeight - 60) {

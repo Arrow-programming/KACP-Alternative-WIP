@@ -48,11 +48,12 @@
   }
 
   .project-workspace.sized-canvas-workspace {
-    grid-template-columns: minmax(320px, 1fr) var(--preview-width);
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: visible;
   }
 
   .project-workspace.wide-canvas-workspace {
-    grid-template-columns: minmax(520px, 1fr) var(--preview-width);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .preview-panel {
@@ -74,15 +75,18 @@
     width: 100%;
   }
 
-  .project-action-bar {
-    align-items: flex-start;
+  .project-editor-panel .panel-heading {
     flex-wrap: wrap;
   }
 
-  .project-action-right {
-    flex-wrap: wrap;
+  .project-editor-panel .project-editor-title {
+    flex: 1 1 160px;
+    width: auto;
   }
 
+  .project-editor-panel .cm-editor {
+    min-height: min(60dvh, 520px);
+  }
 
   .code-content {
     height: 280px;
@@ -196,6 +200,20 @@
   .section-heading {
     flex-direction: column;
     align-items: center;
+  }
+
+  .project-action-bar {
+    flex-wrap: wrap;
+    margin: 3rem;
+  }
+
+  .project-action-right {
+    display: contents;
+  }
+
+  .project-reload-action.project-spinoff-action {
+    grid-column: 1;
+    grid-row: 3;
   }
 
 }
@@ -345,6 +363,26 @@
     max-height: 320px;
   }
 
+  .project-visitor-actions {
+    flex-wrap: wrap;
+  }
+
+  .project-main-tabs {
+    gap: 10px;
+  }
+
+  .project-action-right {
+    display: contents;
+  }
+
+  .project-reload-action.project-spinoff-action {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .console-bar {
+    justify-content: center;
+  }
 }
 
 @media (max-width: 420px) {
@@ -402,5 +440,6 @@
   .editor-actions .button-primary {
     padding: 9px 11px;
   }
+
 }
 

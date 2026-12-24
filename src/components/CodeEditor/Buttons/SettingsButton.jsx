@@ -1,12 +1,22 @@
+/**
+ * Settings button.
+ * @module components/CodeEditor/SettingsButton
+ */
 
 // Display the settings button, with conditions
+/**
+ * Shown to the author, including unsaved drafts.
+ * @param {Object} props `userId`, `project` and `openSettings`.
+ * @function SettingsButton
+ * @memberof module:components/CodeEditor/SettingsButton~
+ */
 export default function SettingsButton({ userId, project, openSettings }) {
   if (!project) return null;
-  if (project.newly_made) return null;
+  if (!openSettings) return null;
   if (userId !== project.author_id) return null;
 
   return (
-    <button className="project-reload-action" onClick={openSettings} type="button">
+    <button className="project-reload-action" onClick={openSettings} type="button" aria-label="Project settings" title="Project settings">
       <svg
         xmlns="http://www.w3.org/2000/svg"
         viewBox="0 0 24 24"

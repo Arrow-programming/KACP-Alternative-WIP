@@ -1,3 +1,7 @@
+/**
+ * Icons for reference entries.
+ * @module components/DocumentationIllustration
+ */
 const symbols = {
   min: 'min',
   max: 'max',
@@ -85,6 +89,13 @@ const icons = {
       <path d="M12 30h12l18-14v44L24 46H12Z" />
       <path d="M51 27q16 11 0 22m8-31q26 20 0 40" fill="none" />
     </>
+  ),
+  playMusic: (
+    <g fill="none">
+      <path d="M30 53V22l33-7v31M30 29l33-7" />
+      <ellipse cx="22" cy="54" rx="8" ry="6" fill="currentColor" />
+      <ellipse cx="55" cy="47" rx="8" ry="6" fill="currentColor" />
+    </g>
   ),
   random: (
     <>
@@ -296,6 +307,11 @@ const categoryIcons = {
   ),
 };
 
+/**
+ * @param {Object} props `symbol`.
+ * @function SymbolIcon
+ * @memberof module:components/DocumentationIllustration~
+ */
 function SymbolIcon({ symbol }) {
   return (
     <>
@@ -320,6 +336,12 @@ const fallbackIcon = (
   <path d="m25 23-15 15 15 15m30-30 15 15-15 15M46 17 34 59" fill="none" />
 );
 
+/**
+ * Picks an icon for the entry, falling back to its category.
+ * @param {Object} props `entry`.
+ * @function DocumentationIllustration
+ * @memberof module:components/DocumentationIllustration~
+ */
 export default function DocumentationIllustration({ entry }) {
   const symbol = symbols[entry.id];
   let drawing = icons[entry.id === 'background' ? 'fill' : entry.id];

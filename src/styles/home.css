@@ -166,6 +166,8 @@
   display: none;
 }
 
+
+
 .program-filter-field {
   display: flex;
   min-width: 0;
@@ -386,9 +388,9 @@
   }
 
   .program-results-heading {
-    align-items: flex-start;
+    align-items: center;
     flex-direction: column;
-    gap: 2px;
+    gap: 8px;
   }
 
   .project-controls {
@@ -420,6 +422,7 @@
   grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 16px;
   margin-top: 18px;
+  margin-bottom: 18px;
 }
 
 .project-card {
@@ -577,7 +580,7 @@
   color: var(--urgent);
 }
 
-.project-pagination {
+.project-load-more {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -587,17 +590,17 @@
   font-size: 13px;
 }
 
-.project-pagination button {
+.project-load-more button {
   color: var(--ink);
   font: inherit;
   cursor: pointer;
 }
 
-.project-pagination button:hover:not(:disabled) {
+.project-load-more button:hover:not(:disabled) {
   border-color: var(--mint);
 }
 
-.project-pagination button:disabled {
+.project-load-more button:disabled {
   cursor: default;
   opacity: .45;
 }

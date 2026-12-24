@@ -1,3 +1,16 @@
+/**
+ * Data for the in-app ProcessingJS reference.
+ * @module lib/processingDocs
+ */
+/**
+ * Builds one reference entry.
+ * @param {string} id
+ * @param {string} signature
+ * @param {string} description
+ * @param {string} example Sketch code.
+ * @param {string} [note]
+ * @returns {Object}
+ */
 const entry = (id, signature, description, example, note = '') => ({ id, signature, description, example, note });
 
 export const processingCategories = [
@@ -58,7 +71,8 @@ export const processingCategories = [
     entries: [
       entry('width', 'width / height', 'Read the canvas dimensions. Change canvas size through project settings.', 'textSize(24);\ntext(width + " × " + height, 120, 80);\nellipse(width / 2, height / 2, 140, 140);'),
       entry('draw', 'draw = function() { }', 'Assign a function that runs each frame to animate your program.', 'var x = 0;\ndraw = function() {\n    background(240, 248, 245);\n    ellipse(x, 200, 60, 60);\n    x = (x + 2) % width;\n};'),
-      entry('playSound', 'playSound(sound)', 'Play an audio asset loaded with getSound. Trigger playback with a user interaction.', 'textSize(22);\ntext("Click the canvas for a sound", 35, 200);\nmouseClicked = function() {\n    playSound(getSound("retro/coin"));\n};', 'Sound assets require a network connection. Browser audio policies may require a click.'),
+      entry('playSound', 'playSound(sound)', 'Play an audio asset loaded with getSound. Trigger playback with a user interaction.', 'textSize(22);\ntext("Click the canvas for a sound", 35, 200);\nmouseClicked = function() {\n    playSound(getSound("retro/coin"));\n};', 'Load an effect with getSound(name). Click its quoted name for the searchable sound picker and preview player. playSound(sound, volume) accepts a volume from 0 to 1. Local effects are included in generated programs.'),
+      entry('playMusic', 'playMusic(music, options*) / pauseMusic(music*)', 'Play or resume background music. Options are loop, volume (0–1), and restart.', 'var music = getMusic("piano/bluebonnet");\ntextSize(22);\ntext("Click to play or resume", 55, 180);\ntext("Press a key to pause", 65, 220);\nmouseClicked = function() {\n    playMusic(music, { loop: true, volume: 0.4 });\n};\nkeyPressed = function() {\n    pauseMusic(music);\n};', 'Load a track with getMusic(name); click its quoted name for the music picker. Search arcade, battle, menu, ambient, or piano in the picker. pauseMusic(music) pauses, playMusic(music) resumes, and stopMusic(music) stops and rewinds. Omit the track from pauseMusic/stopMusic to control the active track. loop: true repeats when the track ends; loop: false plays to the end once. Looping is off initially. Omitted options keep their previous values. restart: true rewinds before playing. Starting a different track pauses the previous one. If the browser blocks autoplay, playback retries on the next click or keypress. Avoid calling it every frame in draw().'),
       entry('Program.restart', 'Program.restart()', 'Reload the preview to restart the program.', 'textSize(22);\ntext("Click to restart", 115, 200);\nmouseClicked = function() {\n    Program.restart();\n};'),
     ],
   },
@@ -109,7 +123,7 @@ export const processingCategories = [
   },
   {
     id: 'trigonometry', title: 'Trigonometry', related: ['acos', 'asin', 'atan', 'atan2', 'radians', 'degrees', 'angleMode'],
-    entries: ['cos', 'sin', 'tan'].map(name => entry(name, `${name}(angle)`, `Calculate the ${ { cos: 'cosine', sin: 'sine', tan: 'tangent' }[name]} of an angle.`, `var result = ${name}(45);\ntextSize(24);\ntext("${name}(45) = " + result.toFixed(3), 55, 200);`, 'The CloverCode ProcessingJS adapter starts in degrees; p5.js uses a different default.')),
+    entries: ['cos', 'sin', 'tan'].map(name => entry(name, `${name}(angle)`, `Calculate the ${{ cos: 'cosine', sin: 'sine', tan: 'tangent' }[name]} of an angle.`, `var result = ${name}(45);\ntextSize(24);\ntext("${name}(45) = " + result.toFixed(3), 55, 200);`, 'The CloverCode ProcessingJS adapter starts in degrees; p5.js uses a different default.')),
   },
   {
     id: 'date-time', title: 'Date & Time', related: [],
@@ -139,14 +153,27 @@ export const processingCategories = [
   },
 ];
 
+/**
+ * Entries from all categories in one list, each with `categoryId` and `categoryTitle`.
+ * @type {Object[]}
+ */
 export const processingEntries = processingCategories.flatMap(category =>
   category.entries.map(item => ({ ...item, categoryId: category.id, categoryTitle: category.title })),
 );
 
+/**
+ * @param {string} id
+ * @returns {Object|undefined} The matching entry.
+ */
 export function findProcessingEntry(id) {
   return processingEntries.find(item => item.id === id);
 }
 
+/**
+ * Keeps entries whose category, signature, description or note contains the search text.
+ * @param {string} search
+ * @returns {Object[]} Categories with at least one match.
+ */
 export function filterProcessingCategories(search) {
   const term = search.trim().toLowerCase();
   return processingCategories.map(category => ({
@@ -156,6 +183,11 @@ export function filterProcessingCategories(search) {
   })).filter(category => category.entries.length > 0);
 }
 
+/**
+ * Turns an entry's example into a runnable PJS sketch.
+ * @param {Object} item
+ * @returns {string}
+ */
 export function processingExampleSource(item) {
   const background = item.id === 'background' ? '' : 'background(240, 248, 245);\n';
   const textFill = /\btext\s*\(/.test(item.example) ? 'fill(30, 60, 45);\n' : '';

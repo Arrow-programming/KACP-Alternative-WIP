@@ -1,0 +1,62 @@
+.project-section-skeleton .loading,
+.project-author-placeholder,
+.project-subscribers-placeholder,
+.project-subscribe-placeholder {
+  background-color: var(--surface-hover);
+}
+
+.project-section-skeleton {
+  margin: 20px 0;
+}
+
+.project-skeleton-comment {
+  display: flex;
+  gap: 14px;
+  padding: 20px 0;
+  border-top: 1px solid var(--border);
+}
+
+.project-skeleton-avatar {
+  flex: 0 0 36px;
+  height: 36px;
+  border-radius: 50%;
+}
+
+.project-skeleton-lines {
+  flex: 1;
+  min-width: 0;
+}
+
+.project-skeleton-line {
+  width: 90%;
+  height: 12px;
+  margin-bottom: 12px;
+  border-radius: 4px;
+}
+
+.project-skeleton-line:first-child {
+  width: 35%;
+}
+
+.project-skeleton-line:last-child {
+  width: 65%;
+}
+
+.project-skeleton-card .project-skeleton-lines {
+  padding: 16px;
+}
+
+.project-author-placeholder,
+.project-subscribers-placeholder {
+  display: inline-block;
+  width: 100px;
+  height: 14px;
+  border-radius: 4px;
+}
+
+.project-subscribe-placeholder {
+  display: inline-block;
+  width: 100px;
+  height: 36px;
+  border-radius: 999px;
+}

@@ -1,10 +1,22 @@
+/**
+ * Popup pickers for numbers, colors, images, sounds and music.
+ * @module lib/editorValueToolsExtension
+ */
 import { EditorView, ViewPlugin } from '@codemirror/view';
 import { isolateHistory } from '@codemirror/commands';
 import { programImages } from './programImages';
+import { programSounds } from './programSounds';
+import { programMusic } from './programMusic';
 import { rgbHex, hexRgb, rgbHsv, hsvRgb, scrubNumber, valueToolTarget } from './editorValueTools';
 import '../styles/editor-value-tools.css';
 
+/**
+ * CodeMirror view plugin that shows the popup next to the cursor.
+ */
 class ValueTools {
+  /**
+   * @param {Object} view CodeMirror EditorView.
+   */
   constructor(view) {
     this.view = view;
     this.dom = null;
@@ -29,13 +41,22 @@ class ValueTools {
     window.addEventListener('resize', this.closeOnScroll);
   }
 
+  /**
+   * Refreshes after cursor or text changes, except changes the tool made itself.
+   * @param {Object} update
+   */
   update(update) {
     if (this.editing) return;
     if (update.docChanged) this.close();
     if (update.selectionSet || update.docChanged) this.refresh();
   }
 
+  /**
+   * Removes the popup and stops any preview, drag or eyedropper.
+   */
   close() {
+    this.soundPreview?.pause();
+    this.soundPreview = null;
     this.eyedropperAbort?.abort();
     this.eyedropperAbort = null;
     this.cleanupDrag?.();
@@ -44,6 +65,11 @@ class ValueTools {
     this.target = null;
   }
 
+  /**
+   * Writes a new value into the code. Does nothing when read only.
+   * @param {string} text
+   * @param {boolean} [first] Starts a new undo step.
+   */
   replace(text, first = false) {
     if (!this.target || this.view.state.readOnly || !this.view.state.facet(EditorView.editable)) return;
     const { from, to } = this.target;
@@ -61,6 +87,9 @@ class ValueTools {
     }
   }
 
+  /**
+   * Builds the popup that matches the value at the cursor.
+   */
   refresh() {
     if (this.view.state.readOnly || !this.view.state.facet(EditorView.editable)) return this.close();
     const target = valueToolTarget(this.view.state);
@@ -70,9 +99,11 @@ class ValueTools {
     this.target = target;
     const dom = document.createElement('div');
     this.dom = dom;
-    dom.className = `editor-value-tools editor-value-tools-${target.kind}`;
+    dom.className = `editor-value-tools editor-value-tools-${target.kind === 'music' ? 'sound' : target.kind}`;
     dom.setAttribute('role', 'group');
     dom.setAttribute('aria-label', target.kind === 'image' ? 'Choose a program image'
+      : target.kind === 'sound' ? 'Choose a game sound'
+      : target.kind === 'music' ? 'Choose game music'
       : target.kind === 'number' ? 'Adjust number' : 'RGB color picker');
 
     if (target.kind === 'number') {
@@ -83,7 +114,7 @@ class ValueTools {
       arrow.setAttribute('viewBox', '0 0 24 24');
       arrow.setAttribute('aria-hidden', 'true');
       const arrowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      arrowPath.setAttribute('d', 'M4 12h16M8 8l-4 4 4 4m8-8 4 4-4 4');
+      arrowPath.setAttribute('d', 'M3 12l4-3v6ZM10 12l2-2 2 2-2 2ZM21 12l-4-3v6Z');
       arrow.append(arrowPath);
       handle.append(arrow);
       handle.setAttribute('aria-label', 'Drag left or right to adjust number');
@@ -101,23 +132,39 @@ class ValueTools {
         event.preventDefault();
         const original = this.view.state.sliceDoc(this.target.from, this.target.to);
         const start = event.clientX;
+        const bounds = dom.getBoundingClientRect();
+        const offsetX = event.clientX - bounds.left;
+        dom.classList.add('is-dragging');
+        handle.removeAttribute('title');
         let first = true;
         let current = original;
         handle.setPointerCapture(event.pointerId);
         const move = next => {
+          dom.style.left = `${Math.max(8, Math.min(next.clientX - offsetX, window.innerWidth - bounds.width - 8))}px`;
           const value = scrubNumber(original, next.clientX - start, next.altKey ? .1 : next.shiftKey ? 10 : 1);
           if (value === current) return;
           this.replace(value, first);
           first = false;
           current = value;
         };
-        const stop = () => {
+        const stop = releaseEvent => {
+          if (releaseEvent?.type === 'pointerup') move(releaseEvent);
           handle.removeEventListener('pointermove', move);
           handle.removeEventListener('pointerup', stop);
           handle.removeEventListener('pointercancel', stop);
           handle.removeEventListener('lostpointercapture', stop);
           if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
           this.cleanupDrag = null;
+          dom.classList.remove('is-dragging');
+          handle.title = 'Drag to adjust · Shift: faster · Alt: finer';
+          if (this.dom === dom && this.target) {
+            const coords = this.view.coordsAtPos(this.target.from);
+            if (coords) {
+              dom.style.left = `${Math.max(8, Math.min(coords.left - bounds.width / 2, window.innerWidth - bounds.width - 8))}px`;
+              dom.style.top = `${Math.max(8, coords.top - bounds.height - 10)}px`;
+            }
+          }
+          if (releaseEvent?.type === 'pointerup') this.view.focus();
         };
         this.cleanupDrag = stop;
         handle.addEventListener('pointermove', move);
@@ -162,6 +209,92 @@ class ValueTools {
       };
       search.addEventListener('input', render);
       dom.append(heading, search, list);
+      render();
+    } else if (target.kind === 'sound' || target.kind === 'music') {
+      const isMusic = target.kind === 'music';
+      const catalog = isMusic ? programMusic : programSounds;
+      const heading = document.createElement('strong');
+      heading.textContent = isMusic ? 'Clover game music' : 'Clover game sounds';
+      const search = document.createElement('input');
+      search.type = 'search';
+      search.placeholder = isMusic ? 'Search arcade, battle, ambient, piano…' : 'Search jumps, coins, lasers…';
+      search.setAttribute('aria-label', isMusic ? 'Search game music' : 'Search game sounds');
+      const list = document.createElement('div');
+      list.className = 'editor-sound-list';
+      const status = document.createElement('span');
+      status.className = 'editor-sound-status';
+      status.setAttribute('role', 'status');
+      const player = document.createElement('audio');
+      player.className = 'editor-sound-player';
+      player.controls = true;
+      player.preload = 'metadata';
+      player.setAttribute('aria-label', 'Sound preview: play, pause, and seek');
+      this.soundPreview = player;
+      const initialSound = catalog.find(sound => sound.name === target.name);
+      if (initialSound) {
+        player.src = initialSound.src;
+        status.textContent = `${initialSound.name} · ${initialSound.duration.toFixed(2)}s`;
+      }
+      player.addEventListener('error', () => {
+        if (this.dom === dom) status.textContent = 'Could not preview this sound.';
+      });
+      const render = () => {
+        const terms = search.value.trim().toLowerCase().split(/\s+/);
+        list.replaceChildren();
+        for (const sound of catalog.filter(item => terms.every(term =>
+          `${item.name} ${item.label}`.toLowerCase().includes(term)))) {
+          const row = document.createElement('div');
+          row.className = 'editor-sound-choice';
+          const select = document.createElement('button');
+          select.type = 'button';
+          select.className = 'editor-sound-select';
+          const name = document.createElement('span');
+          name.textContent = sound.name;
+          const duration = document.createElement('span');
+          duration.className = 'editor-sound-duration';
+          duration.textContent = `${sound.duration.toFixed(2)}s`;
+          select.append(name, duration);
+          select.title = sound.label;
+          select.setAttribute('aria-label', `Select ${sound.name}`);
+          select.setAttribute('aria-pressed', String(sound.name === this.target.name));
+          select.addEventListener('click', () => {
+            this.replace(sound.name, true);
+            this.target.name = sound.name;
+            for (const choice of list.querySelectorAll('.editor-sound-select')) {
+              choice.setAttribute('aria-pressed', String(choice === select));
+            }
+          });
+          const preview = document.createElement('button');
+          preview.type = 'button';
+          preview.textContent = '▶';
+          preview.title = `Preview ${sound.name}`;
+          preview.setAttribute('aria-label', `Preview ${sound.name}`);
+          preview.addEventListener('click', () => {
+            player.pause();
+            if (player.getAttribute('src') !== sound.src) player.src = sound.src;
+            player.currentTime = 0;
+            player.volume = 0.5;
+            status.textContent = `${sound.name} · ${sound.duration.toFixed(2)}s`;
+            player.play().catch(() => {
+              if (this.dom === dom) status.textContent = 'Could not preview this sound. Try the player’s play button.';
+            });
+          });
+          row.append(select, preview);
+          list.append(row);
+        }
+        if (!list.children.length) list.textContent = isMusic ? 'No matching music.' : 'No matching sounds.';
+      };
+      search.addEventListener('input', render);
+      dom.append(heading, search, list, status, player);
+      const repeat = document.createElement('button');
+      repeat.type = 'button';
+      repeat.textContent = 'Repeat preview';
+      repeat.setAttribute('aria-pressed', 'false');
+      repeat.addEventListener('click', () => {
+        player.loop = !player.loop;
+        repeat.setAttribute('aria-pressed', String(player.loop));
+      });
+      dom.append(repeat);
       render();
     } else {
       let hsv = rgbHsv(target.rgb);
@@ -297,7 +430,7 @@ class ValueTools {
         const side = (end?.right ?? coords.right) + 12;
         const left = target.kind !== 'number'
           ? (side + width < window.innerWidth - 8 ? side : coords.left - width - 12)
-          : coords.left;
+          : coords.left - width / 2;
         const top = target.kind !== 'number' ? coords.top : (coords.top > height + 12 ? coords.top - height - 8 : coords.bottom + 8);
         dom.style.left = `${Math.max(8, Math.min(left, window.innerWidth - width - 8))}px`;
         dom.style.top = `${Math.max(8, Math.min(top, window.innerHeight - height - 8))}px`;
@@ -305,6 +438,9 @@ class ValueTools {
     });
   }
 
+  /**
+   * Removes event listeners.
+   */
   destroy() {
     this.close();
     document.removeEventListener('pointerdown', this.closeOutside);

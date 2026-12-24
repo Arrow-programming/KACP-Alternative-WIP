@@ -1,16 +1,26 @@
+/**
+ * Profile editing and avatar unlocks.
+ * @module pages/EditProfile
+ */
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import ProfileAvatar from '../components/ProfileAvatar'
-import { useAuth, signIn } from '../lib/AuthContext'
+import { useAuth } from '../lib/AuthContext'
 import { supabase } from '../lib/supabase'
 import { contentId, contentRequest } from '../lib/content-api'
-import pencilIcon from '../assets/pencil.png'
+import EditProfileIcon from '../components/EditProfileIcon';
+import EditProfileSkeleton from '../components/EditProfileSkeleton';
 import { avatarOptions, avatarUnlocks, isAvatarUnlocked, unlockHint } from '../lib/avatars'
 
 import { DEFAULT_AVATAR_VALUE } from '../lib/avatars'
 const defaultAvatar = DEFAULT_AVATAR_VALUE;
 
 const avatarColors = ['Blue', 'Red', 'Green', 'Purple', 'Yellow', 'Orange'];
+/**
+ * Finds the color suffix of an avatar ID.
+ * @param {string} id Avatar preset ID.
+ * @returns {string|undefined}
+ */
 const colorOf = id => avatarColors.find(c => id.endsWith(c));
 
 const avatarGroups = (() => {
@@ -40,6 +50,10 @@ const evolutionFamilies = [
   { base: 'beautifly', label: 'Beautifly', ids: ['catterflee', 'podapillar', 'beautifly'] },
 ];
 
+/**
+ * Evolution lines as avatar groups, with variants kept in stage order.
+ * @type {Object[]}
+ */
 const evolutionGroups = evolutionFamilies.map(family => ({
   base: family.base,
   label: family.label,
@@ -50,7 +64,18 @@ const evolutionGroups = evolutionFamilies.map(family => ({
     .map(option => ({ ...option, caption: option.label })),
 }));
 
+/**
+ * Color groups followed by evolution groups, without empty ones.
+ * @type {Object[]}
+ */
 const allGroups = [...avatarGroups, ...evolutionGroups].filter(g => g.variants.length > 0);
+/**
+ * Votes and distinct repliers for the user's well-voted comments.
+ * @param {string} userId
+ * @returns {Promise<Object[]>}
+ * @function loadCommentStats
+ * @memberof module:pages/EditProfile~
+ */
 async function loadCommentStats(userId) {
   const { data: mine, error } = await supabase.from('project_comments')
     .select('id,upvotes,downvotes')
@@ -72,6 +97,13 @@ async function loadCommentStats(userId) {
       .map(reply => reply.author_id)).size,
   }));
 }
+/**
+ * @param {Object} rule An entry of avatarUnlocks.
+ * @param {Object} stats
+ * @returns {boolean}
+ * @function isEarned
+ * @memberof module:pages/EditProfile~
+ */
 function isEarned(rule, { userId, createdAt, projects, comments }) {
   if (rule.months) {
     const due = new Date(createdAt);
@@ -86,6 +118,13 @@ function isEarned(rule, { userId, createdAt, projects, comments }) {
     p.profiles?.id === userId && p.vote_count >= rule.votes);
 }
 
+/**
+ * Works out unlocked avatars and saves new ones to the user's metadata, so they stay unlocked.
+ * @param {string} userId
+ * @returns {Promise<string[]>}
+ * @function loadUnlockStats
+ * @memberof module:pages/EditProfile~
+ */
 async function loadUnlockStats(userId) {
   const { data: auth, error: authError } = await supabase.auth.getUser();
   if (authError) throw authError;
@@ -108,6 +147,11 @@ async function loadUnlockStats(userId) {
 }
 
 
+/**
+ * The edit profile page.
+ * @function EditProfile
+ * @memberof module:pages/EditProfile~
+ */
 export default function EditProfile() {
   const { session, loading: authLoading, refreshProfile } = useAuth();
   const [profile, setProfile] = useState({
@@ -139,16 +183,31 @@ export default function EditProfile() {
     return () => { active = false; };
   }, [userId]);
 
+  /**
+   * Opens the avatar picker.
+   * @function openPicker
+   * @memberof module:pages/EditProfile~
+   */
   function openPicker() {
     setExpandedGroup(null);
     setPickerOpen(true);
   }
 
+  /**
+   * Closes the avatar picker.
+   * @function closePicker
+   * @memberof module:pages/EditProfile~
+   */
   function closePicker() {
     setPickerOpen(false);
     setExpandedGroup(null);
   }
 
+  /**
+   * @param {Object} option
+   * @function chooseAvatar
+   * @memberof module:pages/EditProfile~
+   */
   function chooseAvatar(option) {
     setProfile(current => ({ ...current, avatar_url: option.value }));
     setSaved(false);
@@ -163,6 +222,13 @@ export default function EditProfile() {
     bird: 'Yellow',
   };
 
+  /**
+   * Which variant represents an avatar group.
+   * @param {Object} group
+   * @returns {Object}
+   * @function displayVariant
+   * @memberof module:pages/EditProfile~
+   */
   function displayVariant(group) {
     if (group.stages) return group.variants.at(-1);
     const key = Object.keys(listColors).find(k => group.base.toLowerCase().includes(k));
@@ -173,6 +239,12 @@ export default function EditProfile() {
   }
   useEffect(() => {
     if (!pickerOpen) return;
+    /**
+     * Escape backs out one level of the picker.
+     * @param {KeyboardEvent} event
+     * @function onKeyDown
+     * @memberof module:pages/EditProfile~
+     */
     function onKeyDown(event) {
       if (event.key !== 'Escape') return;
       if (expandedGroup) setExpandedGroup(null);
@@ -186,6 +258,11 @@ export default function EditProfile() {
     if (authLoading) return;
     let active = true;
 
+    /**
+     * Loads the current profile into the form.
+     * @function loadProfile
+     * @memberof module:pages/EditProfile~
+     */
     async function loadProfile() {
       if (!session) {
         setError('');
@@ -231,6 +308,12 @@ export default function EditProfile() {
     return () => { active = false; };
   }, [authLoading, session]);
 
+  /**
+   * Validates the username (3 to 24 letters, numbers or underscores) and saves.
+   * @param {Event} event
+   * @function saveProfile
+   * @memberof module:pages/EditProfile~
+   */
   async function saveProfile(event) {
     event.preventDefault();
     if (!session) return;
@@ -292,7 +375,7 @@ export default function EditProfile() {
   }
 
   if (authLoading || loading || loadedForUser !== (session?.user.id ?? null)) {
-    return <main className="profile-page"><p className="state-message">Loading profile settings…</p></main>;
+    return <EditProfileSkeleton />;
   }
   if (!session) {
     return (
@@ -300,8 +383,7 @@ export default function EditProfile() {
         <section className="profile-form-card profile-signin">
           <h1>Sign in</h1>
           <div className="profile-signin-actions">
-            <button className="button-primary" onClick={() => signIn('github')}>GitHub</button>
-            <button className="button-secondary" onClick={() => signIn('discord')}>Discord</button>
+            <Link className="button-primary" to="/login">Log in</Link>
           </div>
         </section>
       </main>
@@ -326,7 +408,7 @@ export default function EditProfile() {
               >
                 <ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
                 <span className="avatar-edit-overlay">
-                  <img src={pencilIcon} alt="" />
+                  <EditProfileIcon />
                 </span>
               </button>
               <div>

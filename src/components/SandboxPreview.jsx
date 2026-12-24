@@ -1,5 +1,11 @@
+/**
+ * Runs user programs in a sandboxed iframe.
+ * @module components/SandboxPreview
+ */
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { consoleBridgeScript } from '../lib/consoleBridge';
+import { previewLoadingScript } from '../lib/previewLoading';
+import CloverLoading from './CloverLoading';
 
 const CONSOLE_LEVELS = ['log', 'info', 'warn', 'error', 'debug', 'input', 'result', 'repl-error'];
 const MAX_THUMBNAIL_LENGTH = 300_000;
@@ -8,6 +14,14 @@ const MAX_PROGRAM_STORAGE_ENTRIES = 64;
 // Time to let the program run (draw loops, timers, images) before we snapshot it
 const CAPTURE_SETTLE_MS = 1200;
 
+/**
+ * Inserts content at the start of `<head>`, creating one if needed.
+ * @param {string} source
+ * @param {string} content
+ * @returns {string}
+ * @function addToHead
+ * @memberof module:components/SandboxPreview~
+ */
 function addToHead(source, content) {
   const headMatch = /<head\b[^>]*>/i.exec(source);
   if (headMatch) {
@@ -24,6 +38,13 @@ function addToHead(source, content) {
   return `<!doctype html><html><head>${content}</head><body>${source}</body></html>`;
 }
 
+/**
+ * Asks a preview window for a thumbnail and validates the reply. Times out after 15 seconds.
+ * @param {Window} target
+ * @returns {Promise<string>} Data URL.
+ * @function requestThumbnail
+ * @memberof module:components/SandboxPreview~
+ */
 function requestThumbnail(target) {
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -62,6 +83,15 @@ function requestThumbnail(target) {
   });
 }
 
+/**
+ * Talks to the program only through `postMessage`. Program localStorage is simulated and
+ * saved per project and viewer within size limits.
+ * The ref exposes `openInNewPage`, `runCommand`, `isMessageFromPreview`, `captureShaderPreview`,
+ * `resetShader` and `captureThumbnail`.
+ * @param {Object} props Page source, size, project and viewer IDs, shader settings and `onConsole`.
+ * @function SandboxPreview
+ * @memberof module:components/SandboxPreview~
+ */
 const SandboxPreview = forwardRef(function SandboxPreview(
   {
     html,
@@ -83,6 +113,7 @@ const SandboxPreview = forwardRef(function SandboxPreview(
   ref,
 ) {
   const previewFrameRef = useRef(null);
+  const liveValuesRef = useRef(null);
   const storageKey = projectId ? `clovercode:program-storage:${viewerId || 'guest'}:${projectId}` : null;
   const storageChannel = useMemo(() => `${storageKey}:${Date.now()}-${Math.random()}`, [storageKey]);
   const initialStorage = useMemo(() => {
@@ -246,14 +277,54 @@ window.addEventListener('message', async event => {
 })();
 </script>`;
   const hasConsole = Boolean(onConsole);
+  const loadingIdentity = useMemo(() => ({
+    channel: `${Date.now()}-${Math.random()}`,
+    source, html, css, js, format, projectId, viewerId,
+  }), [source, html, css, js, format, projectId, viewerId]);
+  const loadingChannel = loadingIdentity.channel;
   const baseScripts = captureEnabled ? `${storageScript}${keepWebglScript}${captureScript}` : storageScript;
   // First in <head>, so it also catches syntax errors in the program.
-  const headScripts = hasConsole ? `${consoleBridgeScript}${baseScripts}` : baseScripts;
+  const headScripts = `${previewLoadingScript(loadingChannel)}${hasConsole ? consoleBridgeScript : ''}${baseScripts}`;
 
   const isSingleFile = format === 'single';
   const doc = isSingleFile ? addToHead(source, headScripts) : `<!doctype html><html><head>${headScripts}<style>${css}</style></head>
 <body>${html}<script>${js}</script></body></html>`;
-  const [previewDoc, setPreviewDoc] = useState(doc);
+  const [preview, setPreview] = useState({ doc, channel: loadingChannel });
+  const previewDoc = preview.doc;
+  const previewChannel = preview.channel;
+  const [previewStatus, setPreviewStatus] = useState(null);
+  const [previewRetry, setPreviewRetry] = useState(null);
+  const previewAttempt = previewRetry?.doc === previewDoc ? previewRetry.attempt : 0;
+  const previewPending = previewStatus?.doc !== previewDoc || previewStatus?.attempt !== previewAttempt;
+
+  useEffect(() => {
+    let settled = false;
+    const finish = error => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timeout);
+      if (error && previewAttempt === 0) {
+        setPreviewRetry({ doc: previewDoc, attempt: 1 });
+        return;
+      }
+      setPreviewStatus({ doc: previewDoc, attempt: previewAttempt, error });
+    };
+    const onReady = event => {
+      if (event.source !== previewFrameRef.current?.contentWindow) return;
+      if (event.data?.type !== 'clover:preview-ready' || event.data.channel !== previewChannel) return;
+      if (!event.data.error && liveValuesRef.current?.doc === previewDoc) {
+        event.source.postMessage(liveValuesRef.current.message, '*');
+      }
+      finish(event.data.error ? 'The program could not start. Check the console or restart the preview.' : null);
+    };
+    const timeout = window.setTimeout(() => finish('This program is taking a while to load. Try restarting the preview.'), 20000);
+    window.addEventListener('message', onReady);
+    return () => {
+      settled = true;
+      window.clearTimeout(timeout);
+      window.removeEventListener('message', onReady);
+    };
+  }, [previewDoc, previewChannel, previewAttempt]);
 
   useEffect(() => {
     if (!onConsole) return undefined;
@@ -276,8 +347,12 @@ window.addEventListener('message', async event => {
   }, [onConsole, previewDoc, programCode]);
 
   useLayoutEffect(() => {
-    if (!shaderPaused) setPreviewDoc(doc);
-  }, [doc, shaderPaused]);
+    if (!shaderPaused) {
+      // replace the iframe and its document together, never with stale source
+      setPreview(current => current.doc === doc && current.channel === loadingChannel
+        ? current : { doc, channel: loadingChannel });
+    }
+  }, [doc, loadingChannel, shaderPaused]);
 
   useEffect(() => {
     const frame = previewFrameRef.current;
@@ -291,9 +366,35 @@ window.addEventListener('message', async event => {
     frame.addEventListener('load', syncShaderState);
     syncShaderState();
     return () => frame.removeEventListener('load', syncShaderState);
-  }, [doc, shaderBufferOptions, shaderPaused]);
+  }, [previewDoc, shaderBufferOptions, shaderPaused, previewAttempt]);
 
   useImperativeHandle(ref, () => ({
+    applyLiveValues(plan) {
+      const target = previewFrameRef.current?.contentWindow;
+      if (!target || previewPending || previewStatus?.error) return Promise.resolve(false);
+      const requestId = `${Date.now()}-${Math.random()}`;
+      const message = { type: 'clover:live-values', name: plan.name, values: plan.values, requestId };
+      return new Promise(resolve => {
+        const finish = applied => {
+          window.clearTimeout(timeout);
+          window.removeEventListener('message', onMessage);
+          if (applied) liveValuesRef.current = { doc: previewDoc, message };
+          resolve(applied);
+        };
+        const onMessage = event => {
+          if (event.source === target && event.data?.type === 'clover:live-values-applied' && event.data.requestId === requestId) finish(true);
+        };
+        const timeout = window.setTimeout(() => finish(false), 500);
+        window.addEventListener('message', onMessage);
+        target.postMessage(message, '*');
+      });
+    },
+    /**
+     * Opens the preview in a new tab, still sandboxed.
+     * @throws {Error} If the pop-up is blocked.
+     * @function openInNewPage
+     * @memberof module:components/SandboxPreview~
+     */
     openInNewPage() {
       const base = `${window.location.origin}${import.meta.env.BASE_URL}`;
       const programDocument = addToHead(previewDoc.replace(consoleBridgeScript, ''), `<base href="${base}">`);
@@ -322,12 +423,30 @@ window.addEventListener('message', async event => {
         window.setTimeout(() => URL.revokeObjectURL(previewUrl), 60_000);
       }
     },
+    /**
+     * Runs a console command inside the preview.
+     * @param {string} code
+     * @function runCommand
+     * @memberof module:components/SandboxPreview~
+     */
     runCommand(code) {
       previewFrameRef.current?.contentWindow?.postMessage({ type: 'kacl:eval', code }, '*');
     },
+    /**
+     * @param {Window} source
+     * @returns {boolean}
+     * @function isMessageFromPreview
+     * @memberof module:components/SandboxPreview~
+     */
     isMessageFromPreview(source) {
       return source === previewFrameRef.current?.contentWindow;
     },
+    /**
+     * @param {Object} options `width`, `height`, `frames` and `time`.
+     * @returns {Promise<string>} PNG data URL.
+     * @function captureShaderPreview
+     * @memberof module:components/SandboxPreview~
+     */
     captureShaderPreview(options) {
       const target = previewFrameRef.current?.contentWindow;
       if (!target) throw new Error('Shader preview is unavailable.');
@@ -364,11 +483,22 @@ window.addEventListener('message', async event => {
         target.postMessage({ type: 'kacl:capture-shader', requestId, ...options }, '*');
       });
     },
+    /**
+     * Restarts the shader without recompiling.
+     * @function resetShader
+     * @memberof module:components/SandboxPreview~
+     */
     resetShader() {
       const target = previewFrameRef.current?.contentWindow;
       if (!target) throw new Error('Shader preview is unavailable.');
       target.postMessage({ type: 'kacl:shader-reset' }, '*');
     },
+    /**
+     * Snapshots the running preview, falling back to a hidden copy rendered with html2canvas.
+     * @returns {Promise<string>} Image data URL.
+     * @function captureThumbnail
+     * @memberof module:components/SandboxPreview~
+     */
     async captureThumbnail() {
       if (!captureEnabled) throw new Error('Thumbnail capture is unavailable.');
       // Snapshot what is on screen right now. This only works for canvas programs,
@@ -424,10 +554,15 @@ window.addEventListener('message', async event => {
         captureFrame.remove();
       }
     },
-  }), [captureEnabled, captureScript, css, html, isSingleFile, js, previewDoc, source, storageScript, viewportHeight, viewportWidth]);
+  }), [captureEnabled, captureScript, css, html, isSingleFile, js, previewDoc, previewPending, previewStatus, source, storageScript, viewportHeight, viewportWidth]);
 
   return (
+    <div className="sandbox-preview" aria-busy={previewPending} style={{
+      width: scaleCanvasToFit ? '100%' : viewportWidth,
+      height: scaleCanvasToFit ? '100%' : viewportHeight,
+    }}>
     <iframe
+      key={`${previewChannel}:${previewAttempt}`}
       ref={previewFrameRef}
       title="Project preview"
       sandbox="allow-scripts"
@@ -439,6 +574,13 @@ window.addEventListener('message', async event => {
         background: '#fff',
       }}
     />
+    {previewPending && <div className="preview-loading"><CloverLoading compact label="Loading preview…" /></div>}
+    {!previewPending && previewStatus.error && <div className="preview-loading preview-loading-error" role="alert">
+      <p>{previewStatus.error}</p>
+      <button className="button-secondary" type="button"
+        onClick={() => setPreviewRetry({ doc: previewDoc, attempt: previewAttempt + 1 })}>Restart preview</button>
+    </div>}
+    </div>
   );
 });
 

@@ -1,3 +1,7 @@
+/**
+ * Renders shader projects with WebGL 2 inside the preview.
+ * @module preview/shader-runtime
+ */
 (() => {
   const canvas = document.getElementById('shader-canvas');
   const status = document.getElementById('shader-status');
@@ -24,6 +28,12 @@
   );
   const bufferOptions = new Map();
   const defaultBufferOptions = { filter: 'linear', mipmap: false, wrap: 'clamp' };
+  /**
+   * @param {Object} options
+   * @returns {Object} Valid `filter`, `mipmap` and `wrap`.
+   * @function normalizeBufferOptions
+   * @memberof module:preview/shader-runtime~
+   */
   function normalizeBufferOptions(options) {
     if (!options || typeof options !== 'object') options = {};
     return {
@@ -48,6 +58,13 @@ void main() {
 
 // Status notices are displayed over the shader preview.
   let statusTimeout = null;
+  /**
+   * Shows a notice over the canvas. Errors stay; others hide after 3 seconds.
+   * @param {string} message
+   * @param {boolean} [isError]
+   * @function showStatus
+   * @memberof module:preview/shader-runtime~
+   */
   function showStatus(message, isError = false) {
     if (statusTimeout !== null) {
       clearTimeout(statusTimeout);
@@ -73,6 +90,14 @@ void main() {
   }
 
 
+  /**
+   * @param {number} type
+   * @param {string} source
+   * @param {string} passName Used in error messages.
+   * @returns {WebGLShader}
+   * @function compileShader
+   * @memberof module:preview/shader-runtime~
+   */
   function compileShader(type, source, passName) {
     const shader = gl.createShader(type);
     if (!shader) throw new Error(`${passName}: Could not allocate shader: Something went very wrong.`);
@@ -86,6 +111,13 @@ void main() {
     return shader;
   }
 
+  /**
+   * @param {string} fragmentSource
+   * @param {string} passName
+   * @returns {WebGLProgram}
+   * @function createProgram
+   * @memberof module:preview/shader-runtime~
+   */
   function createProgram(fragmentSource, passName) {
     let vertexShader = null;
     let fragmentShader = null;
@@ -112,6 +144,13 @@ void main() {
     }
   }
 
+  /**
+   * Fetches and compiles a pass and works out which textures it samples.
+   * @param {Object} pass
+   * @returns {Promise<Object>}
+   * @function loadShader
+   * @memberof module:preview/shader-runtime~
+   */
   async function loadShader(pass) {
     const response = await fetch(pass.file);
     if (!response.ok) throw new Error(`${pass.name}: Could not load ${pass.file}.`);
@@ -154,6 +193,13 @@ void main() {
     };
   }
 
+  /**
+   * @param {string} channel
+   * @param {string} url
+   * @returns {Promise<WebGLTexture>}
+   * @function loadAssetTexture
+   * @memberof module:preview/shader-runtime~
+   */
   function loadAssetTexture(channel, url) {
     return new Promise((resolve, reject) => {
       const image = new Image();
@@ -185,6 +231,13 @@ void main() {
     });
   }
 
+  /**
+   * Applies filtering and wrapping. Leaves the texture bound.
+   * @param {WebGLTexture} texture
+   * @param {Object} options
+   * @function applyTargetOptions
+   * @memberof module:preview/shader-runtime~
+   */
   function applyTargetOptions(texture, options) {
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texParameteri(
@@ -208,6 +261,14 @@ void main() {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
   }
 
+  /**
+   * @param {number} width
+   * @param {number} height
+   * @param {Object} options
+   * @returns {Object} `texture` and `framebuffer`.
+   * @function createTarget
+   * @memberof module:preview/shader-runtime~
+   */
   function createTarget(width, height, options) {
     const texture = gl.createTexture();
     const framebuffer = gl.createFramebuffer();
@@ -239,6 +300,14 @@ void main() {
     }
   }
 
+  /**
+   * Fills a target with black.
+   * @param {Object} target
+   * @param {number} width
+   * @param {number} height
+   * @function clearTarget
+   * @memberof module:preview/shader-runtime~
+   */
   function clearTarget(target, width, height) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
     gl.viewport(0, 0, width, height);
@@ -248,6 +317,14 @@ void main() {
 
   let targetsInitialized = false;
   //Reset everything upon resize since shader's aren't nice and flexy.
+  /**
+   * Makes a read and write target for each buffer pass.
+   * @param {number} width
+   * @param {number} height
+   * @returns {Object[]}
+   * @function createBufferTargets
+   * @memberof module:preview/shader-runtime~
+   */
   function createBufferTargets(width, height) {
     const targetsList = [];
     try {
@@ -273,12 +350,22 @@ void main() {
     }
   }
 
+  /**
+   * @param {Object} target
+   * @function deleteTarget
+   * @memberof module:preview/shader-runtime~
+   */
   function deleteTarget(target) {
     if (!target) return;
     gl.deleteFramebuffer(target.framebuffer);
     gl.deleteTexture(target.texture);
   }
 
+  /**
+   * @param {Object[]} targetsList
+   * @function deleteBufferTargets
+   * @memberof module:preview/shader-runtime~
+   */
   function deleteBufferTargets(targetsList) {
     for (const targets of targetsList) {
       deleteTarget(targets.read);
@@ -286,6 +373,11 @@ void main() {
     }
   }
 
+  /**
+   * Recreates the buffers at the canvas size, clearing their contents.
+   * @function resizeTargets
+   * @memberof module:preview/shader-runtime~
+   */
   function resizeTargets() {
     deleteBufferTargets(bufferTargets);
     bufferTargets = createBufferTargets(canvas.width, canvas.height);
@@ -293,6 +385,11 @@ void main() {
     targetsInitialized = true;
   }
 
+  /**
+   * Matches the canvas to its displayed size (pixel ratio capped at 2).
+   * @function resizeCanvas
+   * @memberof module:preview/shader-runtime~
+   */
   function resizeCanvas() {
     const bounds = canvas.getBoundingClientRect();
     const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
@@ -305,6 +402,11 @@ void main() {
     hasRenderedFrame = false;
   }
 
+  /**
+   * Resizes, and redraws if paused.
+   * @function handleCanvasResize
+   * @memberof module:preview/shader-runtime~
+   */
   function handleCanvasResize() {
     resizeCanvas();
     if (ready && paused && !hasRenderedFrame) scheduleRender();
@@ -318,6 +420,12 @@ void main() {
   let startTime = null;
   let previousTime = null;
 
+  /**
+   * @param {PointerEvent} event
+   * @returns {number[]} Canvas pixels, with the origin at bottom left.
+   * @function pointerPosition
+   * @memberof module:preview/shader-runtime~
+   */
   function pointerPosition(event) {
     const bounds = canvas.getBoundingClientRect();
     const ratioX = canvas.width / Math.max(1, bounds.width);
@@ -341,6 +449,15 @@ void main() {
     //clickY = 0;
   });
 
+  /**
+   * @param {Object} pass
+   * @param {?Object} target Null draws to the screen.
+   * @param {WebGLTexture[]} bufferTextures
+   * @param {number} time
+   * @param {number} deltaTime
+   * @function drawPass
+   * @memberof module:preview/shader-runtime~
+   */
   function drawPass(pass, target, bufferTextures, time, deltaTime) {
     const program = pass.program;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target?.framebuffer ?? null);
@@ -382,6 +499,13 @@ void main() {
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  /**
+   * Draws the buffer passes then the image, and swaps read and write buffers.
+   * @param {number} time
+   * @param {number} deltaTime
+   * @function drawFrame
+   * @memberof module:preview/shader-runtime~
+   */
   function drawFrame(time, deltaTime) {
     const previousBufferTextures = bufferTargets.map(targets => targets.read.texture);
     const currentBufferTextures = bufferTargets.map(targets => targets.write.texture);
@@ -414,12 +538,22 @@ void main() {
   let hasRenderedFrame = false;
 
   //Modified this section to be more functional when used with dynamic pausing and such.
+  /**
+   * Requests a frame unless one is pending.
+   * @function scheduleRender
+   * @memberof module:preview/shader-runtime~
+   */
   function scheduleRender() {
     if (renderAnimationFrame && animationFrameId === null) {
       animationFrameId = requestAnimationFrame(renderAnimationFrame);
     }
   }
 
+  /**
+   * Restarts time and clears buffers without recompiling.
+   * @function resetShader
+   * @memberof module:preview/shader-runtime~
+   */
   function resetShader() {
     if (paused && animationFrameId !== null) {
       cancelAnimationFrame(animationFrameId);
@@ -447,6 +581,11 @@ void main() {
     }
   }
 
+  /**
+   * @param {Object} options Keyed by pass file name.
+   * @function updateBufferOptions
+   * @memberof module:preview/shader-runtime~
+   */
   function updateBufferOptions(options) {
     if (!options || typeof options !== 'object') return;
     for (const [index, pass] of bufferPasses.entries()) {
@@ -464,6 +603,11 @@ void main() {
   }
 
   //cleanup thoroughness
+  /**
+   * Deletes all WebGL objects.
+   * @function releaseResources
+   * @memberof module:preview/shader-runtime~
+   */
   function releaseResources() {
     if (animationFrameId !== null) cancelAnimationFrame(animationFrameId);
     animationFrameId = null;
@@ -477,6 +621,13 @@ void main() {
     quadBuffer = null;
   }
 
+  /**
+   * Renders a PNG using temporary buffers, posts it to the editor, then restores the preview.
+   * @param {Object} request `requestId`, `width`, `height`, `frames` and `time`.
+   * @returns {Promise<void>}
+   * @function captureScreenshot
+   * @memberof module:preview/shader-runtime~
+   */
   async function captureScreenshot(request) {
     const requestId = request.requestId;
     const width = Number(request.width);
@@ -627,6 +778,12 @@ void main() {
     });
   });
   
+  /**
+   * Compiles every pass, loads textures and begins rendering.
+   * @returns {Promise<void>}
+   * @function start
+   * @memberof module:preview/shader-runtime~
+   */
   async function start() {
     showStatus('Compiling shader passes…');
 
@@ -689,6 +846,7 @@ void main() {
       previousTime = timestamp;
 
       drawFrame(time, deltaTime);
+      if (!hasRenderedFrame) window.__cloverPreviewReady?.();
       frameCount += 1;
       hasRenderedFrame = true;
       //Handle paused time correctly this time to preserve edit pause.
@@ -704,6 +862,7 @@ void main() {
 
   //light this candle
   start().catch(error => {
+    window.__cloverPreviewFailed?.();
     releaseResources();
     showStatus(error instanceof Error ? error.message : String(error), true);
   });

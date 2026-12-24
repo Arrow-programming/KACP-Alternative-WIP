@@ -1,14 +1,30 @@
+/**
+ * Color and number helpers for the inline editor tools.
+ * @module lib/editorValueTools
+ */
 import { syntaxTree } from '@codemirror/language';
 
+/**
+ * @param {number[]} values Red, green and blue, 0 to 255.
+ * @returns {string} `#rrggbb`.
+ */
 export function rgbHex(values) {
   return '#' + values.map(value => Math.round(value).toString(16).padStart(2, '0')).join('');
 }
 
+/**
+ * @param {string} value Six-digit hex, with or without `#`.
+ * @returns {?number[]} Null if invalid.
+ */
 export function hexRgb(value) {
   const match = /^#?([\da-f]{6})$/i.exec(value.trim());
   return match ? [0, 2, 4].map(offset => parseInt(match[1].slice(offset, offset + 2), 16)) : null;
 }
 
+/**
+ * @param {number[]} rgb 0 to 255.
+ * @returns {number[]} Hue in degrees, then saturation and value from 0 to 1.
+ */
 export function rgbHsv([r, g, b]) {
   const channels = [r, g, b].map(value => value / 255);
   const max = Math.max(...channels);
@@ -22,6 +38,10 @@ export function rgbHsv([r, g, b]) {
   return [(hue + 360) % 360, max ? delta / max : 0, max];
 }
 
+/**
+ * @param {number[]} hsv
+ * @returns {number[]} 0 to 255.
+ */
 export function hsvRgb([h, s, v]) {
   const f = n => {
     const k = (n + h / 60) % 6;
@@ -30,6 +50,13 @@ export function hsvRgb([h, s, v]) {
   return [f(5), f(3), f(1)];
 }
 
+/**
+ * New number text after dragging. Every 3 pixels is one step, sized by the original's decimals.
+ * @param {string} original
+ * @param {number} pixels
+ * @param {number} [multiplier]
+ * @returns {string}
+ */
 export function scrubNumber(original, pixels, multiplier = 1) {
   const value = Number(original);
   const decimals = (original.split('.')[1] ?? '').length;
@@ -39,10 +66,23 @@ export function scrubNumber(original, pixels, multiplier = 1) {
   return String(Number(next.toFixed(Math.min(decimals + (multiplier < 1 ? 1 : 0), 8))));
 }
 
+/**
+ * Decides which inline tool fits the cursor position.
+ * @param {Object} state CodeMirror EditorState.
+ * @returns {?Object} `kind` (image, sound, music, color or number) and the range to replace.
+ */
 export function valueToolTarget(state) {
   const selection = state.selection.main;
   if (!selection.empty) return null;
-  let node = syntaxTree(state).resolveInner(selection.head, -1);
+  const tree = syntaxTree(state);
+  let node = tree.resolveInner(selection.head, -1);
+  const right = tree.resolveInner(selection.head, 1);
+  if (right.name === 'Number' && right.from === selection.head) {
+    node = right;
+  } else if (right.parent?.name === 'UnaryExpression' && right.parent.from === selection.head
+    && /^-\s*\d/.test(state.sliceDoc(right.parent.from, right.parent.to))) {
+    node = right.parent.getChild('Number') ?? node;
+  }
   const ancestors = [];
   for (let current = node; current; current = current.parent) ancestors.push(current);
   if (node.name === 'String') {
@@ -51,11 +91,13 @@ export function valueToolTarget(state) {
     const callee = call?.firstChild;
     const text = state.sliceDoc(node.from, node.to);
     if (args?.name === 'ArgList' && call?.name === 'CallExpression'
-      && ['getImage', 'loadImage'].includes(state.sliceDoc(callee.from, callee.to))
+      && ['getImage', 'loadImage', 'getSound', 'getMusic'].includes(state.sliceDoc(callee.from, callee.to))
       && args.getChildren('String').length === 1
       && state.sliceDoc(args.from + 1, args.to - 1).trim() === text
       && /^(['"])[^\\\r\n]*\1$/.test(text)) {
-      return { kind: 'image', from: node.from + 1, to: node.to - 1, name: text.slice(1, -1) };
+      const name = state.sliceDoc(callee.from, callee.to);
+      const kind = name === 'getMusic' ? 'music' : name === 'getSound' ? 'sound' : 'image';
+      return { kind, from: node.from + 1, to: node.to - 1, name: text.slice(1, -1) };
     }
   }
   if (ancestors.some(item => /Comment|String|Template|RegExp/.test(item.name))) return null;

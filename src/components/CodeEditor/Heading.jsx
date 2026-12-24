@@ -1,12 +1,27 @@
+/**
+ * Title, author and contributors above the editor.
+ * @module components/CodeEditor/Heading
+ */
 
 import RoleBadges from '../RoleBadges';
 import { Link } from 'react-router-dom';
 import ProfileAvatar from '../ProfileAvatar';
 
+/**
+ * @param {Object|Object[]} profiles A joined profile, possibly wrapped in an array.
+ * @returns {Object}
+ * @function getProfile
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
+/**
+ * @param {Object} props `project`.
+ * @function UnpublishedBadge
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function UnpublishedBadge ({ project }) {
 	if (project.newly_made) return null;
 	if (project.is_published) return null;
@@ -18,10 +33,21 @@ function UnpublishedBadge ({ project }) {
 	)
 }
 
+/**
+ * @param {Object} props `project`.
+ * @function Title
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function Title ({ project }) {
 	return (<h1> {project?.title ?? "New Project"} </h1>);
 }
 
+/**
+ * @param {string} value
+ * @returns {string} Short local date, or '' if invalid.
+ * @function formatProgramDate
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function formatProgramDate(value) {
 	if (!value) return '';
 	const date = new Date(value);
@@ -33,6 +59,12 @@ function formatProgramDate(value) {
 	});
 }
 
+/**
+ * @param {string} value
+ * @returns {string} Full local date and time, or ''.
+ * @function formatExactProgramDate
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function formatExactProgramDate(value) {
 	if (!value) return '';
 	const date = new Date(value);
@@ -48,7 +80,13 @@ function formatExactProgramDate(value) {
 	});
 }
 
-function AuthorBar ({ project }) {
+/**
+ * Author link and timestamps.
+ * @param {Object} props `project`.
+ * @function AuthorBar
+ * @memberof module:components/CodeEditor/Heading~
+ */
+function AuthorBar ({ project, subscription }) {
 	const createdAt = formatProgramDate(project?.created_at);
 	const updatedAt = formatProgramDate(project?.updated_at);
 	const exactCreatedAt = formatExactProgramDate(project?.created_at);
@@ -56,10 +94,18 @@ function AuthorBar ({ project }) {
 
 	return (
 		<div className="project-above-bar">
+			<div className="project-author-pill">
 			<Link className="project-byline" to={`/profile/${project?.author_id}`}>
-				{getProfile(project?.profiles)?.username || 'Member'}
+				<ProfileAvatar avatarUrl={getProfile(project?.profiles)?.avatar_url} size="small" />
+				<span className="project-author-name">
+				{project?.detailsLoading
+					? <span className="loading project-author-placeholder" aria-label="Loading author" />
+					: getProfile(project?.profiles)?.username || 'Member'}
+				</span>
 			<RoleBadges roles={getProfile(project?.profiles)?.project_moderators} />
 			</Link>
+			{subscription}
+			</div>
 			{(createdAt || updatedAt) && (
 				<span className="project-timestamps">
 					{createdAt && (
@@ -79,7 +125,18 @@ function AuthorBar ({ project }) {
 	)
 }
 
+/**
+ * Contributor links, excluding the author.
+ * @param {Object} props `project`.
+ * @function ContributorsBar
+ * @memberof module:components/CodeEditor/Heading~
+ */
 function ContributorsBar({ project }) {
+	if (project?.detailsLoading && project.project_contributors?.length) {
+		return <div className="project-contributors-inline" aria-busy="true" aria-label="Loading contributors">
+			<span className="loading project-author-placeholder" aria-hidden="true" />
+		</div>;
+	}
 	const collaborators = (project?.project_contributors ?? [])
 		.map(contributor => getProfile(contributor.profiles))
 		.filter(profile => profile && profile.id !== project.author_id);
@@ -109,15 +166,24 @@ function ContributorsBar({ project }) {
 	);
 }
 
-export default function Heading({ project, documentation }) {
+/**
+ * Shows the documentation entry instead of author details when one is given.
+ * @param {Object} props `project` and `documentation`.
+ * @function Heading
+ * @memberof module:components/CodeEditor/Heading~
+ */
+export default function Heading({ project, documentation, actions, subscription, contestRules }) {
 
 	return (
 		<section className="project-heading">
-			<div>
-				
+			<div className="project-heading-content">
+
 				<UnpublishedBadge project={project} />
-				
-				<Title project={project} />
+
+				<div className="project-title-row">
+					<Title project={project} />
+					{!documentation && actions}
+				</div>
 
 				{documentation ? (
 					<div className="docs-editor-information">
@@ -128,8 +194,14 @@ export default function Heading({ project, documentation }) {
 						<p className="docs-note">Edit the code below to experiment. The preview runs automatically.
 							{' '}Save creates your own program; it does not change this reference example.</p>
 					</div>
-				) : <><AuthorBar project={project} /><ContributorsBar project={project} /></>}
-			  
+				) : (
+					<>
+						<AuthorBar project={project} subscription={subscription} />
+						<ContributorsBar project={project} />
+						{contestRules && <p className="contest-program-rules-text">{contestRules}</p>}
+					</>
+				)}
+
 			</div>
 		</section>
 	)

@@ -1,18 +1,27 @@
+/**
+ * A project page: editor, discussion, spin-offs, contributors and settings.
+ * @module pages/Project
+ */
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
-import { signIn, useAuth } from '../lib/AuthContext';
+import ProjectHeaderActions from '../components/ProjectHeaderActions';
+import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
 import { saveCommentVote } from '../lib/comment-votes';
 import { createComment, removeComment, updateComment, setCommentPin } from '../lib/comment-actions';
-import { deleteProjectCode, getProjectCode, isStoredProject } from '../lib/project-storage';
+import { deleteProjectCode } from '../lib/project-storage';
+import { loadProject, ProjectNotFoundError } from '../lib/loadProject';
+import NotFound from './NotFound';
+import CloverLoading from '../components/CloverLoading';
 import { saveProjectSettings } from '../lib/projectSettings';
 import { useProfileStatus } from '../App';
 import FlagForm from '../components/FlagForm'
 import ProfileAvatar from '../components/ProfileAvatar';
 import ProjectLowerSection from './project-editor/ProjectLowerSection';
+import '../styles/project-skeleton.css';
 import {
   getCanvasDimension,
   isValidCanvasDimension,
@@ -27,10 +36,23 @@ const discussionTabs = [
   { id: 'tips_thanks', label: 'Comments' },
 ];
 
+/**
+ * @param {Object|Object[]} profiles
+ * @returns {Object}
+ * @function getProfile
+ * @memberof module:pages/Project~
+ */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
+/**
+ * Groups comments under their top-level comment. Threads with pinned replies sort those first.
+ * @param {Object[]} comments
+ * @returns {Object[]}
+ * @function buildThreads
+ * @memberof module:pages/Project~
+ */
 function buildThreads(comments) {
   const threads = comments.map(comment => ({ ...comment, replies: [] }));
   const byId = new Map(threads.map(comment => [comment.id, comment]));
@@ -48,10 +70,22 @@ function buildThreads(comments) {
     else root.replies.push(comment);
   }
 
+  /**
+   * @param {Object} comment
+   * @returns {boolean}
+   * @function containsPinned
+   * @memberof module:pages/Project~
+   */
   function containsPinned(comment) {
     return comment.is_pinned || comment.replies.some(containsPinned);
   }
 
+  /**
+   * Pinned first, then oldest.
+   * @param {Object} comment
+   * @function sortReplies
+   * @memberof module:pages/Project~
+   */
   function sortReplies(comment) {
     comment.replies.sort((left, right) => {
       const leftPinned = containsPinned(left);
@@ -66,6 +100,13 @@ function buildThreads(comments) {
   return roots;
 }
 
+/**
+ * Checks that a loaded row has a usable code format.
+ * @param {*} value
+ * @returns {boolean}
+ * @function isProjectRecord
+ * @memberof module:pages/Project~
+ */
 function isProjectRecord(value) {
   if (!value || typeof value !== 'object') return false;
   const project = value;
@@ -83,18 +124,29 @@ function isProjectRecord(value) {
   return typeof code.html === 'string' && typeof code.css === 'string' && typeof code.js === 'string';
 }
 
+/**
+ * The project page.
+ * @function Project
+ * @memberof module:pages/Project~
+ */
 export default function Project() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { session, loading: authLoading } = useAuth();
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadedFor, setLoadedFor] = useState(null);
+  const [notFound, setNotFound] = useState(false);
+  const [loadRevision, setLoadRevision] = useState(0);
   const [error, setError] = useState('');
   const [discussionTab, setDiscussionTab] = useState('tips_thanks');
   const [projectTab, setProjectTab] = useState('documentation');
   const [documentationSection, setDocumentationSection] = useState();
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' });
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
+  const [contestData, setContestData] = useState({ key: '', contest: null, error: '' });
+  const [contestEntryData, setContestEntryData] = useState({ key: '', entries: [], error: '' });
+  const [contestEntryRevision, setContestEntryRevision] = useState(0);
   const [commentSort, setCommentSort] = useState('recent');
   const [commentText, setCommentText] = useState('');
   const [replyText, setReplyText] = useState('');
@@ -132,6 +184,8 @@ export default function Project() {
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
+  const [supplementalProjectId, setSupplementalProjectId] = useState(null);
+  const supplementalReady = Boolean(projectId && supplementalProjectId === projectId);
   // const votes = project?.votes ?? []; (contains users that )
   // const vote_count = votes.length || 0;
   const [votedProjectId, setVotedProjectId] = useState(null);
@@ -141,11 +195,14 @@ export default function Project() {
   const voted = Boolean(currentUserId && projectId && votedProjectId === projectId);
   const starred = Boolean(currentUserId && projectId && starredProjectId === projectId);
   const [subscribedAuthorId, setSubscribedAuthorId] = useState(null);
+  const [authorSubscription, setAuthorSubscription] = useState(null);
+  const [subscriptionSaving, setSubscriptionSaving] = useState(false);
   const authorId = project?.author_id;
   const subscribed = Boolean(currentUserId && authorId && subscribedAuthorId === authorId);
   const canDiscuss = Boolean(project?.is_published);
   const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId);
-  const discussionKey = `${projectId ?? ''}:${discussionTab}:${discussionRefresh}`;
+  // Excludes discussionRefresh so the current comments stay visible while they reload.
+  const discussionKey = `${projectId ?? ''}:${discussionTab}`;
   const hasDiscussionData = discussionData.key === discussionKey;
   const hasSpinOffData = spinOffData.key === projectId;
   const comments = hasDiscussionData ? discussionData.comments : [];
@@ -160,8 +217,47 @@ export default function Project() {
   const profile = useProfileStatus(session?.user?.id);
 
   useEffect(() => {
+    if (!projectId) return;
+    let timer;
+    const frame = window.requestAnimationFrame(() => {
+      timer = window.setTimeout(() => setSupplementalProjectId(projectId), 0);
+    });
+    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); };
+  }, [projectId]);
+
+  useEffect(() => {
+    if (!supplementalReady || !project?.detailsLoading) return;
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      active = false;
+      setProject(current => current?.id === projectId ? { ...current, detailsLoading: false } : current);
+    }, 10000);
+    const ids = [...new Set([project.author_id, ...(project.project_contributors ?? []).map(item => item.user_id)])];
+    supabase.from('profiles').select('id,username,avatar_url,project_moderators(role)').in('id', ids)
+      .then(({ data }) => {
+        if (!active) return;
+        window.clearTimeout(timeout);
+        const profiles = new Map((data ?? []).map(profile => [profile.id, profile]));
+        setProject(current => current?.id !== projectId ? current : ({
+          ...current, detailsLoading: false, profiles: profiles.get(current.author_id) ?? null,
+          project_contributors: (current.project_contributors ?? []).map(item => ({ ...item, profiles: profiles.get(item.user_id) ?? null })),
+        }));
+      }).catch(() => {
+        window.clearTimeout(timeout);
+        if (active) setProject(current => current?.id === projectId ? { ...current, detailsLoading: false } : current);
+      });
+    return () => { active = false; window.clearTimeout(timeout); };
+  }, [supplementalReady, projectId, project?.detailsLoading, project?.author_id, project?.project_contributors]);
+
+  useEffect(() => {
     if (!settingOpen) return;
 
+    /**
+     * Closes settings on Escape unless saving.
+     * @param {KeyboardEvent} event
+     * @function handleEscape
+     * @memberof module:pages/Project~
+     */
     function handleEscape(event) {
       if (event.key === 'Escape' && !settingSaving) setSettingOpen(false);
     }
@@ -217,58 +313,40 @@ export default function Project() {
     if (authLoading) return;
     let active = true;
 
-    async function loadProject() {
-      if (!id) {
-        setError('This project link is missing an ID.');
-        setLoading(false);
-        return;
-      }
-
-      const { data, error: queryError } = await supabase.from('projects')
-        .select('id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
-        .eq('id', id)
-        .maybeSingle();
-
-      if (data.is_published) setProjectTab("discussion");
-
-      if (!active) return;
-      if (queryError) {
-        setError(queryError.message);
-      } else if (!data || (!data.is_published
-        && data.author_id !== currentUserId
-        && !(data.project_contributors ?? []).some(contributor => contributor.user_id === currentUserId))) {
-        setError('This project doesn’t exist or isn’t available to you.');
-      } else {
-        try {
-          const stored = isStoredProject(data.code);
-          const storageSession = stored && !data.is_published
-            ? (await supabase.auth.getSession()).data.session
-            : null;
-          const code = await getProjectCode(data, storageSession);
-          if (!active) return;
-          const loaded = {
-            ...data,
-            canvas_width: code.canvasWidth,
-            canvas_height: code.canvasHeight,
-            code,
-            code_storage: stored ? 'spektor' : 'supabase',
-          };
-          if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
-          setProject(loaded);
-        } catch (loadError) {
-          if (!active) return;
-          setError(loadError instanceof Error ? loadError.message : String(loadError));
+    /**
+     * Loads the project, showing not found where appropriate.
+     * @function fetchProject
+     * @memberof module:pages/Project~
+     */
+    async function fetchProject() {
+      setLoading(true);
+      setError('');
+      setNotFound(false);
+      setProject(null);
+      try {
+        const loaded = await loadProject(supabase, id, currentUserId, undefined, { deferDetails: true });
+        if (!active) return;
+        if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
+        setProjectTab(loaded.is_published ? 'discussion' : 'documentation');
+        setProject(loaded);
+      } catch (loadError) {
+        if (!active) return;
+        if (loadError instanceof ProjectNotFoundError) setNotFound(true);
+        else setError(loadError instanceof Error ? loadError.message : String(loadError));
+      } finally {
+        if (active) {
+          setLoadedFor(`${id}:${currentUserId ?? 'guest'}:${loadRevision}`);
+          setLoading(false);
         }
       }
-      if (active) setLoading(false);
     }
 
-    void loadProject();
+    void fetchProject();
     return () => { active = false; };
-  }, [authLoading, id, currentUserId]);
+  }, [authLoading, id, currentUserId, loadRevision]);
 
   useEffect(() => {
-    if (!projectId || projectTab !== 'spin-offs') return;
+    if (!supplementalReady || projectTab !== 'spin-offs') return;
     let active = true;
 
     supabase.from('projects')
@@ -294,10 +372,73 @@ export default function Project() {
       });
 
     return () => { active = false; };
-  }, [projectId, projectTab]);
+  }, [projectId, projectTab, supplementalReady]);
 
   useEffect(() => {
-    if (!projectId || !canDiscuss) return;
+    if (!supplementalReady) return;
+    let active = true;
+    setContestData({ key: projectId, contest: null, error: '' });
+
+    supabase
+      .from('contests')
+      .select('id,rules,status,description,project_id,start_date,end_date,created_at')
+      .eq('project_id', projectId)
+      .maybeSingle()
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        setContestData({
+          key: projectId,
+          contest: queryError ? null : data,
+          error: queryError?.message ?? '',
+        });
+      })
+      .catch(queryError => {
+        if (!active) return;
+        setContestData({
+          key: projectId,
+          contest: null,
+          error: queryError instanceof Error ? queryError.message : String(queryError),
+        });
+      });
+
+    return () => { active = false; };
+  }, [projectId, supplementalReady]);
+
+  useEffect(() => {
+    const contest = contestData.key === projectId ? contestData.contest : null;
+    if (!supplementalReady || projectTab !== 'entries') return;
+    if (!contest?.id) {
+      setContestEntryData({ key: projectId ?? '', entries: [], error: '' });
+      return;
+    }
+
+    let active = true;
+    supabase
+      .from('contest_entries')
+      .select('id,contest_id,project_id,projects(id,title,author_id,thumbnail:code->>thumbnail,profiles(username))')
+      .eq('contest_id', contest.id)
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        setContestEntryData({
+          key: contest.id,
+          entries: queryError ? [] : data ?? [],
+          error: queryError?.message ?? '',
+        });
+      })
+      .catch(queryError => {
+        if (!active) return;
+        setContestEntryData({
+          key: contest.id,
+          entries: [],
+          error: queryError instanceof Error ? queryError.message : String(queryError),
+        });
+      });
+
+    return () => { active = false; };
+  }, [projectId, contestData, contestEntryRevision, supplementalReady, projectTab]);
+
+  useEffect(() => {
+    if (!supplementalReady || !canDiscuss || projectTab !== 'discussion') return;
     let active = true;
 
     loadProjectComments(projectId, discussionTab, session)
@@ -316,10 +457,16 @@ export default function Project() {
           comments: [],
           error: loadError instanceof Error ? loadError.message : String(loadError),
         });
+      })
+      .finally(() => {
+        if (!active) return;
+        // Kept pending until now so nobody can act on outdated comments.
+        setPendingVote('');
+        setDeletingCommentId('');
       });
 
     return () => { active = false; };
-  }, [projectId, canDiscuss, discussionTab, discussionRefresh, discussionKey, session]);
+  }, [projectId, canDiscuss, discussionTab, discussionRefresh, discussionKey, session, supplementalReady, projectTab]);
 
   useEffect(() => {
     if (!currentUserId) return;
@@ -348,7 +495,7 @@ export default function Project() {
   }, [currentUserId]);
 
   useEffect(() => {
-    if (!projectId || !project?.is_published) return;
+    if (!supplementalReady || !project?.is_published) return;
     let active = true;
     contentRequest(`/api/v2/projects/${contentId(projectId)}/vote`, { session })
       .then(data => {
@@ -358,10 +505,10 @@ export default function Project() {
           ? { ...current, vote_count: data.count } : current);
       }).catch(() => {});
     return () => { active = false; };
-  }, [projectId, session, project?.is_published]);
+  }, [projectId, session, project?.is_published, supplementalReady]);
 
   useEffect(() => {
-    if (!projectId || !currentUserId) return;
+    if (!supplementalReady || !currentUserId) return;
     let active = true;
     Promise.all([
       supabase.from('project_favorites').select('project_id')
@@ -373,28 +520,57 @@ export default function Project() {
       setStarredSource(old.data ? 'legacy' : fresh.viewerFavorite ? 'v2' : null);
     }).catch(() => {});
     return () => { active = false; };
-  }, [projectId, currentUserId, session]);
+  }, [projectId, currentUserId, session, supplementalReady]);
   useEffect(() => {
-    if (!authorId || !currentUserId) return;
+    if (!supplementalReady || !authorId) return;
     let active = true;
+    const timeout = window.setTimeout(() => {
+      active = false;
+      setAuthorSubscription({ authorId, count: null });
+    }, 10000);
 
     contentRequest(`/api/v2/profiles/${contentId(authorId)}/subscription`, { session })
       .then(data => {
-        if (active) setSubscribedAuthorId(data.viewerSubscribed ? authorId : null);
-      }).catch(() => {});
+        if (active) {
+          window.clearTimeout(timeout);
+          setSubscribedAuthorId(data.viewerSubscribed ? authorId : null);
+          setAuthorSubscription({ authorId, count: data.subscriberCount ?? null });
+        }
+      }).catch(() => {
+        window.clearTimeout(timeout);
+        if (active) setAuthorSubscription({ authorId, count: null });
+      });
 
-    return () => { active = false; };
-  }, [authorId, currentUserId, session]);
+    return () => { active = false; window.clearTimeout(timeout); };
+  }, [authorId, currentUserId, session, supplementalReady]);
 
-  async function startDiscussionSignIn() {
+  /**
+   * Opens the login page.
+   * @function startDiscussionSignIn
+   * @memberof module:pages/Project~
+   */
+  function startDiscussionSignIn() {
+    navigate('/login');
+  }
+
+  async function subscribeToAuthor() {
+    if (!session) { startDiscussionSignIn(); return; }
+    if (subscriptionSaving || subscribed || currentUserId === authorId) return;
+    setSubscriptionSaving(true);
     try {
-      const { error: signInError } = await signIn('github');
-      if (signInError) setDiscussionActionError(signInError.message);
-    } catch (signInError) {
-      setDiscussionActionError(signInError instanceof Error ? signInError.message : String(signInError));
+      await handleSubscribe(session, { id: authorId }, supabase,
+        count => setAuthorSubscription({ authorId, count }),
+        value => setSubscribedAuthorId(value ? authorId : null));
+    } finally {
+      setSubscriptionSaving(false);
     }
   }
 
+  /**
+   * Adds or removes a favorite. Older favorites are read-only.
+   * @function toggleStar
+   * @memberof module:pages/Project~
+   */
   async function toggleStar() {
     if (!project || starSaving) return;
     if (!session) {
@@ -421,6 +597,11 @@ export default function Project() {
     setStarSaving(false);
   }
 
+  /**
+   * Votes once, locking the button before the server confirms.
+   * @function voteUpProject
+   * @memberof module:pages/Project~
+   */
   async function voteUpProject() {
     if (!project) return;
     if (!session) {
@@ -442,6 +623,13 @@ export default function Project() {
     }
   }
 
+  /**
+   * Posts a comment or reply after checking account status.
+   * @param {Event} event
+   * @param {boolean} [isReply]
+   * @function submitComment
+   * @memberof module:pages/Project~
+   */
   async function submitComment(event, isReply = false) {
     event.preventDefault();
     if (!session) {
@@ -488,6 +676,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * @param {Object} comment
+   * @param {number} value
+   * @function voteOnComment
+   * @memberof module:pages/Project~
+   */
   async function voteOnComment(comment, value) {
     if (!session) {
       await startDiscussionSignIn();
@@ -501,12 +695,17 @@ export default function Project() {
       setDiscussionRefresh(version => version + 1);
     } catch (voteError) {
       setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError));
-    } finally {
       setPendingVote('');
     }
 
   }
 
+  /**
+   * For the author or a moderator, after confirmation.
+   * @param {Object} comment
+   * @function deleteComment
+   * @memberof module:pages/Project~
+   */
   async function deleteComment(comment) {
     if (!isModerator && comment.author_id !== currentUserId) return;
     if (!window.confirm('Delete this comment and its replies?')) return;
@@ -518,22 +717,38 @@ export default function Project() {
       setDiscussionRefresh(version => version + 1);
     } catch (deleteError) {
       setDiscussionActionError(deleteError instanceof Error ? deleteError.message : String(deleteError));
-    } finally {
       setDeletingCommentId('');
     }
   }
 
+  /**
+   * Starts editing your own comment.
+   * @param {Object} comment
+   * @function editComment
+   * @memberof module:pages/Project~
+   */
   async function editComment(comment) {
     if (comment.author_id !== currentUserId) return;
     setEditingCommentId(comment.id);
     setEditingCommentText(comment.body);
   }
 
+  /**
+   * Leaves edit mode.
+   * @function cancelCommentEdit
+   * @memberof module:pages/Project~
+   */
   function cancelCommentEdit() {
     setEditingCommentId('');
     setEditingCommentText('');
   }
 
+  /**
+   * @param {Event} event
+   * @param {Object} comment
+   * @function submitCommentEdit
+   * @memberof module:pages/Project~
+   */
   async function submitCommentEdit(event, comment) {
     event.preventDefault();
     const body = editingCommentText.trim();
@@ -543,6 +758,10 @@ export default function Project() {
     setDiscussionActionError('');
     try {
       await updateComment(comment, body, session, supabase, contentRequest);
+      setDiscussionData(current => ({
+        ...current,
+        comments: current.comments.map(item => item.id === comment.id ? { ...item, body } : item),
+      }));
       cancelCommentEdit();
       setDiscussionRefresh(version => version + 1);
     } catch (updateError) {
@@ -552,6 +771,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * @param {Object} comment
+   * @function toggleCommentPin
+   * @memberof module:pages/Project~
+   */
   async function toggleCommentPin(comment) {
     if (!canPinComments) return;
 
@@ -567,6 +791,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * Opens the reply form.
+   * @param {Object} comment
+   * @function replyToComment
+   * @memberof module:pages/Project~
+   */
   function replyToComment(comment) {
     if (!session) {
       void startDiscussionSignIn();
@@ -576,6 +806,11 @@ export default function Project() {
     setReplyText('');
   }
 
+  /**
+   * Switches to the help tab and scrolls to it.
+   * @function openHelpRequests
+   * @memberof module:pages/Project~
+   */
   function openHelpRequests() {
     setDiscussionTab('help');
     setReplyTo(null);
@@ -587,6 +822,11 @@ export default function Project() {
     });
   }
 
+  /**
+   * Fills and opens the settings dialog.
+   * @function openSettings
+   * @memberof module:pages/Project~
+   */
   function openSettings() {
     setSettingTitle(project.title);
     setSettingPublished(project.is_published);
@@ -597,6 +837,11 @@ export default function Project() {
     setSettingOpen(true);
   }
 
+  /**
+   * Opens the contributors dialog for the owner or a contributor.
+   * @function openCollab
+   * @memberof module:pages/Project~
+   */
   async function openCollab() {
     const isOwner = Boolean(project && currentUserId === project.author_id);
     const isContributor = Boolean(project?.project_contributors?.some(contributor =>
@@ -625,6 +870,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * Closes the contributors dialog unless saving.
+   * @function closeCollab
+   * @memberof module:pages/Project~
+   */
   function closeCollab() {
     if (!collabSaving) {
       setCollabOpen(false);
@@ -633,11 +883,22 @@ export default function Project() {
     }
   }
 
+  /**
+   * @param {Object} profile
+   * @function chooseContributor
+   * @memberof module:pages/Project~
+   */
   function chooseContributor(profile) {
     setContributorUsername(`@${profile.username}`);
     setContributorSuggestions([]);
   }
 
+  /**
+   * Keyboard control of username suggestions.
+   * @param {KeyboardEvent} event
+   * @function handleContributorKeyDown
+   * @memberof module:pages/Project~
+   */
   function handleContributorKeyDown(event) {
     if (!contributorSuggestions.length) return;
 
@@ -656,6 +917,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * Owner only.
+   * @param {Event} event
+   * @function addContributor
+   * @memberof module:pages/Project~
+   */
   async function addContributor(event) {
     event.preventDefault();
     const username = contributorUsername.trim().replace(/^@/, '');
@@ -697,6 +964,12 @@ export default function Project() {
     }
   }
 
+  /**
+   * The owner can remove anyone; contributors can remove themselves.
+   * @param {string} profileId
+   * @function removeContributor
+   * @memberof module:pages/Project~
+   */
   async function removeContributor(profileId) {
     if (!session) return;
     const isOwner = currentUserId === project.author_id;
@@ -728,10 +1001,21 @@ export default function Project() {
     setCollabSaving(false);
   }
 
+  /**
+   * Closes settings unless saving or deleting.
+   * @function closeSettings
+   * @memberof module:pages/Project~
+   */
   function closeSettings() {
     if (!settingSaving && !settingDeleting) setSettingOpen(false);
   }
 
+  /**
+   * Validates and saves project settings. Owner only.
+   * @param {Event} event
+   * @function saveSettings
+   * @memberof module:pages/Project~
+   */
   async function saveSettings(event) {
     event.preventDefault();
 
@@ -774,6 +1058,11 @@ export default function Project() {
     }
   }
 
+  /**
+   * Deletes the project after confirmation. Owner only.
+   * @function deleteProject
+   * @memberof module:pages/Project~
+   */
   async function deleteProject() {
     if (!session || currentUserId !== project.author_id) {
       setSettingError('Only the project owner can delete this project.');
@@ -813,6 +1102,12 @@ export default function Project() {
   }
 
   const threads = buildThreads(comments);
+  /**
+   * @param {Object} comment
+   * @returns {boolean}
+   * @function containsPinnedComment
+   * @memberof module:pages/Project~
+   */
   const containsPinnedComment = comment => (
     comment.is_pinned || comment.replies.some(containsPinnedComment)
   );
@@ -827,6 +1122,13 @@ export default function Project() {
       return voteDifference || rightTime - leftTime;
     }
     if (commentSort === 'trending') {
+      /**
+       * Vote score that decays with age.
+       * @param {Object} comment
+       * @returns {number}
+       * @function trendScore
+       * @memberof module:pages/Project~
+       */
       const trendScore = comment => {
         const ageHours = Math.max(0, (Date.now() - new Date(comment.created_at).getTime()) / 3600000);
         return (comment.upvotes - comment.downvotes + 1) / Math.pow(ageHours + 2, 0.6);
@@ -836,15 +1138,17 @@ export default function Project() {
     return rightTime - leftTime;
   });
 
-  if (loading) {
-    return <main className="project-page"><p className="state-message">Loading project…</p></main>;
+  if (authLoading || loading || loadedFor !== `${id}:${currentUserId ?? 'guest'}:${loadRevision}`) {
+    return <main className="project-page"><CloverLoading label="Loading project…" /></main>;
   }
+  if (notFound) return <NotFound />;
   if (error || !project) {
     return (
       <main className="project-page">
         <section className="project-error">
           <h1>Unavailable</h1>
           <p role="alert">{error || 'This project doesn’t exist or isn’t available to you.'}</p>
+          <button className="button-secondary" type="button" onClick={() => setLoadRevision(value => value + 1)}>Try again</button>
           <Link className="button-primary" to="/">Browse</Link>
         </section>
       </main>
@@ -1106,6 +1410,8 @@ export default function Project() {
         </div>
       )}
 
+
+
       <CodeEditor
         onDocumentationSectionChange={setDocumentationSection}
         project={project}
@@ -1114,6 +1420,29 @@ export default function Project() {
         openHelpRequests={openHelpRequests}
         openSettings={openSettings}
         openCollab={openCollab}
+        headingActions={project.is_published && <ProjectHeaderActions
+          isAuthor={currentUserId === authorId} voted={voted} voteCount={project.vote_count ?? 0}
+          onVote={voteUpProject} starred={starred} starSaving={starSaving} starredSource={starredSource} onStar={toggleStar}
+          onFlag={() => setFlagFormIsOpen(true)}
+        />}
+        authorSubscription={<>
+          {authorSubscription?.authorId !== authorId ? <span role="status" aria-label="Loading subscribers" aria-busy="true">
+            <span className="loading project-subscribers-placeholder" aria-hidden="true" />
+          </span> : <span className="project-author-subscribers">
+            {authorSubscription.count === null ? 'Subscribers unavailable'
+              : `${authorSubscription.count.toLocaleString()} ${authorSubscription.count === 1 ? 'subscriber' : 'subscribers'}`}
+          </span>}
+          {currentUserId !== authorId && (authorSubscription?.authorId !== authorId
+            ? <span className="loading project-subscribe-placeholder" aria-hidden="true" />
+            : <button type="button" className="button-primary project-author-subscribe"
+            onClick={subscribeToAuthor} disabled={subscriptionSaving || subscribed}>
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
+            </svg>
+            {subscriptionSaving ? 'Subscribing…' : subscribed ? 'Subscribed' : 'Subscribe'}
+          </button>)}
+        </>}
+        contestRules={contestData.key === projectId ? contestData.contest?.rules : null}
       />
 
       <ProjectLowerSection
@@ -1121,10 +1450,6 @@ export default function Project() {
         isNew={false}
         isPublished={project.is_published}
         identity={{ project, currentUserId, session, profile }}
-        starring={{ toggleStar, starSaving, starred, starredSource }}
-        voting={{ voted, voteUpProject }}
-        flagging={{ setFlagFormIsOpen }}
-        subscribing={{ subscribed, handleSubscribe, setSubscribedAuthorId }}
         tabs={{ projectTab, setProjectTab }}
         discussion={{
           discussionTabs,
@@ -1169,6 +1494,13 @@ export default function Project() {
           userInfoCache,
         }}
         spinOffs={{ hasSpinOffData, spinOffData }}
+        contest={{
+          contest: contestData.key === projectId ? contestData.contest : null,
+          entries: contestEntryData.key === contestData.contest?.id ? contestEntryData.entries : [],
+          hasEntriesData: contestEntryData.key === contestData.contest?.id,
+          entriesError: contestEntryData.key === contestData.contest?.id ? contestEntryData.error : '',
+          refreshEntries: () => setContestEntryRevision(value => value + 1),
+        }}
       />
       {flagFormIsOpen && <FlagForm target={{ ...project }} targetType='program' setFlagFormIsOpen={setFlagFormIsOpen} />}
     </main>
