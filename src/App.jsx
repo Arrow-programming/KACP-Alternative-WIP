@@ -379,6 +379,16 @@ function Nav() {
                 type="button"
                 onClick={() => {
                   setNewMenuOpen(false);
+                  nav('/new/ctx2d');
+                }}
+              >
+                <strong>Canvas 2D</strong>
+                <span>Standard Canvas API</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
                   nav('/new/shader');
                 }}
               >
@@ -470,6 +480,7 @@ function AppContent() {
           <Route path="/register" element={<AuthPage />} />
           <Route path="/new/js" element={newProgram(<EditorJS key="p5" />)} />
           <Route path="/new/pjs" element={newProgram(<EditorJS key="pjs" renderer="pjs" />)} />
+          <Route path="/new/ctx2d" element={newProgram(<EditorJS key="ctx2d" renderer="ctx2d" />)} />
           <Route path="/new/shader" element={newProgram(<EditorShader />)} />
           <Route path="/project/:id" element={<Project />} />
           <Route path="/profile/edit" element={<EditProfile />} />
