@@ -40,8 +40,11 @@ function unavailable(error) {
  * @throws {ProjectNotFoundError} If the project is missing or not accessible.
  * @throws {Error} For other loading failures.
  */
-export async function loadProject(client, id, userId, loadCode = getProjectCode, { deferDetails = false } = {}) {
+export async function loadProject(client, id, userId, loadCode = getProjectCode, { deferDetails = false, prefetchCode } = {}) {
   if (!id) throw new ProjectNotFoundError();
+  // Ask for published code while the row loads. It is used only if the row says it applies,
+  // and a failure here just means the normal request below runs.
+  const early = prefetchCode?.(id).catch(() => null);
   const { data, error, status } = await client.from('projects')
     .select(deferDetails
       ? 'id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,project_contributors(user_id)'
@@ -67,7 +70,7 @@ export async function loadProject(client, id, userId, loadCode = getProjectCode,
       session = auth.data.session;
       if (!session) throw new ProjectNotFoundError();
     }
-    const code = await loadCode(data, session);
+    const code = (stored && data.is_published && await early) || await loadCode(data, session);
     return {
       ...data,
       ...(deferDetails ? { detailsLoading: true } : {}),
