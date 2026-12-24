@@ -7,6 +7,7 @@ import { getJsRenderer } from './JSCodeBuilder.js';
 export const documentationSections = [
   { id: 'processingjs', label: 'ProcessingJS', available: true },
   { id: 'p5js', label: 'p5.js' },
+  { id: 'ctx2d', label: 'Canvas 2D' },
   { id: 'html', label: 'HTML' },
   { id: 'css', label: 'CSS' },
   { id: 'javascript', label: 'JavaScript' },
@@ -54,12 +55,13 @@ export function getDocumentationSection(project, { renderer, activeFileName } = 
   if (type === 'shader' || type === 'glsl' || code?.kind === 'shader') return 'glsl';
   const source = typeof code === 'string' ? code : code?.source ?? '';
   const isWrapped = code?.format === 'single' && /processing\.js|runPJS\(Program\)/.test(source);
-  const isJs = ['js', 'pjs', 'processingjs', 'p5', 'p5js'].includes(type)
+  const isJs = ['js', 'pjs', 'processingjs', 'p5', 'p5js', 'ctx2d'].includes(type)
     || code?.format === 'pjs' || isWrapped;
   if (isJs) {
-    if (renderer) return renderer === 'pjs' ? 'processingjs' : 'p5js';
+    if (renderer) return renderer === 'pjs' ? 'processingjs' : (renderer === "ctx2d" ? "ctx2d" : 'p5js');
     if (isWrapped || type === 'pjs' || type === 'processingjs') return 'processingjs';
-    return getJsRenderer(source) === 'pjs' ? 'processingjs' : 'p5js';
+    const r = getJsRenderer(source);
+    return r === 'pjs' ? 'processingjs' : (r === "ctx2d" ? "ctx2d" : 'p5js');
   }
   const file = activeFileName ?? code?.entry ?? '';
   if (/\.css$/i.test(file) || type === 'css') return 'css';
