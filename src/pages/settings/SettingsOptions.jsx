@@ -100,6 +100,7 @@ const SettingsOptions = (() => {
 
 	function setAllSettings (userId, settings) {
 		try {
+			if (settings.notLoaded) return;
 			localStorage.setItem("settings-" + userId, JSON.stringify(settings));
 			return Promise.resolve({data: settings, success: true, error: null });
 
