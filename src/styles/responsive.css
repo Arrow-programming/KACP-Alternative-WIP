@@ -189,11 +189,8 @@
   }
 
   .project-action-bar {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(75px, 145px));
-    align-items: center;
-    gap: 10px;
-    margin: 2rem;
+    flex-wrap: wrap;
+    margin: 3rem;
   }
 
   .project-action-right {
@@ -202,7 +199,7 @@
 
   .project-reload-action.project-spinoff-action {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 3;
   }
 
 }
@@ -358,18 +355,6 @@
 
   .project-main-tabs {
     gap: 10px;
-  }
-
-  .project-action-bar {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(75px, 145px));
-    align-items: center;
-    gap: 10px;
-    margin: 3rem;
-  }
-
-  .project-action-right {
-    display: contents;
   }
 
   .project-action-right {
