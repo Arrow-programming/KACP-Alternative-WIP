@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 
-export default function ContestCard({ contest, onSubmitEntry }) {
+export default function ContestCard({ contest, onSubmitEntry, canSubmit }) {
     return (
         <article className="project-card" key={contest.id}>
           <Link
@@ -18,13 +18,21 @@ export default function ContestCard({ contest, onSubmitEntry }) {
             </div>
             <p>{contest.description}</p>
             <div className="project-card-author-row">
-              <button
-                className="button-primary submit-entry"
-                type="button"
-                onClick={() => onSubmitEntry?.(contest)}
-              >
-                Submit entry
-              </button>
+              {canSubmit ? (
+                <button
+                  className="button-primary submit-entry"
+                  type="button"
+                  onClick={() => onSubmitEntry?.(contest)}
+                >
+                  Submit entry
+                </button>
+              ) : (
+                <span className="contest-entry-status">
+                  {contest.start_date && Date.now() < new Date(contest.start_date).getTime()
+                    ? 'Submission opens soon'
+                    : 'Submissions closed'}
+                </span>
+              )}
             </div>
           </div>
           

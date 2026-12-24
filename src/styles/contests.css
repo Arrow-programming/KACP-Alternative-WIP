@@ -224,3 +224,7 @@
   margin-top: 10px;
 }
 
+.contest-entry-actions button {
+  margin-top: 0;
+  font-size: 13px;
+}

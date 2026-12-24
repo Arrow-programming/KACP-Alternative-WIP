@@ -60,6 +60,15 @@ export default function ContestEntryModal({
   async function submitEntry(event) {
     event.preventDefault();
     if (submitting || !contest?.id) return;
+    const now = Date.now();
+    if (contest.start_date && now < new Date(contest.start_date).getTime()) {
+      setActionError('This contest is not open for entries yet.');
+      return;
+    }
+    if (contest.end_date && now > new Date(contest.end_date).getTime()) {
+      setActionError('This contest is no longer accepting entries.');
+      return;
+    }
     if (!session?.user.id) {
       setActionError('Sign in to submit a project.');
       return;

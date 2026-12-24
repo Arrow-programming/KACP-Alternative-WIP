@@ -13,12 +13,14 @@ export default function Contests() {
   const [entryContest, setEntryContest] = useState(null)
   const [submittedEntries, setSubmittedEntries] = useState([])
   const [entryRevision, setEntryRevision] = useState(0)
+  const [contestTab, setContestTab] = useState('active')
+  const [isModerator, setIsModerator] = useState(false)
 
   useEffect(() => {
     let active = true
     supabase
       .from('contests')
-      .select('id,rules,status,description,project_id,created_at,projects(id,title,thumbnail:code->>thumbnail)')
+      .select('id,rules,status,description,project_id,start_date,end_date,created_at,projects(id,title,thumbnail:code->>thumbnail)')
       .order('created_at', { ascending: false })
       .then(({ data, error: loadError }) => {
         if (!active) return
@@ -33,6 +35,18 @@ export default function Contests() {
 
     return () => { active = false }
   }, [])
+
+  useEffect(() => {
+    let active = true
+    if (!session?.user.id) {
+      setIsModerator(false)
+      return () => { active = false }
+    }
+    supabase.rpc('is_project_moderator').then(({ data, error }) => {
+      if (active) setIsModerator(!error && data === true)
+    })
+    return () => { active = false }
+  }, [session?.user.id])
 
   useEffect(() => {
     if (!session?.user.id) {
@@ -69,6 +83,17 @@ export default function Contests() {
     return () => { active = false }
   }, [session?.user.id, entryRevision])
 
+  function getContestPhase(contest) {
+    const now = Date.now()
+    const start = contest.start_date ? new Date(contest.start_date).getTime() : null
+    const end = contest.end_date ? new Date(contest.end_date).getTime() : null
+    if (start && now < start) return 'upcoming'
+    if (end && now > end) return 'archived'
+    return 'active'
+  }
+
+  const visibleContests = contests.filter(contest => getContestPhase(contest) === contestTab)
+
   return (
     <main className="home-page">
       <section className="project-list-section">
@@ -81,26 +106,55 @@ export default function Contests() {
         <div className="section-heading">
           
           <div className="program-results-heading">
-            <h2>Active contests</h2>
-            <span>{contests.length} {contests.length === 1 ? 'contest' : 'contests'}</span>
+            <h2>{contestTab === 'active' ? 'Active contests' : contestTab === 'upcoming' ? 'Upcoming contests' : 'Archived contests'}</h2>
+            <span>{visibleContests.length} {visibleContests.length === 1 ? 'contest' : 'contests'}</span>
           </div>
-          <Link className="button-primary" to="/contests/new">
-            Create contest
-          </Link>
+          {isModerator && (
+            <Link className="button-primary" to="/contests/new">
+              Create contest
+            </Link>
+          )}
+        </div>
+
+        <div
+          className="home-page-main-tabs"
+          data-active-index={contestTab === 'active' ? '0' : contestTab === 'upcoming' ? '1' : '2'}
+          role="tablist"
+          aria-label="Contest status"
+        >
+          {[
+            ['active', 'Active'],
+            ['upcoming', 'Upcoming'],
+            ['archived', 'Archived'],
+          ].map(([id, label]) => (
+            <button
+              key={id}
+              className={`home-page-main-tab${contestTab === id ? ' is-active' : ''}`}
+              id={`contest-tab-${id}`}
+              type="button"
+              role="tab"
+              aria-selected={contestTab === id}
+              onClick={() => setContestTab(id)}
+            >
+              {label}
+              {/* <span>{contests.filter(contest => getContestPhase(contest) === id).length}</span> */}
+            </button>
+          ))}
         </div>
 
         {loading && <p className="state-message">Loading contests...</p>}
         {error && <p className="state-message state-error" role="alert">{error}</p>}
-        {!loading && !error && contests.length === 0 && (
-          <p className="state-message">No contests have been created yet.</p>
+        {!loading && !error && visibleContests.length === 0 && (
+          <p className="state-message">No {contestTab} contests.</p>
         )}
 
         <div className="project-grid" aria-label="Contests">
-          {contests.map(contest => (
+          {visibleContests.map(contest => (
             <ContestCard
               key={contest.id}
               contest={contest}
               onSubmitEntry={setEntryContest}
+              canSubmit={getContestPhase(contest) === 'active'}
             />
           ))}
         </div>
@@ -109,7 +163,7 @@ export default function Contests() {
           <ContestEntryModal
             contest={{
               ...entryContest,
-              title: entryContest.title || entryContest.projects?.title,
+              title: entryContest.projects?.title,
             }}
             entries={submittedEntries.filter(entry => entry.contest_id === entryContest.id)}
             hasEntriesData={true}

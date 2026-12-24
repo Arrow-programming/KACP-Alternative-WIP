@@ -341,7 +341,7 @@ export default function Project() {
 
     supabase
       .from('contests')
-      .select('id,rules,status,description,project_id,created_at')
+      .select('id,rules,status,description,project_id,start_date,end_date,created_at')
       .eq('project_id', projectId)
       .maybeSingle()
       .then(({ data, error: queryError }) => {

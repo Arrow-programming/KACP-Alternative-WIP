@@ -183,6 +183,10 @@ export default function ProjectLowerSection({
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [removingEntryId, setRemovingEntryId] = useState('');
   const [entryActionError, setEntryActionError] = useState('');
+  const contestNow = Date.now();
+  const contestIsActive = Boolean(contest)
+    && (!contest.start_date || contestNow >= new Date(contest.start_date).getTime())
+    && (!contest.end_date || contestNow <= new Date(contest.end_date).getTime());
 
   if(contest && !projectTabs.some(tab => tab.id === 'entries')) {
     projectTabs.splice(3, 0, { id: 'entries', label: 'Entries' });
@@ -416,9 +420,15 @@ export default function ProjectLowerSection({
         <section className="project-spin-offs contest-entries-section">
           <div className="spin-offs-intro">
             <p>Programs submitted to this contest.</p>
-            {session
+            {session && contestIsActive
               ? <button className="button-primary" type="button" onClick={() => setEntryModalOpen(true)}>Submit entry</button>
-              : <p className="state-message">Sign in to submit an entry.</p>}
+              : <p className="state-message">
+                {!session
+                  ? 'Sign in to submit an entry.'
+                  : contest.start_date && contestNow < new Date(contest.start_date).getTime()
+                    ? 'This contest is not open for entries yet.'
+                    : 'This contest is no longer accepting entries.'}
+              </p>}
           </div>
           {entryActionError && <p className="state-message state-error" role="alert">{entryActionError}</p>}
           {session && (

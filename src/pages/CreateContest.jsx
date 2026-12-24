@@ -17,6 +17,23 @@ export default function CreateContest() {
   const [error, setError] = useState('')
   const [rules, setRules] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [moderatorLoading, setModeratorLoading] = useState(true)
+  const [isModerator, setIsModerator] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    if (!session?.user.id) {
+      setModeratorLoading(false)
+      setIsModerator(false)
+      return () => { active = false }
+    }
+    supabase.rpc('is_project_moderator').then(({ data, error }) => {
+      if (!active) return
+      setModeratorLoading(false)
+      setIsModerator(!error && data === true)
+    })
+    return () => { active = false }
+  }, [session?.user.id])
 
   useEffect(() => {
     let active = true
@@ -48,6 +65,10 @@ export default function CreateContest() {
   async function handleSubmit(event) {
     event.preventDefault()
     if (submitting) return
+    if (!isModerator) {
+      setError('Only moderators can create contests.')
+      return
+    }
     const cleanDescription = description.trim()
     const cleanRules = rules.trim()
     const selectedProject = projects.find(project => project.id === selectedProjectId)
@@ -104,6 +125,9 @@ export default function CreateContest() {
             <h1>Create contest</h1>
           </div>
 
+          (!isModerator ?? (
+            <p className="state-message state-error" role="alert">Only moderators can create contests.</p>
+          ))
           <form className="program-search-panel contest-create-form" onSubmit={handleSubmit}>
             <div className="advanced-filter-grid">
               <label className="program-filter-field contest-date-field">
