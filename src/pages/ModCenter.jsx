@@ -297,8 +297,8 @@ const ModCenter = () => {
     const [inputPage, setInputPage] = useState(curPage);
     const [category, setCategory] = useState('program');
     const [loading, setLoading] = useState(true);
-    const [lookupUserId, setLookupUserId] = useState('8bfd85cd-ea01-4a92-897d-b2ba153e3787');
-    const [userInfoOpen, setUserInfoOpen] = useState(true);
+    const [lookupUserId, setLookupUserId] = useState('');
+    const [userInfoOpen, setUserInfoOpen] = useState(false);
 
     const possibleTargets = ['Program', 'User', 'Post'];
     
