@@ -17,6 +17,7 @@ export async function loadNotificationSources(legacyRequest, freshRequest) {
   if (legacyError && freshError) {
     throw new Error('Could not load notifications from either storage source.');
   }
+  console.log(legacyError)
   return {
     legacy: legacyError ? [] : legacyResult.value.data ?? [],
     fresh: freshError ? [] : freshResult.value,
@@ -41,7 +42,6 @@ export async function countUnreadNotificationSources(legacyRequest, freshRequest
     throw new Error('Could not count notifications from either storage source.');
   }
   return (legacyError ? 0 : legacyResult.value.count ?? 0)
-    + (freshError ? 0 : freshResult.value.count ?? 0);
 }
 
 /**
