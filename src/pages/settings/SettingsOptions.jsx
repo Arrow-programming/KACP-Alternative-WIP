@@ -2,7 +2,6 @@
 import { useState, useEffect } from 'react';
 
 import settingsConfig from './settings-config.js';
-import loadSettings from "../../lib/load-settings";
 
 function getDefaultSettings (data) {
 	if (data != null) return data;
@@ -15,21 +14,26 @@ function getDisplayedSettings (settings, tab) {
 	else return settings.filter(x => x.tab === tab);
 }
 
-function getOptions (settings) {
+function getOptions (settings, settingsData, setSettingsData) {
 
 	let result = [];
 
 	for (const i of settings) {
-		result.push(<SettingsOption setting={i} key={i.id}/>)
+		result.push(
+			<SettingsOption 
+				setting={i} 
+				key={i.id}
+				settingsData={settingsData}
+				setSettingsData={setSettingsData}
+			/>
+		)
 	}
 
 	return result;
 }
 
 function LoginRequired () {
-	return (
-		<p className="settings-error">You must be logged in to view settings</p>
-	)
+	return (<p className="settings-error">You must be logged in to view settings</p>);
 }
 
 function Loading () {
@@ -40,51 +44,134 @@ function ErrorMessage ({ message }) {
 	return (<p className="settings-error"> {message} </p>);
 }
 
-function SettingsOption ({ setting }) {
+const optionSwitchers = (() => {
+
+	return {
+		selectInline (setting, settingsData, setSettingsData) {
+
+			let value = settingsData[setting.id];
+			let setValue = newValue => {
+				setSettingsData(prev => ({ ...prev, [setting.id]: newValue }));
+			}
+
+			const buttons = [];
+
+			for (const i of setting.allowedValues) {
+
+				const classes = ["settings-button", "settings-select-inline"];
+
+				if (value === i) classes.push("settings-button-active");
+
+				let className = classes.join(" ");
+
+				buttons.push(
+					<button 
+						className={className}
+						onClick={() => setValue(i)}
+						key={i}
+					>
+						{i}
+					</button>
+				)
+			}
+
+			return (
+				<div className="settings-option-switcher settings-select-inline">
+					{ buttons }
+				</div>
+			)
+		},
+	}
+})();
+
+function SettingsOption ({ setting, settingsData, setSettingsData }) {
 
 	return (
 		<div className="settings-option">
 			<span className="settings-name"> { setting.name } </span>
+			{optionSwitchers[setting.type](setting, settingsData, setSettingsData)}
 		</div>
 	)
 }
 
-export default function SettingsOptions ({ session, currentTab }) {
+const SettingsOptions = (() => {
 
-	const [settingsData, setSettingsData] = useState({ notLoaded: true });
-	
-	if (!currentTab) {
-		console.log("found no current tab. defaulting to \"all\"");
-		currentTab = "all";
+	function setAllSettings (userId, settings) {
+		try {
+			localStorage.setItem("settings-" + userId, JSON.stringify(settings));
+			return Promise.resolve({data: settings, success: true, error: null });
+
+		} catch (e) {
+
+			console.log("error setting settings to " + settings);
+			console.log(e);
+
+			return Promise.reject({ data: null, success: false, error: e });
+		}
 	}
 
-	useEffect(() => {
+	function getAllSettings (userId) {
+		try {
+			const settings = JSON.parse(localStorage.getItem("settings-" + userId));
+			return Promise.resolve({data: settings, success: true, error: null });
+		} catch (e) {
 
-		let active = true;
+			console.log("error retreiving settings for user " + userId);
+			console.log(e);
 
-		session?.user.id && loadSettings(session.user.id)
-			.then(data => active ? data : Promise.reject("race condition"))
-			.then(getDefaultSettings)
-			.then(setSettingsData)
-			.catch(e => e);
-		
+			return Promise.reject({ data: null, success: false, error: e });
+		}
+	}
 
-		return () => active = false;
-	}, [session]);
+	return function SettingsOptions ({ session, currentTab }) {
 
-	
-	if (!session?.user.id) return (<LoginRequired/>);
-	if (settingsData == null) return (<ErrorMessage message="error loading settings."/>)
-	if (settingsData != null && settingsData.notLoaded) return (<Loading/>);
+		if (!session?.user.id) return (<LoginRequired/>);
 
-	const displayedSettings = getDisplayedSettings(settingsConfig.settings, currentTab);
-	const options = getOptions(displayedSettings);
+		const [settingsData, setSettingsData] = useState({ notLoaded: true });
 
-	return (
-		<section className="settings-options">
+		if (!currentTab) {
+			console.log("found no current tab. defaulting to \"all\"");
+			currentTab = "all";
+		}
+
+		useEffect(() => {
+
+			let active = true;
+
+			session?.user.id && 
+				getAllSettings(session.user.id)
+					.then(data => active ? data : Promise.reject("race condition"))
+					.then(data => data.data)
+					.then(getDefaultSettings)
+					.then(setSettingsData)
+					.catch(e => e);
 			
-			{options}
 
-		</section>
-	);
-}
+			return () => active = false;
+		}, [session]);
+
+		useEffect(() => {
+
+			if (settingsData && !settingsData.notLoaded && session?.user.id) 
+				setAllSettings(session.user.id, settingsData);
+			
+		}, [settingsData]);
+
+		if (!session?.user.id) return (<LoginRequired/>);
+		if (settingsData == null) return (<ErrorMessage message="error loading settings."/>)
+		if (settingsData.notLoaded) return (<Loading/>);
+		
+		const displayedSettings = getDisplayedSettings(settingsConfig.settings, currentTab);
+		const options = getOptions(displayedSettings, settingsData, setSettingsData);
+
+		return (
+			<section className="settings-options">
+				
+				{options}
+
+			</section>
+		);
+	}
+})();
+
+export default SettingsOptions

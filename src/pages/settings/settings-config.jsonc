@@ -32,15 +32,15 @@
 			"id": "darkmode",
 			"name": "Dark Mode",
 			"description": "",
-			"type": "toggle",
-			"allowedValues": [true, false],
-			"default": false,
+			"type": "selectInline",
+			"allowedValues": ["On", "Off"],
+			"default": "Off",
 		},
 		{
 			"id": "defaultlanguage",
 			"name": "Default Programming Language",
 			"description": "test description",
-			"type": "select",
+			"type": "selectInline",
 			"allowedValues": ["none", "HTML", "pjs", "p5.js", "glsl"],
 			"default": "none",
 		},
@@ -48,12 +48,12 @@
 			"id": "receivenotifications",
 			"name": "Receive Notifications",
 			"description": "",
-			"type": "toggle",
-			"allowedValues": [true, false],
-			"default": true
+			"type": "selectInline",
+			"allowedValues": ["On", "Off"],
+			"default": "On"
 		}
 	],
 	"checks": {
-		"allowedTypes": ["toggle", "select"]
+		"allowedTypes": ["toggle", "select", "selectInline"]
 	}
 }

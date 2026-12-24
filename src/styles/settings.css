@@ -23,3 +23,12 @@
 	display: flex;
 	flex-direction: column;
 }
+
+.settings-option {
+	display: flex;
+	flex-direction: row;
+}
+
+.settings-button-active {
+	background-color: green;
+}
