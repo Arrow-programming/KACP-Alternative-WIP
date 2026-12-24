@@ -99,8 +99,17 @@ const optionSwitchers = (() => {
 				)
 			}
 
+			const activeIndex = setting.allowedValues.indexOf(value);
+
 			return (
-				<div className="settings-option-switcher settings-select-inline">
+				<div
+					className="settings-option-switcher settings-select-inline"
+					data-active-index={activeIndex}
+					style={{
+						"--option-count": setting.allowedValues.length,
+						"--active-index": activeIndex
+					}}
+				>
 					{ buttons }
 				</div>
 			)
