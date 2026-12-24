@@ -304,12 +304,17 @@ export default function Workspace({ type, data }) {
   ].filter(Boolean).join(' ');
   // Memoised so CodeMirror isn't reconfigured with a fresh array on every keystroke.
   const activeName = activeFile?.name;
+  const saveFromShortcut = data.saveFromShortcut;
+  const saveKeymap = useMemo(() => Prec.highest(keymap.of([
+    { key: 'Ctrl-s', preventDefault: true, run: () => { saveFromShortcut?.(); return true; } },
+    { key: 'Meta-s', preventDefault: true, run: () => { saveFromShortcut?.(); return true; } },
+  ])), [saveFromShortcut]);
   const editorExtensions = useMemo(
     () => [
       ...getExtensionsForFile(activeName, isJsMode), editorValueTools, editorSearch,
-      editorFoldGutter, editorFoldKeymap, editorCommentFolding, EditorView.lineWrapping,
+      editorFoldGutter, editorFoldKeymap, editorCommentFolding, EditorView.lineWrapping, saveKeymap,
     ],
-    [activeName, isJsMode],
+    [activeName, isJsMode, saveKeymap],
   );
 
   const hasConsole = type !== 'shader';

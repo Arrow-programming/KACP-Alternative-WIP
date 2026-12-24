@@ -2,7 +2,7 @@
  * The editor: file state, preview source and saving.
  * @module components/CodeEditor/main
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import buildJs, { getJsRenderer, setJsRenderer } from '../../lib/JSCodeBuilder';
 import useUnsavedWarning from "../../lib/useUnsavedWarning";
@@ -160,6 +160,8 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   );
 
   const [savingProject, setSavingProject] = useState(false);
+  const saveInProgress = useRef(false);
+  const saveShortcutRef = useRef(() => {});
   const [draftDialog, setDraftDialog] = useState(null);
   const closeDraftDialog = useCallback(() => setDraftDialog(null), []);
   const [editorTitle, setEditorTitle] = useState(project?.title ?? 'New Project');
@@ -457,23 +459,57 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
    * @function save
    * @memberof module:components/CodeEditor/main~
    */
-  function save(spinoff = false) {
-    return saveProgram({
-      session, project, supabase,
+  async function save(spinoff = false) {
+    if (saveInProgress.current || savingProject) return;
+    saveInProgress.current = true;
+    try {
+      await saveProgram({
+        session, project, supabase,
 
-      previewRef, editorTitle,
-      liveCode: buildPreviewCode(previewInput),
-      editedSource, shouldSaveAsSpinOff: spinoff,
+        previewRef, editorTitle,
+        liveCode: buildPreviewCode(previewInput),
+        editedSource, shouldSaveAsSpinOff: spinoff,
 
-      // Without these, saving an HTML project flattened every file into one bundled page.
-      editedFiles: projectType !== 'js' ? (isShaderMode ? savedShaderProjectFiles : files) : undefined,
-      shaderBufferOptions: isShaderMode ? shaderBufferOptions : undefined,
-      entryFile,
+        // Without these, saving an HTML project flattened every file into one bundled page.
+        editedFiles: projectType !== 'js' ? (isShaderMode ? savedShaderProjectFiles : files) : undefined,
+        shaderBufferOptions: isShaderMode ? shaderBufferOptions : undefined,
+        entryFile,
 
-      setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, setEditorTitle,
-      navigate: path => navigate(path, { state: { saved: true } }),
-    });
+        setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, setEditorTitle,
+        navigate: path => navigate(path, { state: { saved: true } }),
+      });
+    } finally {
+      saveInProgress.current = false;
+    }
   }
+
+  useLayoutEffect(() => {
+    saveShortcutRef.current = () => {
+      if (editorReady && currentUserId && currentUserId === project?.author_id) void save();
+    };
+  });
+
+  const saveFromShortcut = useCallback(() => saveShortcutRef.current(), []);
+
+  useEffect(() => {
+    const onKeyDown = event => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey
+        || !(event.code === 'KeyS' || event.key?.toLowerCase() === 's' || event.key === '\u0013')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) saveFromShortcut();
+    };
+    const onPreviewSave = event => {
+      if (event.data?.type !== 'clover:save-program' || !previewRef.current?.isMessageFromPreview(event.source)) return;
+      saveFromShortcut();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('message', onPreviewSave);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('message', onPreviewSave);
+    };
+  }, [saveFromShortcut]);
 
   return (
     <div>
@@ -484,6 +520,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           editorTitle,
           setEditorTitle,
           editorReady,
+          saveFromShortcut,
           editedSource,
           setEditedSource,
           setSaveProjectError,
