@@ -24,7 +24,7 @@
 		{
 			"id": "behavior",
 			"name": "Behavior",
-			"children": ["defaultlanguage", "tabwidth", "receivenotifications"]
+			"children": ["defaultlanguage", "tabwidth", "linewrap", "receivenotifications"]
 		}
 	],
 	"settings": [
@@ -51,6 +51,14 @@
 			"type": "selectInline",
 			"allowedValues": ["2 spaces", "4 spaces"],
 			"default": "4 spaces"
+		},
+		{
+			"id": "linewrap",
+			"name": "Line Wrap",
+			"description": "",
+			"type": "selectInline",
+			"allowedValues": ["On", "Off"],
+			"default": "On"
 		},
 		{
 			"id": "receivenotifications",

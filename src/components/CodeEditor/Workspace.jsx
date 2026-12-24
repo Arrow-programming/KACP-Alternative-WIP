@@ -106,6 +106,7 @@ export default function Workspace({ type, data }) {
     shaderPaused = false,
     setShaderPaused,
     tabWidth,
+    lineWrap,
   } = data;
 
   const editorTheme = useEditorTheme();
@@ -313,10 +314,11 @@ export default function Workspace({ type, data }) {
   const editorExtensions = useMemo(
     () => [
       ...getExtensionsForFile(activeName, isJsMode), editorValueTools, editorSearch,
-      editorFoldGutter, editorFoldKeymap, editorCommentFolding, EditorView.lineWrapping, saveKeymap,
+      editorFoldGutter, editorFoldKeymap, editorCommentFolding, saveKeymap,
+      ...(lineWrap ? [EditorView.lineWrapping] : []),
       ...(tabWidth ? [EditorState.tabSize.of(tabWidth), indentUnit.of(' '.repeat(tabWidth))] : []),
     ],
-    [activeName, isJsMode, saveKeymap, tabWidth],
+    [activeName, isJsMode, saveKeymap, tabWidth, lineWrap],
   );
 
   const hasConsole = type !== 'shader';
