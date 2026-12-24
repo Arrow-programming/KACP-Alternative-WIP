@@ -15,11 +15,11 @@ const sectionComponents = {
 
 /**
  * Tabs are links on the docs pages and buttons when embedded in an editor.
- * @param {Object} props `initialSection`, `sectionId` and `entryId`.
+ * @param {Object} props `initialSection`, `sectionId`, `entryId` and optional `showNavigation`.
  * @function DocumentationSections
  * @memberof module:components/DocumentationSections~
  */
-export default function DocumentationSections({ initialSection, sectionId, entryId }) {
+export default function DocumentationSections({ initialSection, sectionId, entryId, showNavigation = true }) {
   const [selected, setSelected] = useState(() => initialSection ?? readDocumentationSection());
   const current = sectionId ?? selected;
   const section = documentationSections.find(item => item.id === current);
@@ -35,7 +35,7 @@ export default function DocumentationSections({ initialSection, sectionId, entry
 
   return <div className="documentation-sections">
     <h2>Documentation</h2>
-    <nav className="docs-section-nav" aria-label="Documentation languages">
+    {showNavigation && <nav className="docs-section-nav" aria-label="Documentation languages">
       {documentationSections.map(item => sectionId ? (
         <Link key={item.id} to={`/docs/${item.id}`} aria-current={current === item.id ? 'page' : undefined}>
           {item.label}
@@ -47,7 +47,7 @@ export default function DocumentationSections({ initialSection, sectionId, entry
             rememberDocumentationSection(item.id);
           }}>{item.label}</button>
       ))}
-    </nav>
+    </nav>}
     {SectionDocumentation ? <SectionDocumentation entryId={entryId} /> : (
       <section className="processing-docs" aria-label={`${section.label} documentation`}>
         <h2>{section.label}</h2>

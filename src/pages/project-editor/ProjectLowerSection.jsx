@@ -336,6 +336,7 @@ export default function ProjectLowerSection({
       </section>}
       {projectTab === 'documentation' && (
         <DocumentationSections key={documentationSection ?? getDocumentationSection(project)}
+          showNavigation={false}
           initialSection={documentationSection ?? getDocumentationSection(project)} />
       )}
       {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}
