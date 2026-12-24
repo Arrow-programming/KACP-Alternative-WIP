@@ -57,6 +57,14 @@ const optionSwitchers = (() => {
 		return settingsAppliers[setting.id](value);
 	}
 
+	function getClasses(value, current) {
+		const classes = ["settings-button", "settings-select-inline"];
+
+		if (value === current) classes.push("settings-button-active");
+
+		return classes.join(" ");
+	}
+
 	return {
 		selectInline (setting, settingsData, setSettingsData, setError) {
 
@@ -65,8 +73,6 @@ const optionSwitchers = (() => {
 				setSettingsData(prev => ({ ...prev, [setting.id]: newValue }));
 			}
 
-			const buttons = [];
-
 			function onClick (value) {
 				applyValue(setting, value)
 					.then(setValue)
@@ -74,17 +80,17 @@ const optionSwitchers = (() => {
 					.catch(e => { setError(e.toString()) });
 			}
 
+			const buttons = [];
+
+			
+
 			for (const i of setting.allowedValues) {
 
-				const classes = ["settings-button", "settings-select-inline"];
-
-				if (value === i) classes.push("settings-button-active");
-
-				let className = classes.join(" ");
+				
 
 				buttons.push(
 					<button 
-						className={className}
+						className={getClasses(value, i)}
 						onClick={() => onClick(i)}
 						key={i}
 					>
