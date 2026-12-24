@@ -18,6 +18,9 @@ import ProfileAvatar from '../components/ProfileAvatar'
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { contentId, contentPages, contentRequest } from '../lib/content-api'
+import CategoryIcon from '@mui/icons-material/Category';
+import SearchIcon from '@mui/icons-material/Search';
+import CloseIcon from '@mui/icons-material/Close';
 
 /**
  * Confirmation dialog for a moderator action.
@@ -153,7 +156,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
                 {report.target_type === 'post' && (
                     <div className='reported-comment'>
                         <p>{target.body ?? 'Comment content is unavailable.'}</p>
-                        {target.projectId && <a href={`${baseURL}project/${target.projectId}`} target="_blank" rel="noreferrer">View program</a>}
+                        {target.projectId && <a href={`${baseURL}project/${target.projectId}?comment=${target.id}`} target="_blank" rel="noreferrer">View program</a>}
                         {target.authorId && <a href={`${baseURL}profile/${target.authorId}`} target="_blank" rel="noreferrer">View author</a>}
                         {target.category && <span>Category: {target.category}</span>}
                         {target.deletedAt && <span>Comment already removed</span>}
@@ -199,6 +202,83 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
     );
 };
 
+const UserLookup = ({ id, setOpen }) => {
+    const { session } = useAuth();
+
+    const [userData, setUserData] = useState([]);
+    const [messageOpen, setMessageOpen] = useState('');
+    const [message, setMessage] = useState('');
+    const [sender, setSender] = useState({});
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        const fetch = async () => {
+            const { data, error: fetchError } = await supabase.from('profiles')
+                .select('*')
+                .in('id', [id, session?.user.id]);
+            if (fetchError){
+                console.error('[MODERATION] User lookup error', error);
+                setError(fetchError?.message ?? fetchError);
+                return;
+            }
+            setUserData(data.find(profile => profile.id === id));
+            setSender(data.find(profile => profile.id === session?.user.id));
+        };
+        fetch();
+    }, [id, userData]);
+    const { username, standing, created_at, avatar_url, bio } = userData;
+    const joined_at = new Date(created_at).toLocaleDateString('en-US', {
+        month: 'long', day: 'numeric', year: 'numeric'
+    });
+    const sendModMessage = async () => {
+        const { error: sendError } = await supabase.rpc('mod_notify_user', {
+            content: message.trim(),
+            reportid: null,
+            recipientid: id,
+        });
+        if (sendError){
+            console.error(error);
+            setError(sendError?.message ?? sendError);
+            return;
+        }
+        console.log('[MODERATION] Successfully sent message to user', id)
+    };
+    
+    return (
+        <div className='popup-cover user-lookup'>
+            <div className='popup'>
+                <button className='popup-close' onClick={() => setOpen(false)}>
+                    <CloseIcon />
+                </button>
+                <div style={{ display: "flex", alignItems: "center", gap: "2rem" }}>
+                    <ProfileAvatar avatarUrl={avatar_url} size='large' />
+                    <div>
+                        <h1>{username}</h1>
+                        <p>Joined on {joined_at}</p>
+                    </div>
+                </div>
+                <p className='popup-subtle'>User ID: <span style={{ fontWeight: 'bold' }}>{id}</span></p>
+                <p className='popup-subtle'>Bio: <i>{bio}</i></p>
+                <div data-standing={standing} className='user-lookup-standing'>Standing: <span style={{ fontWeight: 'bold' }}>{standing?.[0].toUpperCase() + standing?.slice(1)}</span></div>
+
+                <div className='user-lookup-actions'>
+                    <button>Punish</button>
+                    <button onClick={() => setMessageOpen(true)}>Send Message</button>
+                </div>
+                {messageOpen && (
+                    <div className='user-lookup-actions' style={{ display: "flex", gap: "1rem", alignItems: "1rem" }}>
+                        <input placeholder={`Send a message as a moderator to ${username}...`} 
+                            style={{ padding: "1rem !important" }}
+                            onChange={(e) => setMessage(e.target.value)} />
+                        <button onClick={() => sendModMessage()}>Send</button>
+                    </div>
+                )}
+                {error && <p style={{ color: "red" }}>{error}</p>}
+            </div>
+        </div>
+    );
+};
+
 const reportsPerPage = 20;
 /**
  * The report queue page.
@@ -217,10 +297,64 @@ const ModCenter = () => {
     const [inputPage, setInputPage] = useState(curPage);
     const [category, setCategory] = useState('program');
     const [loading, setLoading] = useState(true);
+    const [lookupUserId, setLookupUserId] = useState('');
+    const [userInfoOpen, setUserInfoOpen] = useState(false);
+
+    const possibleTargets = ['Program', 'User', 'Post'];
+    
+    /**
+     * Loads the reported program, user or comment.
+     * @param {string} targetType
+     * @param {string} targetId
+     * @function fetchTarget
+     * @memberof module:pages/ModCenter~
+     */
+    const fetchTarget = async (targetType, targetId) => {
+        try {
+            let data = [];
+            switch (targetType) {
+                case 'program': {
+                    const { data: programData, error: fetchProgramError } = await supabase.from('projects')
+                        .select('*')
+                        .eq('id', targetId);
+
+                    if (fetchProgramError) {
+                        console.error(fetchProgramError)
+                        return [];
+                    }
+                    data = programData?.[0];
+                }
+                break;
+                case 'user': {
+                    const { data: userData, error: fetchUserError } = await supabase.from('profiles')
+                        .select('*')
+                        .eq('id', targetId);
+                    if (fetchUserError) {
+                        console.error(fetchUserError)
+                        return [];
+                    }
+                    data = userData?.[0];
+                }
+                break;
+                case 'post': {
+                    const postData = await contentRequest(`/api/v2/comments/${targetId}`, {
+                        method: 'GET'
+                    });
+                    data = postData;
+                }
+                break;
+            }
+            return data;
+        } catch (err) {
+            console.error(err)
+        }
+    };
 
     useEffect(() => {
-        setCurPage(0);
-        setInputPage(0);
+        (() => {
+            setCurPage(0);
+            setInputPage(0);
+        })();
     }, [category]);
     useEffect(() => {
         let active = true;
@@ -281,53 +415,6 @@ const ModCenter = () => {
         void fetchReports();
         return () => { active = false; };
     }, [curPage, category, session]);
-
-    /**
-     * Loads the reported program, user or comment.
-     * @param {string} targetType
-     * @param {string} targetId
-     * @function fetchTarget
-     * @memberof module:pages/ModCenter~
-     */
-    const fetchTarget = async (targetType, targetId) => {
-        try {
-            let data = [];
-            let fetchError = "";
-            switch (targetType) {
-                case 'program':
-                    const { data: programData, error: fetchProgramError } = await supabase.from('projects')
-                        .select('*')
-                        .eq('id', targetId);
-
-                    if (fetchProgramError) {
-                        console.error(fetchProgramError)
-                        return [];
-                    }
-                    data = programData?.[0];
-                    break;
-                case 'user':
-                    const { data: userData, error: fetchUserError } = await supabase.from('profiles')
-                        .select('*')
-                        .eq('id', targetId);
-                    if (fetchUserError) {
-                        console.error(fetchUserError)
-                        return [];
-                    }
-                    data = userData?.[0];
-                    break;
-                case 'post':
-                    const postData = await contentRequest(`/api/v2/comments/${targetId}`, {
-                        method: 'GET'
-                    });
-                    data = postData;
-                    break;
-            }
-            return data;
-        } catch (err) {
-            console.error(err)
-        }
-    };
-
     const LoadingScreen = <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "30vh" }}>
         <h1 style={{ color: "var(--muted)" }}>Loading...</h1>
     </div>;
@@ -337,9 +424,14 @@ const ModCenter = () => {
             <nav className='mod-center-nav'>
                 <h1>Mod Center</h1>
                 <hr />
-                <h2 aria-selected={category === 'program'} onClick={() => setCategory('program')}>Programs</h2>
-                <h2 aria-selected={category === 'user'} onClick={() => setCategory('user')}>Users</h2>
-                <h2 aria-selected={category === 'post'} onClick={() => setCategory('post')}>Posts</h2>
+                <h2><CategoryIcon />Category</h2>
+                <select onChange={(e) => setCategory(e.target.value.toLowerCase())}>
+                    {possibleTargets.map((key, index) => <option key={index}>{key}</option>)}
+                </select>
+                <h2><SearchIcon />User Lookup</h2>
+                <input placeholder='User ID here' onChange={(e) => setLookupUserId(e.target.value)} onKeyDown={(e) => {
+                    if (e.key === 'Enter') setUserInfoOpen(true);
+                }} />
             </nav>
             <section>
                 <h2>{category[0].toUpperCase() + category.slice(1)} Reports</h2>
@@ -426,6 +518,7 @@ const ModCenter = () => {
                             : target
                     ))}
                 />}
+            {userInfoOpen && <UserLookup id={lookupUserId} setOpen={setUserInfoOpen} />}
         </main>
     );
 };

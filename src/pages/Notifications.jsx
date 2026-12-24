@@ -9,6 +9,7 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentPages, contentRequest } from '../lib/content-api';
 import { loadNotificationSources, markUnreadNotificationSources } from '../lib/notification-compat';
+import ModMessage from '../components/ModMessage'
 
 /**
  * @param {string} value
@@ -43,6 +44,8 @@ export default function Notifications() {
   const [respondingNotificationId, setRespondingNotificationId] = useState('');
   const [error, setError] = useState('');
   const [loadedForUser, setLoadedForUser] = useState(null);
+  const [modMessage, setModMessage] = useState({});
+  const [modMessageOpen, setModMessageOpen] = useState(false);
   const userId = session?.user.id;
   const panelRef = useRef(null);
   /**
@@ -51,12 +54,13 @@ export default function Notifications() {
    * @memberof module:pages/Notifications~
    */
   const closeNotifications = useCallback(() => {
+    if (modMessageOpen) return;
     const background = location.state?.backgroundLocation;
     navigate(background
       ? `${background.pathname}${background.search || ''}${background.hash || ''}`
       : '/',
     { replace: true });
-  }, [location.state?.backgroundLocation, navigate]);
+  }, [location.state?.backgroundLocation, navigate, modMessageOpen]);
 
   useEffect(() => {
     /**
@@ -85,11 +89,29 @@ export default function Notifications() {
      */
     async function loadNotifications() {
       try {
-        const { legacy: data, fresh, warning } = await loadNotificationSources(
-          supabase.from('project_notifications')
+        const legacyCombined = Promise.all([supabase.from('project_notifications')
             .select('id,actor_id,project_id,comment_id,profile_post_id,notification_type,created_at,read_at')
             .eq('recipient_id', userId)
             .order('created_at', { ascending: false }).limit(100),
+             supabase.from('mod_notifications')
+                .select('*')
+                .eq('recipient_id', userId)
+                .order('created_at', { ascending: false }).limit(100)
+            ])
+            .then(([projectNotifs, modNotifs]) => {
+                return { data: [
+                  ...(projectNotifs.data ?? []),
+                  ...(modNotifs.data ?? []).map(notif => ({
+                    ...notif,
+                    actor_id: notif.mod_id,
+                    notification_type: 'mod_message',
+                  }))
+                ],
+                error: projectNotifs.error ?? modNotifs.error,
+              }
+            });
+        const { legacy: data, fresh, warning } = await loadNotificationSources(
+          legacyCombined,
           contentPages('/api/v2/me/notifications', session),
         );
 
@@ -206,11 +228,19 @@ export default function Notifications() {
             method: 'PUT', session,
           });
         } else {
-          const { error: updateError } = await supabase.from('project_notifications')
-            .update({ read_at: readAt })
-            .eq('id', notification.id)
-            .eq('recipient_id', userId);
-          if (updateError) throw new Error(updateError.message);
+          if (notification.notification_type === 'mod_message'){
+            const { error: updateError } = await supabase.from('mod_notifications')
+              .update({ read_at: readAt })
+              .eq('id', notification.id)
+              .eq('recipient_id', userId);
+              if (updateError) throw new Error(updateError.message);
+          } else {
+            const { error: updateError } = await supabase.from('project_notifications')
+              .update({ read_at: readAt })
+              .eq('id', notification.id)
+              .eq('recipient_id', userId);
+            if (updateError) throw new Error(updateError.message);
+          }
         }
         setNotifications(items => items.map(item => item.id === notification.id
           ? { ...item, read_at: readAt }
@@ -218,6 +248,11 @@ export default function Notifications() {
       } catch (updateError) {
         setError(`Couldn’t mark notification as read: ${updateError instanceof Error ? updateError.message : String(updateError)}`);
       }
+    }
+    if (notification.notification_type === 'mod_message'){
+      setModMessage(notification);
+      setModMessageOpen(true);
+      return;
     }
     if (notification.notification_type === 'profile_post') {
       openPage(`profile/${notification.actor_id}`);
@@ -343,12 +378,15 @@ export default function Notifications() {
           ? <p className="notifications-empty">You’re all caught up.</p>
           : <ul className="notification-list">
               {notifications.map(notification => {
+                const isModerator = notification.notification_type === 'mod_message';
                 const actor = notification.actor;
                 const project = notification.project;
                 const comment = notification.comment;
                 const profilePost = notification.profilePost;
                 const isProfilePost = notification.notification_type === 'profile_post';
-                const action = notification.notification_type === 'contributor_invite'
+                const action = isModerator
+                  ? 'left you a message'
+                  : notification.notification_type === 'contributor_invite'
                   ? 'invited you to collaborate on'
                   : isProfilePost
                     ? 'posted an update on their profile'
@@ -362,15 +400,15 @@ export default function Notifications() {
                           ? 'asked a question on'
                           : comment?.category === 'help'
                             ? 'posted a help request on'
-                            : 'commented on';
+                            : 'commented on'
                 return (
                   <li className={`notification-item${notification.read_at ? '' : ' is-unread'}`} key={notification.id}>
                     <button className="notification-open" onClick={() => void openNotification(notification)}>
                       <ProfileAvatar avatarUrl={actor?.avatar_url} size="small" />
                       <span className="notification-copy">
                         <span>
-                          <strong>{actor?.username || 'A member'}</strong> {action}
-                          {!isProfilePost && <> <strong>{project?.title || 'a program'}</strong></>}
+                          <strong>{isModerator ? 'A moderator ' : ''}{actor?.username || 'A member'}</strong> {action}
+                          {!isProfilePost && <> <strong>{project?.title ||  isModerator ? '' : 'a program'}</strong></>}
                         </span>
                         {(profilePost?.body || comment?.body) && (
                           <span className="notification-excerpt">{profilePost?.body || comment?.body}</span>
@@ -412,6 +450,7 @@ export default function Notifications() {
               })}
             </ul>}
       </section>
+      {modMessageOpen && <ModMessage message={modMessage} setModMessageOpen={setModMessageOpen} />}
     </main>
   );
 }

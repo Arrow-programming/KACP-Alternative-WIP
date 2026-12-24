@@ -17,6 +17,7 @@ export async function loadNotificationSources(legacyRequest, freshRequest) {
   if (legacyError && freshError) {
     throw new Error('Could not load notifications from either storage source.');
   }
+  console.log(legacyError)
   return {
     legacy: legacyError ? [] : legacyResult.value.data ?? [],
     fresh: freshError ? [] : freshResult.value,
