@@ -4,6 +4,7 @@
  *
  * Each entry has:
  * - `id`: used in the URL, `/arcade/<id>`. Keep it unique.
+ * - `projectId`: optional. The published project whose thumbnail the lobby shows.
  * - `title`, `author`, `description`, `players`: shown to users.
  * - `controls`: `{ keys, action }`, shown under the game.
  * - `width`, `height`: canvas size in pixels.
@@ -23,6 +24,7 @@ const server = import.meta.env.VITE_ARCADE_URL || 'https://spektor.taild05e52.ts
 export const games = [
   {
     id: 'twisty-road',
+    projectId: '5834f83f-c219-4cdc-8f4d-5a262599c782',
     title: 'Twisty Road',
     author: 'Isaac Emerald',
     description: 'Steer a rolling ball along a winding road and collect coins.',

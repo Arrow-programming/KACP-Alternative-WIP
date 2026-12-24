@@ -2,11 +2,39 @@
  * Arcade (beta) lobby: the list of games and your high scores.
  * @module pages/Arcade
  */
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
+import { supabase } from '../lib/supabase';
 import { games } from '../arcade/games';
 import { rankOf } from '../arcade/standing';
 import { useScores } from '../arcade/useScores';
+
+/**
+ * The saved thumbnail of a game's project. Shows nothing if there is none.
+ * @param {Object} props `projectId`.
+ * @function Thumbnail
+ * @memberof module:pages/Arcade~
+ */
+function Thumbnail({ projectId }) {
+  const [src, setSrc] = useState(null);
+
+  useEffect(() => {
+    if (!projectId) return undefined;
+    let active = true;
+    supabase.from('projects')
+      .select('thumbnail:code->>thumbnail')
+      .eq('id', projectId)
+      .eq('is_published', true)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (active) setSrc(data?.thumbnail ?? null);
+      });
+    return () => { active = false; };
+  }, [projectId]);
+
+  return src && <img className="arcade-thumbnail" src={src} alt="" />;
+}
 
 /**
  * Your best score and rank in one game.
@@ -47,6 +75,7 @@ export default function Arcade() {
       <ul className="arcade-games">
         {games.map(game => (
           <li key={game.id} className="arcade-card arcade-game">
+            <Thumbnail projectId={game.projectId} />
             <h2>{game.title}</h2>
             <span className="arcade-author">by {game.author}</span>
             <p>{game.description}</p>

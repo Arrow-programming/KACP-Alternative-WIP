@@ -61,6 +61,13 @@
 .arcade-game { display: flex; flex-direction: column; align-items: flex-start; margin: 0; padding: 20px; }
 .arcade-game h2 { margin: 0; }
 .arcade-author { color: var(--muted); }
+.arcade-thumbnail {
+  width: 100%;
+  aspect-ratio: 1;
+  margin-bottom: 12px;
+  object-fit: cover;
+  border-radius: var(--radius);
+}
 .arcade-play {
   padding: 12px 32px;
   border: 0;
