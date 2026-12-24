@@ -22,7 +22,7 @@ function getProfile(profiles) {
  * @function UnpublishedBadge
  * @memberof module:components/CodeEditor/Heading~
  */
-function UnpublishedBadge ({ project }) {
+function UnpublishedBadge({ project }) {
 	if (project.newly_made) return null;
 	if (project.is_published) return null;
 
@@ -38,7 +38,7 @@ function UnpublishedBadge ({ project }) {
  * @function Title
  * @memberof module:components/CodeEditor/Heading~
  */
-function Title ({ project }) {
+function Title({ project }) {
 	return (<h1> {project?.title ?? "New Project"} </h1>);
 }
 

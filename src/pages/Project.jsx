@@ -149,7 +149,6 @@ export default function Project() {
   const [submittingComment, setSubmittingComment] = useState(false);
   const [deletingCommentId, setDeletingCommentId] = useState('');
   const [pendingPinId, setPendingPinId] = useState('');
-  const [flagFormIsOpen, setFlagFormIsOpen] = useState(false);
   const [collabOpen, setCollabOpen] = useState(false);
   const [contributorUsername, setContributorUsername] = useState('');
   const [contributorSuggestions, setContributorSuggestions] = useState([]);
@@ -654,9 +653,9 @@ export default function Project() {
       setDiscussionRefresh(version => version + 1);
     } catch (voteError) {
       setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError));
+    } finally {
       setPendingVote(false);
     }
-
   }
 
   /**
@@ -1097,9 +1096,8 @@ export default function Project() {
         openHelpRequests={openHelpRequests}
         openCollab={openCollab}
         headingActions={project.is_published && <ProjectHeaderActions
-          isAuthor={currentUserId === authorId} voted={voted} voteCount={project.vote_count ?? 0}
+          project={project} isAuthor={currentUserId === authorId} voted={voted} voteCount={project.vote_count ?? 0}
           onVote={voteUpProject} starred={starred} starSaving={starSaving} starredSource={starredSource} onStar={toggleStar}
-          onFlag={() => setFlagFormIsOpen(true)}
         />}
         authorSubscription={<>
           {authorSubscription?.authorId !== authorId ? <span role="status" aria-label="Loading subscribers" aria-busy="true">
@@ -1171,7 +1169,6 @@ export default function Project() {
           refreshEntries: () => setContestEntryRevision(value => value + 1),
         }}
       />
-      {flagFormIsOpen && <FlagForm target={{ ...project }} targetType='program' setFlagFormIsOpen={setFlagFormIsOpen} />}
     </main>
   );
 }
