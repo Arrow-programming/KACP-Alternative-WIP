@@ -95,6 +95,7 @@ function Nav() {
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
   const accountMenuRef = useRef(null);
+  const headerRef = useRef(null);
   const notificationBackground = location.pathname === '/notifications'
     ? location.state?.backgroundLocation ??
     { ...location, pathname: '/', search: '', hash: '', state: null }
@@ -107,6 +108,29 @@ function Nav() {
   const unreadCount = unreadStatus.userId === userId ? unreadStatus.count : 0;
   const notificationError = unreadStatus.userId === userId ? unreadStatus.error : '';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const header = headerRef.current;
+    const menu = header?.querySelector('#primary-nav');
+    const toggle = header?.querySelector('.hamburger-menu');
+    const closeOutside = event => {
+      if (!menu?.contains(event.target) && !toggle?.contains(event.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const closeOnEscape = event => {
+      if (event.key !== 'Escape') return;
+      setMobileMenuOpen(false);
+      toggle?.focus();
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -203,7 +227,7 @@ function Nav() {
 
   return (
     <>
-      <header className="site-header">
+      <header className="site-header" ref={headerRef}>
         <Link className="brand" to="/">
           <img className="brand-logo" src={logo} alt="" width="32" height="32" />
           CloverCode
