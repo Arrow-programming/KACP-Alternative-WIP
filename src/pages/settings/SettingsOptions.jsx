@@ -2,8 +2,7 @@
 import { useState, useEffect } from 'react';
 
 import settingsConfig from './settings-config.js';
-
-import applySettings from './apply-settings.js';
+import settingsAppliers from './settings-appliers.js';
 
 function getDefaultSettings (data) {
 	if (data != null) return data;
@@ -34,6 +33,13 @@ function getOptions (settings, settingsData, setSettingsData) {
 	return result;
 }
 
+function applyAllSettings (settings) {
+	for (const i in settings) {
+		settingsAppliers[i](settings[i])
+			.catch(e => console.log(e));
+	}
+}
+
 function LoginRequired () {
 	return (<p className="settings-error">You must be logged in to view settings</p>);
 }
@@ -48,6 +54,10 @@ function ErrorMessage ({ message }) {
 
 const optionSwitchers = (() => {
 
+	function applyValue(setting, value) {
+		return settingsAppliers[setting.id](value);
+	}
+
 	return {
 		selectInline (setting, settingsData, setSettingsData) {
 
@@ -57,6 +67,12 @@ const optionSwitchers = (() => {
 			}
 
 			const buttons = [];
+
+			function onClick (value) {
+				applyValue(setting, value)
+					.then(setValue)
+					.catch(e => {console.log(e)});
+			}
 
 			for (const i of setting.allowedValues) {
 
@@ -69,7 +85,7 @@ const optionSwitchers = (() => {
 				buttons.push(
 					<button 
 						className={className}
-						onClick={() => setValue(i)}
+						onClick={() => onClick(i)}
 						key={i}
 					>
 						{i}
@@ -155,9 +171,9 @@ const SettingsOptions = (() => {
 
 		useEffect(() => {
 
-			if (settingsData && !settingsData.notLoaded && session?.user.id) 
-				applySettings(settingsData);
+			if (settingsData && !settingsData.notLoaded && session?.user.id) {
 				setAllSettings(session.user.id, settingsData);
+			}
 			
 		}, [settingsData]);
 
