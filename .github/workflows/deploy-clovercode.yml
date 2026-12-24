@@ -29,6 +29,7 @@ jobs:
           DEPLOY_BASE_PATH: /
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_ARCADE_URL: ${{ vars.VITE_ARCADE_URL }}
       - name: Check built site
         run: |
           test -f dist/index.html
