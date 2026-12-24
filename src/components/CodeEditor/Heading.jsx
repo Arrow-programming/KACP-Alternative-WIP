@@ -98,7 +98,9 @@ function AuthorBar ({ project, subscription }) {
 			<Link className="project-byline" to={`/profile/${project?.author_id}`}>
 				<ProfileAvatar avatarUrl={getProfile(project?.profiles)?.avatar_url} size="small" />
 				<span className="project-author-name">
-				{getProfile(project?.profiles)?.username || 'Member'}
+				{project?.detailsLoading
+					? <span className="loading project-author-placeholder" aria-label="Loading author" />
+					: getProfile(project?.profiles)?.username || 'Member'}
 				</span>
 			<RoleBadges roles={getProfile(project?.profiles)?.project_moderators} />
 			</Link>
@@ -130,6 +132,11 @@ function AuthorBar ({ project, subscription }) {
  * @memberof module:components/CodeEditor/Heading~
  */
 function ContributorsBar({ project }) {
+	if (project?.detailsLoading && project.project_contributors?.length) {
+		return <div className="project-contributors-inline" aria-busy="true" aria-label="Loading contributors">
+			<span className="loading project-author-placeholder" aria-hidden="true" />
+		</div>;
+	}
 	const collaborators = (project?.project_contributors ?? [])
 		.map(contributor => getProfile(contributor.profiles))
 		.filter(profile => profile && profile.id !== project.author_id);
