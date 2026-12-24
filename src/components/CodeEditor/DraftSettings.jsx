@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
+import ProfileAvatar from '../ProfileAvatar';
 import { getCanvasDimension, isValidCanvasDimension, MIN_CANVAS_DIMENSION, MAX_CANVAS_DIMENSION } from '../../lib/canvasDimensions';
 
 export default function DraftSettings({ project, title, contributorsOnly, onApply, onClose }) {
@@ -12,6 +13,10 @@ export default function DraftSettings({ project, title, contributorsOnly, onAppl
   const [published, setPublished] = useState(project.is_published ?? false);
   const [contributors, setContributors] = useState(project.pendingContributors ?? []);
   const [username, setUsername] = useState('');
+  const [suggestions, setSuggestions] = useState(null);
+  const [suggestionIndex, setSuggestionIndex] = useState(0);
+  const query = username.trim().replace(/^@/, '');
+  const matches = suggestions?.query === query ? suggestions.items : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const lookupRef = useRef({ revision: 0 });
@@ -37,6 +42,31 @@ export default function DraftSettings({ project, title, contributorsOnly, onAppl
     };
   }, [onClose]);
 
+  useEffect(() => {
+    if (!contributorsOnly || !query) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const pattern = query.replace(/[\\%_]/g, '\\$&');
+        const { data, error: lookupError } = await supabase.from('profiles')
+          .select('id,username,avatar_url').ilike('username', `${pattern}%`).order('username').limit(8);
+        if (!active) return;
+        const unavailable = new Set([project.author_id, ...contributors.map(profile => profile.id)]);
+        setSuggestions({ query, items: lookupError ? [] : (data ?? []).filter(profile => !unavailable.has(profile.id)),
+          error: lookupError ? 'Could not load username suggestions.' : '' });
+      } catch {
+        if (active) setSuggestions({ query, items: [], error: 'Could not load username suggestions.' });
+      }
+    }, 120);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [contributorsOnly, query, contributors, project.author_id]);
+
+  function chooseSuggestion(profile) {
+    setUsername(profile.username);
+    setSuggestions(null);
+    setSuggestionIndex(0);
+  }
+
   async function addContributor() {
     const search = username.trim().replace(/^@/, '');
     if (!search || busy) return;
@@ -53,6 +83,7 @@ export default function DraftSettings({ project, title, contributorsOnly, onAppl
       if (contributors.some(profile => profile.id === data.id)) throw new Error('That user is already selected.');
       setContributors(current => [...current, data]);
       setUsername('');
+      setSuggestions(null);
     } catch (lookupError) {
       if (request === lookupRef.current.revision) setError(lookupError.message);
     } finally {
@@ -88,10 +119,43 @@ export default function DraftSettings({ project, title, contributorsOnly, onAppl
             <>
               <p>Choose contributors now. Invitations will be sent when you first save the program; access begins after they accept.</p>
               <label htmlFor={`${headingId}-username`}>Contributor username</label>
-              <input id={`${headingId}-username`} value={username} disabled={busy}
-                onChange={event => setUsername(event.target.value)} onKeyDown={event => {
-                  if (event.key === 'Enter') { event.preventDefault(); void addContributor(); }
-                }} placeholder="Username" />
+              <div className="project-collab-input">
+                <input id={`${headingId}-username`} value={username} disabled={busy}
+                  role="combobox" aria-autocomplete="list" aria-expanded={matches.length > 0}
+                  aria-controls={`${headingId}-suggestions`}
+                  aria-activedescendant={matches.length ? `${headingId}-suggestion-${suggestionIndex}` : undefined}
+                  autoComplete="off"
+                  onChange={event => {
+                    setUsername(event.target.value);
+                    setSuggestions(null);
+                    setSuggestionIndex(0);
+                  }} onKeyDown={event => {
+                    if (matches.length && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+                      event.preventDefault();
+                      const direction = event.key === 'ArrowDown' ? 1 : -1;
+                      setSuggestionIndex(index => (index + direction + matches.length) % matches.length);
+                    } else if (event.key === 'Enter') {
+                      event.preventDefault();
+                      if (matches.length) chooseSuggestion(matches[suggestionIndex] ?? matches[0]);
+                      else void addContributor();
+                    } else if (event.key === 'Escape' && matches.length) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setSuggestions(null);
+                    }
+                  }} placeholder="@username" />
+                {matches.length > 0 && <div id={`${headingId}-suggestions`} className="project-collab-suggestions" role="listbox" aria-label="Username suggestions">
+                  {matches.map((profile, index) => <button key={profile.id} id={`${headingId}-suggestion-${index}`}
+                    className={`project-collab-suggestion${index === suggestionIndex ? ' is-active' : ''}`}
+                    type="button" role="option" aria-selected={index === suggestionIndex}
+                    onMouseDown={event => event.preventDefault()} onMouseEnter={() => setSuggestionIndex(index)}
+                    onClick={() => chooseSuggestion(profile)}>
+                    <ProfileAvatar avatarUrl={profile.avatar_url} size="small" />
+                    <span>@{profile.username}</span>
+                  </button>)}
+                </div>}
+              </div>
+              {suggestions?.query === query && suggestions.error && <p className="project-settings-error" role="alert">{suggestions.error}</p>}
               <button className="button-secondary" type="button" disabled={busy || !username.trim()} onClick={() => void addContributor()}>
                 {busy ? 'Looking up…' : 'Add to invitations'}
               </button>

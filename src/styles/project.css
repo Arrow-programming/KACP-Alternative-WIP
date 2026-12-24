@@ -1008,9 +1008,23 @@
 
 .project-action-right {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
   align-items: center;
   gap: 8px;
   margin-left: auto;
+}
+
+.project-save-feedback {
+  max-width: min(320px, 100%);
+  color: var(--success);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.project-save-feedback.is-error {
+  color: var(--urgent);
 }
 
 .project-help-action,
@@ -1288,8 +1302,34 @@
   width: min(520px, 100%);
 }
 
+.project-collab-modal label[for="project-collab-username"] {
+  display: block;
+  margin-bottom: 8px;
+}
+
 .project-collab-input {
   position: relative;
+}
+
+.project-collab-input input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.project-collab-input input::placeholder {
+  color: var(--muted);
+}
+
+.project-collab-input input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 .project-collab-input-row {

@@ -42,6 +42,12 @@ export default function ActionBar ({ data }) {
 
 				<RestartButton restartProgram={restartProgram}/>
 				<SpinoffButton project={project} editorReady={editorReady} saveProgram={save}/>
+				{(data.saveProjectError || data.saveProjectStatus) && (
+					<span className={`project-save-feedback${data.saveProjectError ? ' is-error' : ''}`}
+						role={data.saveProjectError ? 'alert' : 'status'}>
+						{data.saveProjectError || data.saveProjectStatus}
+					</span>
+				)}
 				<SaveButton userId={userId} project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={save}/>
 
 			</div>

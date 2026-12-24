@@ -578,7 +578,7 @@ window.addEventListener('message', async event => {
     {!previewPending && previewStatus.error && <div className="preview-loading preview-loading-error" role="alert">
       <p>{previewStatus.error}</p>
       <button className="button-secondary" type="button"
-        onClick={() => setPreviewStatus({ doc: previewDoc, attempt: previewAttempt, error: null })}>Show preview</button>
+        onClick={() => setPreviewRetry({ doc: previewDoc, attempt: previewAttempt + 1 })}>Restart preview</button>
     </div>}
     </div>
   );

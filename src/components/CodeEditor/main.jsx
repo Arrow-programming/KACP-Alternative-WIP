@@ -477,7 +477,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
 
   return (
     <div>
-      <Heading project={project} documentation={documentation} />
+      <Heading project={{ ...project, title: editorTitle }} documentation={documentation} />
       <Workspace
         type={projectType}
         data={{
@@ -527,6 +527,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           openSettings: project?.newly_made ? () => setDraftDialog('settings') : openSettings,
           openCollab: project?.newly_made ? () => setDraftDialog('contributors') : openCollab,
           openHelpRequests, savingProject, save, editorReady, restartProgram, documentation,
+          saveProjectError, saveProjectStatus,
         }}
       />
       {project?.newly_made && draftDialog && <DraftSettings
@@ -540,8 +541,6 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
           setProject(current => ({ ...current, ...settings }));
         }}
       />}
-      {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
-      {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
     </div>
   );
 }
