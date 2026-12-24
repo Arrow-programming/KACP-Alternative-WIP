@@ -48,11 +48,12 @@
   }
 
   .project-workspace.sized-canvas-workspace {
-    grid-template-columns: minmax(320px, 1fr) var(--preview-width);
+    grid-template-columns: minmax(0, 1fr);
+    overflow-x: visible;
   }
 
   .project-workspace.wide-canvas-workspace {
-    grid-template-columns: minmax(520px, 1fr) var(--preview-width);
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .preview-panel {
@@ -72,6 +73,19 @@
 
   .project-workspace.pjs-workspace .preview-panel {
     width: 100%;
+  }
+
+  .project-editor-panel .panel-heading {
+    flex-wrap: wrap;
+  }
+
+  .project-editor-panel .project-editor-title {
+    flex: 1 1 160px;
+    width: auto;
+  }
+
+  .project-editor-panel .cm-editor {
+    min-height: min(60dvh, 520px);
   }
 
   .code-content {

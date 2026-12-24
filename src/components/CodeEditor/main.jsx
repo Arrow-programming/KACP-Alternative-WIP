@@ -2,10 +2,11 @@
  * The editor: file state, preview source and saving.
  * @module components/CodeEditor/main
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import buildJs, { getJsRenderer, setJsRenderer } from '../../lib/JSCodeBuilder';
 import useUnsavedWarning from "../../lib/useUnsavedWarning";
+import useLivePreview from '../../lib/useLivePreview';
 import {
   bundleProjectFiles,
   getStarterContent,
@@ -32,9 +33,22 @@ import { getDocumentationSection } from '../../lib/documentationSections';
 import Heading from './Heading';
 import ActionBar from './ActionBar';
 import Workspace from './Workspace';
+import DraftSettings from './DraftSettings';
 
 // Save
 import saveProgram from './save-program';
+
+function buildPreviewCode(input) {
+  return {
+    format: 'single',
+    source: input.projectType === 'js'
+      ? buildJs(input.canvasWidth, input.canvasHeight, input.editorTitle, input.editedSource, input.livePlan)
+      : bundleProjectFiles(
+        input.isShaderMode ? input.liveShaderProjectFiles : input.files,
+        input.safePreviewEntry,
+      ),
+  };
+}
 
 /**
  * Converts older html/css/js code into one HTML page.
@@ -122,7 +136,7 @@ function draw() {
  * @function CodeEditor
  * @memberof module:components/CodeEditor/main~
  */
-export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab, documentation, onDocumentationSectionChange, contestRules }) {
+export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab, documentation, onDocumentationSectionChange, headingActions, authorSubscription, contestRules }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const isShaderMode = project?.type === 'shader' || project?.code?.kind === 'shader';
@@ -146,6 +160,10 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   );
 
   const [savingProject, setSavingProject] = useState(false);
+  const saveInProgress = useRef(false);
+  const saveShortcutRef = useRef(() => {});
+  const [draftDialog, setDraftDialog] = useState(null);
+  const closeDraftDialog = useCallback(() => setDraftDialog(null), []);
   const [editorTitle, setEditorTitle] = useState(project?.title ?? 'New Project');
   const previewRef = useRef(null);
   const [previewVersion, setPreviewVersion] = useState(0);
@@ -196,18 +214,18 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
     return entryFile;
   }, [entryFile, files, previewEntry, projectType]);
 
-  const liveCode = useMemo(() => ({
-    format: 'single',
-    source: projectType === 'js'
-      ? buildJs(canvasWidth, canvasHeight, editorTitle, editedSource)
-      : bundleProjectFiles(
-        isShaderMode ? liveShaderProjectFiles : files,
-        safePreviewEntry,
-      ),
-  }), [canvasHeight, canvasWidth, editedSource, editorTitle, files, isShaderMode, liveShaderProjectFiles, projectType, safePreviewEntry]);
+  const projectKey = project?.id ?? (project?.newly_made ? '__new__' : '');
+  const previewInput = useMemo(() => ({
+    canvasHeight, canvasWidth, editedSource, editorTitle, files,
+    isShaderMode, liveShaderProjectFiles, projectType, safePreviewEntry, projectKey,
+  }), [canvasHeight, canvasWidth, editedSource, editorTitle, files, isShaderMode, liveShaderProjectFiles, projectType, safePreviewEntry, projectKey]);
+  const [settledPreview, flushPreview] = useLivePreview(previewInput, previewRef);
+  const liveCode = useMemo(() => buildPreviewCode(settledPreview), [settledPreview]);
 
   // null means "take a fresh snapshot of the saved code on the next render"
-  const snapshot = JSON.stringify([editedSource, files, shaderBufferOptions]);
+  const snapshot = JSON.stringify([editedSource, files, shaderBufferOptions,
+    project?.newly_made ? [editorTitle, project.canvas_width, project.canvas_height,
+      project.tags, project.is_published, project.pendingContributors] : null]);
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
   if (savedSnapshot === null) setSavedSnapshot(snapshot);
   useUnsavedWarning(savedSnapshot !== null && snapshot !== savedSnapshot);
@@ -215,7 +233,6 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   // Keep local editor state in step with the `project` prop. This runs during render
   // (React's "adjusting state when a prop changes" pattern) instead of in an effect, so
   // the editor never paints one frame of stale files.
-  const projectKey = project?.id ?? (project?.newly_made ? '__new__' : '');
   const [syncedTitle, setSyncedTitle] = useState(project?.title);
   if (syncedTitle !== project?.title) {
     setSyncedTitle(project?.title);
@@ -431,6 +448,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
    * @memberof module:components/CodeEditor/main~
    */
   function restartProgram() {
+    flushPreview(previewInput);
     setPreviewVersion(version => version + 1);
   }
 
@@ -440,31 +458,68 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
    * @function save
    * @memberof module:components/CodeEditor/main~
    */
-  function save(spinoff = false) {
-    return saveProgram({
-      session, project, supabase,
+  async function save(spinoff = false) {
+    if (saveInProgress.current || savingProject) return;
+    saveInProgress.current = true;
+    try {
+      await saveProgram({
+        session, project, supabase,
 
-      previewRef, editorTitle, liveCode, editedSource, shouldSaveAsSpinOff: spinoff,
+        previewRef, editorTitle,
+        liveCode: buildPreviewCode(previewInput),
+        editedSource, shouldSaveAsSpinOff: spinoff,
 
-      // Without these, saving an HTML project flattened every file into one bundled page.
-      editedFiles: projectType !== 'js' ? (isShaderMode ? savedShaderProjectFiles : files) : undefined,
-      shaderBufferOptions: isShaderMode ? shaderBufferOptions : undefined,
-      entryFile,
+        // Without these, saving an HTML project flattened every file into one bundled page.
+        editedFiles: projectType !== 'js' ? (isShaderMode ? savedShaderProjectFiles : files) : undefined,
+        shaderBufferOptions: isShaderMode ? shaderBufferOptions : undefined,
+        entryFile,
 
-      setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, setEditorTitle,
-      navigate: path => navigate(path, { state: { saved: true } }),
-    });
+        setSavingProject, setSaveProjectError, setSaveProjectStatus, setProject, editorReady, uploadThumbnail: uploadDataUrl, setEditorTitle,
+        navigate: path => navigate(path, { state: { saved: true } }),
+      });
+    } finally {
+      saveInProgress.current = false;
+    }
   }
+
+  useLayoutEffect(() => {
+    saveShortcutRef.current = () => {
+      if (editorReady && currentUserId && currentUserId === project?.author_id) void save();
+    };
+  });
+
+  const saveFromShortcut = useCallback(() => saveShortcutRef.current(), []);
+
+  useEffect(() => {
+    const onKeyDown = event => {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey
+        || !(event.code === 'KeyS' || event.key?.toLowerCase() === 's' || event.key === '\u0013')) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) saveFromShortcut();
+    };
+    const onPreviewSave = event => {
+      if (event.data?.type !== 'clover:save-program' || !previewRef.current?.isMessageFromPreview(event.source)) return;
+      saveFromShortcut();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('message', onPreviewSave);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('message', onPreviewSave);
+    };
+  }, [saveFromShortcut]);
 
   return (
     <div>
-      <Heading project={project} documentation={documentation} contestRules={contestRules} />
+      <Heading project={{ ...project, title: editorTitle }} documentation={documentation} actions={headingActions} subscription={authorSubscription} contestRules={contestRules} />
       <Workspace
         type={projectType}
         data={{
           editorTitle,
           setEditorTitle,
           editorReady,
+          saveFromShortcut,
           editedSource,
           setEditedSource,
           setSaveProjectError,
@@ -504,11 +559,24 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
       />
       <ActionBar
         data={{
-          currentUserId, project, openSettings, openHelpRequests, openCollab, savingProject, save, editorReady, restartProgram, documentation,
+          currentUserId, project,
+          openSettings: project?.newly_made ? () => setDraftDialog('settings') : openSettings,
+          openCollab: project?.newly_made ? () => setDraftDialog('contributors') : openCollab,
+          openHelpRequests, savingProject, save, editorReady, restartProgram, documentation,
+          saveProjectError, saveProjectStatus,
         }}
       />
-      {saveProjectError && <p className="editor-save-error" role="alert">{saveProjectError}</p>}
-      {saveProjectStatus && <p className="project-save-status" role="status">{saveProjectStatus}</p>}
+      {project?.newly_made && draftDialog && <DraftSettings
+        key={draftDialog}
+        project={project}
+        title={editorTitle}
+        contributorsOnly={draftDialog === 'contributors'}
+        onClose={closeDraftDialog}
+        onApply={settings => {
+          if (settings.title !== undefined) setEditorTitle(settings.title);
+          setProject(current => ({ ...current, ...settings }));
+        }}
+      />}
     </div>
   );
 }

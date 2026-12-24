@@ -73,7 +73,7 @@ export default function CreateContest() {
     const cleanRules = rules.trim()
     const selectedProject = projects.find(project => project.id === selectedProjectId)
 
-    
+
     if (!cleanDescription) {
       setError('Enter a contest description.')
       return

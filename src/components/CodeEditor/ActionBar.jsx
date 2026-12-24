@@ -39,10 +39,17 @@ export default function ActionBar ({ data }) {
 			<CollabButton userId={userId} project={project} openCollab={data.openCollab}/>
 
 			<div className="project-action-right">
-
+				<div className="project-action-buttons">
 				<RestartButton restartProgram={restartProgram}/>
 				<SpinoffButton project={project} editorReady={editorReady} saveProgram={save}/>
 				<SaveButton userId={userId} project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={save}/>
+				</div>
+				{(data.saveProjectError || data.saveProjectStatus) && (
+					<span className={`project-save-feedback${data.saveProjectError ? ' is-error' : ''}`}
+						role={data.saveProjectError ? 'alert' : 'status'}>
+						{data.saveProjectError || data.saveProjectStatus}
+					</span>
+				)}
 
 			</div>
 		</div>

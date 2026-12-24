@@ -6,13 +6,12 @@ import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import Comment from '../../components/Comment';
 import CommentThread from '../../components/CommentThread';
-import FlagButton from '../../components/FlagButton';
 import Guidelines from '../../components/Guidelines';
 import DocumentationSections from '../../components/DocumentationSections';
 import { getDocumentationSection } from '../../lib/documentationSections';
 import { supabase } from '../../lib/supabase';
-import SubscribeButton from '../profile/buttons/SubscribeButton';
 import ContestEntryModal from '../../components/ContestEntryModal';
+import ProjectSectionSkeleton from '../../components/ProjectSectionSkeleton';
 
 /**
  * @returns {?string} The `comment` URL parameter.
@@ -34,23 +33,6 @@ function getFocusedCommentId(){
  */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
-}
-
-// Declared at module level so it keeps its identity between renders of <Project />.
-/**
- * @param {Object} props `isAuthor`, `voted`, `voteCount` and `onVote`.
- * @function VoteUpButton
- * @memberof module:pages/project-editor/ProjectLowerSection~
- */
-function VoteUpButton({ isAuthor, voted, voteCount, onVote }) {
-  const label = isAuthor
-    ? `Votes • ${voteCount}`
-    : `${voted ? 'Voted Up!' : 'Vote Up'} • ${voteCount}`;
-  return (
-    <button className="button-primary" disabled={voted || isAuthor} onClick={onVote}>
-      {label}
-    </button>
-  );
 }
 
 const projectTabs = [
@@ -150,27 +132,6 @@ export default function ProjectLowerSection({
     hasSpinOffData,
     spinOffData,
   }={},
-  // ditto
-  starring: {
-    toggleStar,
-    starSaving,
-    starred,
-    starredSource,
-  }={},
-  // ditto
-  voting: {
-    voted,
-    voteUpProject,
-  }={},
-  // ditto
-  flagging: {
-    setFlagFormIsOpen,
-  }={},
-  subscribing: {
-    subscribed,
-    handleSubscribe,
-    setSubscribedAuthorId,
-  }={},
   contest: {
     contest,
     entries,
@@ -210,42 +171,6 @@ export default function ProjectLowerSection({
 
   return (
   <section className="project-lower-section">
-    {isPublished && (
-      <div className="project-visitor-actions">
-        <button
-          type="button"
-          className="button-secondary project-star-button"
-          onClick={toggleStar}
-          disabled={starSaving || (starred && starredSource === 'legacy')}
-          title={starred && starredSource === 'legacy' ? 'Older favorites are temporarily read-only' : undefined}
-          aria-pressed={starred}
-          aria-label={starred ? 'Remove this program from starred programs' : 'Star this program'}
-        >
-          <svg className="project-star-icon" aria-hidden="true" viewBox="0 0 24 24">
-            <path d="M12 2.8l2.78 5.63 6.22.9-4.5 4.39 1.06 6.2L12 17.02l-5.56 2.9 1.06-6.2L3 9.33l6.22-.9L12 2.8z" />
-          </svg>
-          {starred ? 'Starred' : 'Star'}
-        </button>
-        <VoteUpButton
-          isAuthor={currentUserId === project.author_id}
-          voted={voted}
-          voteCount={project.vote_count ?? 0}
-          onVote={voteUpProject}
-        />
-        <SubscribeButton
-          isOwnProfile={currentUserId === project.author_id}
-          subscribed={subscribed}
-          handleSubscribe={() => handleSubscribe(
-            session,
-            { id: project.author_id },
-            supabase,
-            () => {}, // no subscriber count shown here
-            value => setSubscribedAuthorId(value ? project.author_id : null)
-          )}
-        />
-        <FlagButton onClick={() => setFlagFormIsOpen(true)} />
-      </div>
-    )}
     <div className="project-main-tabs" role="tablist" aria-label="Program information">
       {projectTabs.map(tab => (((tab.id !== "discussion" || isPublished) &&
         (tab.id !== "spin-offs" || !isNew) &&
@@ -328,7 +253,7 @@ export default function ProjectLowerSection({
             </div>
           )}
           {!discussionLoadError && (commentsLoading
-            ? <p className="comments-status">Loading…</p>
+            ? <ProjectSectionSkeleton />
             : threads.length === 0
               ? <p className="comments-status">No comments.</p>
               : <div className="comment-list">
@@ -374,6 +299,7 @@ export default function ProjectLowerSection({
       </section>}
       {projectTab === 'documentation' && (
         <DocumentationSections key={documentationSection ?? getDocumentationSection(project)}
+          showNavigation={false}
           initialSection={documentationSection ?? getDocumentationSection(project)} />
       )}
       {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}
@@ -387,7 +313,7 @@ export default function ProjectLowerSection({
             <h2>All Spin-offs</h2>
             <span>Recent</span>
           </div>
-          {!hasSpinOffData && <p className="state-message">Loading spin-offs…</p>}
+          {!hasSpinOffData && <ProjectSectionSkeleton cards label="Loading spin-offs" />}
           {hasSpinOffData && spinOffData.error && (
             <p className="state-message state-error" role="alert">{spinOffData.error}</p>
           )}
@@ -468,7 +394,7 @@ export default function ProjectLowerSection({
             <h2>All entries</h2>
             <span>{entries?.length ?? 0}</span>
           </div>
-          {!hasEntriesData && <p className="state-message">Loading entries…</p>}
+          {!hasEntriesData && <ProjectSectionSkeleton cards label="Loading entries" />}
           {hasEntriesData && entriesError && <p className="state-message state-error" role="alert">{entriesError}</p>}
           {hasEntriesData && !entriesError && entries.length === 0 && <p className="state-message">No entries yet.</p>}
           {hasEntriesData && !entriesError && entries.length > 0 && (

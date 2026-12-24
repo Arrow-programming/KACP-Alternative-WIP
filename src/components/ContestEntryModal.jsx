@@ -62,7 +62,7 @@ export default function ContestEntryModal({
     event.preventDefault();
     if (submitting || !contest?.id) return;
     const now = Date.now();
-    
+
     // Bunch of error checking
     if (contest.start_date && now < new Date(contest.start_date).getTime()) {
       setActionError('This contest is not open for entries yet.');

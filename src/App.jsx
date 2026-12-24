@@ -98,6 +98,7 @@ function Nav() {
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const [isModerator, setIsModerator] = useState(false);
   const accountMenuRef = useRef(null);
+  const headerRef = useRef(null);
   const notificationBackground = location.pathname === '/notifications'
     ? location.state?.backgroundLocation ??
     { ...location, pathname: '/', search: '', hash: '', state: null }
@@ -110,6 +111,29 @@ function Nav() {
   const unreadCount = unreadStatus.userId === userId ? unreadStatus.count : 0;
   const notificationError = unreadStatus.userId === userId ? unreadStatus.error : '';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const header = headerRef.current;
+    const menu = header?.querySelector('#primary-nav');
+    const toggle = header?.querySelector('.hamburger-menu');
+    const closeOutside = event => {
+      if (!menu?.contains(event.target) && !toggle?.contains(event.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    const closeOnEscape = event => {
+      if (event.key !== 'Escape') return;
+      setMobileMenuOpen(false);
+      toggle?.focus();
+    };
+    document.addEventListener('pointerdown', closeOutside);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOutside);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     let active = true;
@@ -206,7 +230,7 @@ function Nav() {
 
   return (
     <>
-      <header className="site-header">
+      <header className="site-header" ref={headerRef}>
         <Link className="brand" to="/">
           <img className="brand-logo" src={logo} alt="" width="32" height="32" />
           CloverCode
@@ -215,10 +239,10 @@ function Nav() {
           className={`site-nav${mobileMenuOpen ? ' is-open' : ''}`}
           aria-label="Main navigation">
 
-          {isModerator && <NavLink to='/mod-center'>Mod Center</NavLink>}
-          <NavLink to="/docs">Documentation</NavLink>
-          <Link to="/contests">Contests</Link>
           <NavLink to="/" end>Browse Projects</NavLink>
+          <NavLink to="/docs">Documentation</NavLink>
+          <NavLink to="/contests">Contests</NavLink>
+          {isModerator && <NavLink to='/mod-center'>Mod Center</NavLink>}
           {session && (
             <button
               className="nav-create"
@@ -227,6 +251,10 @@ function Nav() {
               aria-expanded={newMenuOpen}
               onClick={() => setNewMenuOpen(true)}
             >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
               New Program
             </button>
           )}
@@ -308,7 +336,7 @@ function Nav() {
             </div>
           </details>
           }
-          {!session && <Link to="/login">Login</Link>}
+          {!session && <Link className="nav-login" to="/login">Login</Link>}
           <DarkModeBtn />
         </nav>
         <HamburgerMenu
@@ -373,8 +401,8 @@ function Nav() {
                   nav('/new/pjs');
                 }}
               >
-                <strong>Clover Processing</strong>
-                <span>ProcessingJS canvas</span>
+                <strong>ProcessingJS</strong>
+                <span>Drawing and animation, like the Khan Academy canvas</span>
               </button>
               <button
                 type="button"
@@ -476,7 +504,7 @@ function AppContent() {
           <Route path="/" element={<Home />} />
           <Route path="/contests" element={<Contests />} />
           <Route path="/contests/new" element={<CreateContest />} />
-          <Route path="/new/html" element={<Editor />} />
+          <Route path="/new/html" element={newProgram(<Editor />)} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/register" element={<AuthPage />} />
           <Route path="/new/js" element={newProgram(<EditorJS key="p5" />)} />

@@ -18,6 +18,13 @@ export function previewLoadingScript(channel) {
   };
   window.__cloverPreviewReady = () => finish();
   window.__cloverPreviewFailed = () => finish('The program could not start. Check the console or restart the preview.');
+  window.addEventListener('keydown', event => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey
+      || !(event.code === 'KeyS' || event.key?.toLowerCase() === 's' || event.key === String.fromCharCode(19))) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) parent.postMessage({ type: 'clover:save-program' }, '*');
+  }, true);
   window.addEventListener('error', event => {
     if (event.message || event.target?.tagName === 'SCRIPT') window.__cloverPreviewFailed();
   }, true);

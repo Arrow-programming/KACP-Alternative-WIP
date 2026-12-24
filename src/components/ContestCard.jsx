@@ -35,7 +35,7 @@ export default function ContestCard({ contest, onSubmitEntry, canSubmit }) {
               )}
             </div>
           </div>
-          
+
         </article>
     )
 }

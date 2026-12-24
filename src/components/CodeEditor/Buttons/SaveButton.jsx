@@ -18,7 +18,7 @@ export default function SaveButton({ userId, project, savingProject, editorReady
   const disabled = savingProject || !editorReady;
 
   return (
-    <button className="button-primary project-save-action" disabled={disabled} onClick={() => saveProgram()}>
+    <button className="button-primary project-save-action" title="Save program (Ctrl+S / ⌘S)" aria-keyshortcuts="Control+s Meta+s" disabled={disabled} onClick={() => saveProgram()}>
       {savingProject ? 'Saving…' : 'Save'}
     </button>
   );

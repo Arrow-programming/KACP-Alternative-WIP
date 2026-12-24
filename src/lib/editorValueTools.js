@@ -74,7 +74,15 @@ export function scrubNumber(original, pixels, multiplier = 1) {
 export function valueToolTarget(state) {
   const selection = state.selection.main;
   if (!selection.empty) return null;
-  let node = syntaxTree(state).resolveInner(selection.head, -1);
+  const tree = syntaxTree(state);
+  let node = tree.resolveInner(selection.head, -1);
+  const right = tree.resolveInner(selection.head, 1);
+  if (right.name === 'Number' && right.from === selection.head) {
+    node = right;
+  } else if (right.parent?.name === 'UnaryExpression' && right.parent.from === selection.head
+    && /^-\s*\d/.test(state.sliceDoc(right.parent.from, right.parent.to))) {
+    node = right.parent.getChild('Number') ?? node;
+  }
   const ancestors = [];
   for (let current = node; current; current = current.parent) ancestors.push(current);
   if (node.name === 'String') {
