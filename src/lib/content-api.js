@@ -74,9 +74,15 @@ export async function withCurrentVoteCounts(projects, { signal } = {}) {
  */
 export async function allUnreadCount(userId, session) {
   const { supabase } = await import('./supabase');
-  return countUnreadNotificationSources(
+  const legacyUnreads = Promise.all([
     supabase.from('project_notifications').select('id', { count: 'exact', head: true })
       .eq('recipient_id', userId).is('read_at', null),
+    
+    supabase.from('mod_notifications').select('id', { count: 'exact', head: true })
+      .eq('recipient_id', userId).is('read_at', null),
+  ])
+  return countUnreadNotificationSources(
+    legacyUnreads,
     contentRequest('/api/v2/me/notifications/unread-count', { session }),
   );
 }

@@ -765,6 +765,8 @@ button {
   z-index: 65;
 
   pointer-events: auto;
+
+  max-width: 40%;
 }
 .popup i, .popup-subtle {
   color: var(--subtle);

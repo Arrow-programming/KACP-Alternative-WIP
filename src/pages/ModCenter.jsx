@@ -202,46 +202,44 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
     );
 };
 
-const UserLookup = ({ id, setOpen }) => {
-    const { session } = useAuth();
-
+const UserLookup = ({ input, setOpen }) => {
     const [userData, setUserData] = useState([]);
     const [messageOpen, setMessageOpen] = useState('');
     const [message, setMessage] = useState('');
-    const [sender, setSender] = useState({});
     const [error, setError] = useState('');
 
+    const lookupMethod = (/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(input?.trim())) ? 'id' : 'username';
     useEffect(() => {
         const fetch = async () => {
             const { data, error: fetchError } = await supabase.from('profiles')
                 .select('*')
-                .in('id', [id, session?.user.id]);
+                .eq(lookupMethod, input?.trim())
+                .maybeSingle();
             if (fetchError){
-                console.error('[MODERATION] User lookup error', error);
+                console.error('[MODERATION] User lookup error', fetchError);
                 setError(fetchError?.message ?? fetchError);
                 return;
             }
-            setUserData(data.find(profile => profile.id === id));
-            setSender(data.find(profile => profile.id === session?.user.id));
+            setUserData(data);
         };
         fetch();
-    }, [id, userData]);
-    const { username, standing, created_at, avatar_url, bio } = userData;
-    const joined_at = new Date(created_at).toLocaleDateString('en-US', {
+    }, [input, lookupMethod]);
+    const joined_at = new Date(userData?.created_at).toLocaleDateString('en-US', {
         month: 'long', day: 'numeric', year: 'numeric'
     });
     const sendModMessage = async () => {
         const { error: sendError } = await supabase.rpc('mod_notify_user', {
             content: message.trim(),
             reportid: null,
-            recipientid: id,
+            recipientid: userData.id,
         });
         if (sendError){
             console.error(error);
             setError(sendError?.message ?? sendError);
             return;
         }
-        console.log('[MODERATION] Successfully sent message to user', id)
+        console.log('[MODERATION] Successfully sent message to user', input)
+        setOpen(false);
     };
     
     return (
@@ -251,15 +249,15 @@ const UserLookup = ({ id, setOpen }) => {
                     <CloseIcon />
                 </button>
                 <div style={{ display: "flex", alignItems: "center", gap: "2rem" }}>
-                    <ProfileAvatar avatarUrl={avatar_url} size='large' />
+                    <ProfileAvatar avatarUrl={userData?.avatar_url} size='large' />
                     <div>
-                        <h1>{username}</h1>
+                        <h1>{userData?.username}</h1>
                         <p>Joined on {joined_at}</p>
                     </div>
                 </div>
-                <p className='popup-subtle'>User ID: <span style={{ fontWeight: 'bold' }}>{id}</span></p>
-                <p className='popup-subtle'>Bio: <i>{bio}</i></p>
-                <div data-standing={standing} className='user-lookup-standing'>Standing: <span style={{ fontWeight: 'bold' }}>{standing?.[0].toUpperCase() + standing?.slice(1)}</span></div>
+                <p className='popup-subtle'>User ID: <span style={{ fontWeight: 'bold' }}>{userData?.id}</span></p>
+                <p className='popup-subtle'>Bio: <i>{userData?.bio}</i></p>
+                <div data-standing={userData?.standing} className='user-lookup-standing'>Standing: <span style={{ fontWeight: 'bold' }}>{userData?.standing?.[0].toUpperCase() + userData?.standing?.slice(1)}</span></div>
 
                 <div className='user-lookup-actions'>
                     <button>Punish</button>
@@ -267,7 +265,7 @@ const UserLookup = ({ id, setOpen }) => {
                 </div>
                 {messageOpen && (
                     <div className='user-lookup-actions' style={{ display: "flex", gap: "1rem", alignItems: "1rem" }}>
-                        <input placeholder={`Send a message as a moderator to ${username}...`} 
+                        <input placeholder={`Send a message as a moderator to ${userData?.username}...`} 
                             style={{ padding: "1rem !important" }}
                             onChange={(e) => setMessage(e.target.value)} />
                         <button onClick={() => sendModMessage()}>Send</button>
@@ -299,6 +297,7 @@ const ModCenter = () => {
     const [loading, setLoading] = useState(true);
     const [lookupUserId, setLookupUserId] = useState('');
     const [userInfoOpen, setUserInfoOpen] = useState(false);
+    const [statusTab, setStatusTab] = useState('unresolved');
 
     const possibleTargets = ['Program', 'User', 'Post'];
     
@@ -371,7 +370,7 @@ const ModCenter = () => {
                 for (let offset = 0; ; offset += 500) {
                     const { data, error } = await supabase.from('reports')
                         .select('*, profiles!reports_reporter_id_fkey(*)')
-                        .eq('status', 'unresolved')
+                        .eq('status', statusTab)
                         .order('created_at', { ascending: false })
                         .range(offset, offset + 499);
                     if (error) throw error;
@@ -429,12 +428,16 @@ const ModCenter = () => {
                     {possibleTargets.map((key, index) => <option key={index}>{key}</option>)}
                 </select>
                 <h2><SearchIcon />User Lookup</h2>
-                <input placeholder='User ID here' onChange={(e) => setLookupUserId(e.target.value)} onKeyDown={(e) => {
+                <input placeholder='User ID or username here' onChange={(e) => setLookupUserId(e.target.value)} onKeyDown={(e) => {
                     if (e.key === 'Enter') setUserInfoOpen(true);
                 }} />
             </nav>
             <section>
                 <h2>{category[0].toUpperCase() + category.slice(1)} Reports</h2>
+                <div className=''>
+                    <p>Unresolved</p>
+                    <p>Resolved</p>
+                </div>
                 {loading && LoadingScreen}
                 {error && <p className="state-error">{error.message ?? error}</p>}
                 <div className='reports-wrapper'>
@@ -518,7 +521,7 @@ const ModCenter = () => {
                             : target
                     ))}
                 />}
-            {userInfoOpen && <UserLookup id={lookupUserId} setOpen={setUserInfoOpen} />}
+            {userInfoOpen && <UserLookup input={lookupUserId} setOpen={setUserInfoOpen} />}
         </main>
     );
 };

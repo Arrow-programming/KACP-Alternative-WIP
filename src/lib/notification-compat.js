@@ -42,7 +42,6 @@ export async function countUnreadNotificationSources(legacyRequest, freshRequest
     throw new Error('Could not count notifications from either storage source.');
   }
   return (legacyError ? 0 : legacyResult.value.count ?? 0)
-    + (freshError ? 0 : freshResult.value.count ?? 0);
 }
 
 /**

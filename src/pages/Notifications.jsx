@@ -351,13 +351,23 @@ export default function Notifications() {
               onClick={async () => {
                 try {
                   const readAt = new Date().toISOString();
-                  await markUnreadNotificationSources(notifications, async () => {
-                    const { error: updateError } = await supabase.from('project_notifications')
+                  const legacyUnreadNotifications = () => Promise.all([
+                    supabase.from('project_notifications')
                       .update({ read_at: readAt })
                       .eq('recipient_id', userId)
                       .neq('notification_type', 'contributor_invite')
-                      .is('read_at', null);
-                    if (updateError) throw new Error(updateError.message);
+                      .is('read_at', null),
+                    supabase.from('mod_notifications')
+                      .update({ read_at: readAt })
+                      .eq('recipient_id', userId)
+                      .is('read_at', null),
+                  ]);
+                  await markUnreadNotificationSources(notifications, async () => {
+                    const markUnread = await legacyUnreadNotifications();
+                    const errors = markUnread.map(res => res.error).filter(Boolean);
+                    if (errors.length > 0) {
+                      errors.forEach(error => console.error(error));
+                    }
                   }, () => contentRequest('/api/v2/me/notifications/mark-read', {
                       method: 'POST', session, body: { excludeInvites: true },
                     }), source => setNotifications(items => items.map(item => item.source === source
@@ -401,6 +411,7 @@ export default function Notifications() {
                           : comment?.category === 'help'
                             ? 'posted a help request on'
                             : 'commented on'
+                            
                 return (
                   <li className={`notification-item${notification.read_at ? '' : ' is-unread'}`} key={notification.id}>
                     <button className="notification-open" onClick={() => void openNotification(notification)}>
