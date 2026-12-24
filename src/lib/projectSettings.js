@@ -37,7 +37,7 @@ export async function saveProjectSettings(client, project, session, settings) {
     ...(settings.tags !== undefined ? { tags: settings.tags } : {}),
   };
   if (!isStored) update.code = storedCodeMetadata(updatedCode);
-
+  
   const { data, error } = await client.from('projects')
     .update(update)
     .eq('id', project.id)

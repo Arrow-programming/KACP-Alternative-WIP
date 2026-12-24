@@ -22,7 +22,6 @@ export default function ActionBar ({ data }) {
 	const project = data.project;
 
 	const openHelpRequests = data.openHelpRequests;
-	const openSettings = data.openSettings;
 	const restartProgram = data.restartProgram;
 	const editorReady = data.editorReady;
 	const save = data.save;
@@ -35,7 +34,13 @@ export default function ActionBar ({ data }) {
 			)}
 
 			<HelpRequestButton userId={userId} project={project} openHelpRequests={openHelpRequests}/>
-			<SettingsButton userId={userId} project={project} openSettings={openSettings}/>
+			<SettingsButton
+				userId={userId}
+				project={project}
+				setProject={data.setProject}
+				projectTab={data.projectTab}
+				setProjectTab={data.setProjectTab}
+			/>
 			<CollabButton userId={userId} project={project} openCollab={data.openCollab}/>
 
 			<div className="project-action-right">

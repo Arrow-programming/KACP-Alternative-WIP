@@ -12,22 +12,14 @@ import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
 import { saveCommentVote } from '../lib/comment-votes';
 import { createComment, removeComment, updateComment, setCommentPin } from '../lib/comment-actions';
-import { deleteProjectCode } from '../lib/project-storage';
 import { loadProject, ProjectNotFoundError } from '../lib/loadProject';
 import NotFound from './NotFound';
 import CloverLoading from '../components/CloverLoading';
-import { saveProjectSettings } from '../lib/projectSettings';
 import { useProfileStatus } from '../App';
 import FlagForm from '../components/FlagForm'
 import ProfileAvatar from '../components/ProfileAvatar';
 import ProjectLowerSection from './project-editor/ProjectLowerSection';
 import '../styles/project-skeleton.css';
-import {
-  getCanvasDimension,
-  isValidCanvasDimension,
-  MIN_CANVAS_DIMENSION,
-  MAX_CANVAS_DIMENSION,
-} from '../lib/canvasDimensions';
 import handleSubscribe from './profile/subscribe';
 
 const discussionTabs = [
@@ -158,15 +150,6 @@ export default function Project() {
   const [pendingVote, setPendingVote] = useState('');
   const [deletingCommentId, setDeletingCommentId] = useState('');
   const [pendingPinId, setPendingPinId] = useState('');
-  const [settingOpen, setSettingOpen] = useState(false);
-  const [settingTitle, setSettingTitle] = useState('');
-  const [settingPublished, setSettingPublished] = useState(false);
-  const [settingTag, setSettingTag] = useState('other');
-  const [settingCanvasWidth, setSettingCanvasWidth] = useState('400');
-  const [settingCanvasHeight, setSettingCanvasHeight] = useState('400');
-  const [settingSaving, setSettingSaving] = useState(false);
-  const [settingDeleting, setSettingDeleting] = useState(false);
-  const [settingError, setSettingError] = useState('');
   const [flagFormIsOpen, setFlagFormIsOpen] = useState(false);
   const [collabOpen, setCollabOpen] = useState(false);
   const [contributorUsername, setContributorUsername] = useState('');
@@ -245,24 +228,6 @@ export default function Project() {
       });
     return () => { active = false; window.clearTimeout(timeout); };
   }, [supplementalReady, projectId, project?.detailsLoading, project?.author_id, project?.project_contributors]);
-
-  useEffect(() => {
-    if (!settingOpen) return;
-
-    /**
-     * Closes settings on Escape unless saving.
-     * @param {KeyboardEvent} event
-     * @function handleEscape
-     * @memberof module:pages/Project~
-     */
-    function handleEscape(event) {
-      if (event.key === 'Escape' && !settingSaving) setSettingOpen(false);
-    }
-
-    window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
-  }, [settingOpen, settingSaving]);
-
 
   useEffect(() => {
     const query = contributorUsername.trim().replace(/^@/, '');
@@ -798,21 +763,6 @@ export default function Project() {
   }
 
   /**
-   * Fills and opens the settings dialog.
-   * @function openSettings
-   * @memberof module:pages/Project~
-   */
-  function openSettings() {
-    setSettingTitle(project.title);
-    setSettingPublished(project.is_published);
-    setSettingTag(project.tags ?? 'other');
-    setSettingCanvasWidth(String(getCanvasDimension(project.canvas_width ?? project.code?.canvasWidth)));
-    setSettingCanvasHeight(String(getCanvasDimension(project.canvas_height ?? project.code?.canvasHeight)));
-    setSettingError('');
-    setSettingOpen(true);
-  }
-
-  /**
    * Opens the contributors dialog for the owner or a contributor.
    * @function openCollab
    * @memberof module:pages/Project~
@@ -974,106 +924,6 @@ export default function Project() {
       }
     }
     setCollabSaving(false);
-  }
-
-  /**
-   * Closes settings unless saving or deleting.
-   * @function closeSettings
-   * @memberof module:pages/Project~
-   */
-  function closeSettings() {
-    if (!settingSaving && !settingDeleting) setSettingOpen(false);
-  }
-
-  /**
-   * Validates and saves project settings. Owner only.
-   * @param {Event} event
-   * @function saveSettings
-   * @memberof module:pages/Project~
-   */
-  async function saveSettings(event) {
-    event.preventDefault();
-
-    if (!session || currentUserId !== project.author_id) {
-      setSettingError('Only the project owner can change these settings.');
-      return;
-    }
-
-    if (!isValidCanvasDimension(settingCanvasWidth) || !isValidCanvasDimension(settingCanvasHeight)) {
-      setSettingError(`Canvas width and height must be whole numbers from ${MIN_CANVAS_DIMENSION} to ${MAX_CANVAS_DIMENSION}px.`);
-      return;
-    }
-
-    if (!settingPublished && projectTab === "discussion") setProjectTab("documentation");
-
-    const title = settingTitle.trim() || project.title;
-    const canvasWidth = Number(settingCanvasWidth);
-    const canvasHeight = Number(settingCanvasHeight);
-    setSettingSaving(true);
-    setSettingError('');
-
-    try {
-      const savedSettings = await saveProjectSettings(supabase, project, session, {
-        title,
-        is_published: settingPublished,
-        canvas_width: canvasWidth,
-        canvas_height: canvasHeight,
-        tags: settingTag,
-      });
-
-      setProject(current => ({
-        ...current,
-        ...savedSettings,
-      }));
-      setSettingOpen(false);
-    } catch (saveError) {
-      setSettingError(saveError instanceof Error ? saveError.message : String(saveError));
-    } finally {
-      setSettingSaving(false);
-    }
-  }
-
-  /**
-   * Deletes the project after confirmation. Owner only.
-   * @function deleteProject
-   * @memberof module:pages/Project~
-   */
-  async function deleteProject() {
-    if (!session || currentUserId !== project.author_id) {
-      setSettingError('Only the project owner can delete this project.');
-      return;
-    }
-    if (!window.confirm(`Delete "${project.title}"? This cannot be undone.`)) return;
-
-    setSettingDeleting(true);
-    setSettingError('');
-
-    try {
-      const { data, error: deleteError } = await supabase.from('projects')
-        .delete()
-        .eq('id', project.id)
-        .eq('author_id', session.user.id)
-        .select('id')
-        .maybeSingle();
-
-      if (deleteError) throw new Error(deleteError.message);
-      if (!data) throw new Error('The project could not be deleted.');
-
-      if (project.code_storage === 'spektor') {
-        try {
-          await deleteProjectCode(project.id, session);
-        } catch (storageError) {
-          console.warn('Project code cleanup failed:', storageError);
-        }
-      }
-
-      setSettingOpen(false);
-      navigate('/');
-    } catch (deleteError) {
-      setSettingError(deleteError instanceof Error ? deleteError.message : String(deleteError));
-    } finally {
-      setSettingDeleting(false);
-    }
   }
 
   const threads = buildThreads(comments);
@@ -1240,160 +1090,14 @@ export default function Project() {
         </div>
       )}
 
-      {settingOpen && (
-        <div
-          className="project-settings-backdrop"
-          role="presentation"
-          onMouseDown={event => {
-            if (event.target === event.currentTarget) closeSettings();
-          }}
-        >
-          <section
-            className="project-settings-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="project-settings-title"
-          >
-            <div className="project-settings-heading">
-              <h2 id="project-settings-title">Project settings</h2>
-              <button
-                className="discrete-btn project-settings-close"
-                type="button"
-                aria-label="Close settings"
-                onClick={closeSettings}
-              >
-                <svg aria-hidden="true" viewBox="0 0 24 24">
-                  <path d="M6 6l12 12M18 6L6 18" />
-                </svg>
-              </button>
-            </div>
-
-            {currentUserId === project.author_id ? (
-              <form className="project-settings-form" onSubmit={saveSettings} noValidate>
-                <label htmlFor="project-settings-name">Project title</label>
-                <input
-                  id="project-settings-name"
-                  type="text"
-                  value={settingTitle}
-                  onChange={event => setSettingTitle(event.target.value)}
-                  disabled={settingSaving}
-                />
-
-                <div className="project-settings-dimensions">
-                  <label htmlFor="project-settings-canvas-width">
-                    Canvas width
-                    <input
-                      id="project-settings-canvas-width"
-                      type="number"
-                      min={MIN_CANVAS_DIMENSION}
-                      max={MAX_CANVAS_DIMENSION}
-                      step="1"
-                      required
-                      value={settingCanvasWidth}
-                      onChange={event => setSettingCanvasWidth(event.target.value)}
-                      disabled={settingSaving}
-                    />
-                  </label>
-                  <label htmlFor="project-settings-canvas-height">
-                    Canvas height
-                    <input
-                      id="project-settings-canvas-height"
-                      type="number"
-                      min={MIN_CANVAS_DIMENSION}
-                      max={MAX_CANVAS_DIMENSION}
-                      step="1"
-                      required
-                      value={settingCanvasHeight}
-                      onChange={event => setSettingCanvasHeight(event.target.value)}
-                      disabled={settingSaving}
-                    />
-                  </label>
-                </div>
-                <p className="project-settings-dimensions-note">
-                  Use values from {MIN_CANVAS_DIMENSION} to {MAX_CANVAS_DIMENSION}px. Sets the JS canvas size or the HTML preview viewport.
-                </p>
-
-                <label className="project-settings-visibility">
-                  <span>
-                    <strong>Published</strong>
-                    <small>Allow other users to view this project.</small>
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={settingPublished}
-                    onChange={event => setSettingPublished(event.target.checked)}
-                  />
-                </label>
-
-                <label className="project-settings-visibility">
-                  <span>
-                    <strong>Project Tags</strong>
-                    <small>Tags help other users find your project.</small>
-                  </span>
-                  <select
-                    name="tag"
-                    id="tag-select"
-                    className="project-tag-select"
-                    value={settingTag}
-                    onChange={event => setSettingTag(event.target.value)}
-                  >
-                    <option value="other">Other</option>
-                    <option value="game">Game</option>
-                    <option value="animation">Animation</option>
-                    <option value="graphic">Graphic</option>
-                    <option value="simulation">Simulation</option>
-                    <option value="mathematics">Mathematics</option>
-                    <option value="demo">Demo</option>
-                  </select>
-                </label>
-
-                {settingError && <p className="project-settings-error" role="alert">{settingError}</p>}
-
-                <div className="project-settings-actions">
-                  <button
-                    className="project-delete-button"
-                    type="button"
-                    onClick={deleteProject}
-                    disabled={settingSaving || settingDeleting}
-                  >
-                    {settingDeleting ? 'Deleting…' : 'Delete project'}
-                  </button>
-                  <button
-                    className="button-secondary"
-                    type="button"
-                    onClick={closeSettings}
-                    disabled={settingSaving || settingDeleting}
-                  >
-                    Cancel
-                  </button>
-                  <button className="button-primary" type="submit" disabled={settingSaving || settingDeleting}>
-                    {settingSaving ? 'Saving…' : 'Save'}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <div className="project-settings-form">
-                <p>Only the project owner can change project settings.</p>
-                <div className="project-settings-actions">
-                  <button className="button-secondary" type="button" onClick={closeSettings}>
-                    Close
-                  </button>
-                </div>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
-
-
-
       <CodeEditor
         onDocumentationSectionChange={setDocumentationSection}
         project={project}
         setProject={setProject}
+        projectTab={projectTab}
+        setProjectTab={setProjectTab}
         currentUserId={currentUserId}
         openHelpRequests={openHelpRequests}
-        openSettings={openSettings}
         openCollab={openCollab}
         headingActions={project.is_published && <ProjectHeaderActions
           isAuthor={currentUserId === authorId} voted={voted} voteCount={project.vote_count ?? 0}
