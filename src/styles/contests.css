@@ -210,3 +210,17 @@
   padding-top: 12px;
   border-top: 1px solid var(--border);
 }
+
+.contest-program-rules-text {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+
+.contest-remove-entry {
+  width: 100%;
+  margin-top: 10px;
+}
+

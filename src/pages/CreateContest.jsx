@@ -6,7 +6,6 @@ import { supabase } from '../lib/supabase'
 export default function CreateContest() {
   const navigate = useNavigate()
   const { session } = useAuth()
-  const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
@@ -49,15 +48,11 @@ export default function CreateContest() {
   async function handleSubmit(event) {
     event.preventDefault()
     if (submitting) return
-    const cleanTitle = title.trim()
     const cleanDescription = description.trim()
     const cleanRules = rules.trim()
     const selectedProject = projects.find(project => project.id === selectedProjectId)
 
-    if (!cleanTitle) {
-      setError('Enter a contest title.')
-      return
-    }
+    
     if (!cleanDescription) {
       setError('Enter a contest description.')
       return
@@ -111,17 +106,6 @@ export default function CreateContest() {
 
           <form className="program-search-panel contest-create-form" onSubmit={handleSubmit}>
             <div className="advanced-filter-grid">
-              <label className="program-filter-field contest-title-field">
-                <span>Title</span>
-                <input
-                  className="range-element"
-                  type="text"
-                  value={title}
-                  onChange={event => setTitle(event.target.value)}
-                  placeholder="Contest title"
-                  maxLength={100}
-                />
-              </label>
               <label className="program-filter-field contest-date-field">
                 <span>Start date</span>
                 <input

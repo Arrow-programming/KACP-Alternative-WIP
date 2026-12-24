@@ -142,6 +142,9 @@ export default function Project() {
   const [documentationSection, setDocumentationSection] = useState();
   const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' });
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
+  const [contestData, setContestData] = useState({ key: '', contest: null, error: '' });
+  const [contestEntryData, setContestEntryData] = useState({ key: '', entries: [], error: '' });
+  const [contestEntryRevision, setContestEntryRevision] = useState(0);
   const [commentSort, setCommentSort] = useState('recent');
   const [commentText, setCommentText] = useState('');
   const [replyText, setReplyText] = useState('');
@@ -330,6 +333,68 @@ export default function Project() {
 
     return () => { active = false; };
   }, [projectId, projectTab]);
+
+  useEffect(() => {
+    if (!projectId) return;
+    let active = true;
+    setContestData({ key: projectId, contest: null, error: '' });
+
+    supabase
+      .from('contests')
+      .select('id,rules,status,description,project_id,created_at')
+      .eq('project_id', projectId)
+      .maybeSingle()
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        setContestData({
+          key: projectId,
+          contest: queryError ? null : data,
+          error: queryError?.message ?? '',
+        });
+      })
+      .catch(queryError => {
+        if (!active) return;
+        setContestData({
+          key: projectId,
+          contest: null,
+          error: queryError instanceof Error ? queryError.message : String(queryError),
+        });
+      });
+
+    return () => { active = false; };
+  }, [projectId]);
+
+  useEffect(() => {
+    const contest = contestData.key === projectId ? contestData.contest : null;
+    if (!contest?.id) {
+      setContestEntryData({ key: projectId ?? '', entries: [], error: '' });
+      return;
+    }
+
+    let active = true;
+    supabase
+      .from('contest_entries')
+      .select('id,contest_id,project_id,projects(id,title,author_id,thumbnail:code->>thumbnail,profiles(username))')
+      .eq('contest_id', contest.id)
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        setContestEntryData({
+          key: contest.id,
+          entries: queryError ? [] : data ?? [],
+          error: queryError?.message ?? '',
+        });
+      })
+      .catch(queryError => {
+        if (!active) return;
+        setContestEntryData({
+          key: contest.id,
+          entries: [],
+          error: queryError instanceof Error ? queryError.message : String(queryError),
+        });
+      });
+
+    return () => { active = false; };
+  }, [projectId, contestData, contestEntryRevision]);
 
   useEffect(() => {
     if (!projectId || !canDiscuss) return;
@@ -1277,6 +1342,8 @@ export default function Project() {
         </div>
       )}
 
+      
+
       <CodeEditor
         onDocumentationSectionChange={setDocumentationSection}
         project={project}
@@ -1285,6 +1352,7 @@ export default function Project() {
         openHelpRequests={openHelpRequests}
         openSettings={openSettings}
         openCollab={openCollab}
+        contestRules={contestData.key === projectId ? contestData.contest?.rules : null}
       />
 
       <ProjectLowerSection
@@ -1340,6 +1408,13 @@ export default function Project() {
           userInfoCache,
         }}
         spinOffs={{ hasSpinOffData, spinOffData }}
+        contest={{
+          contest: contestData.key === projectId ? contestData.contest : null,
+          entries: contestEntryData.key === contestData.contest?.id ? contestEntryData.entries : [],
+          hasEntriesData: contestEntryData.key === contestData.contest?.id,
+          entriesError: contestEntryData.key === contestData.contest?.id ? contestEntryData.error : '',
+          refreshEntries: () => setContestEntryRevision(value => value + 1),
+        }}
       />
       {flagFormIsOpen && <FlagForm target={{ ...project }} targetType='program' setFlagFormIsOpen={setFlagFormIsOpen} />}
     </main>
