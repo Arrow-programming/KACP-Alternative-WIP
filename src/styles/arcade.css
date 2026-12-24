@@ -43,7 +43,25 @@
   padding: 16px;
   text-align: center;
 }
-.arcade-overlay .arcade-play {
+.arcade-play:disabled { opacity: .7; cursor: wait; }
+.arcade-controls kbd { padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink); }
+.arcade-note { margin: 0; padding: 0 20px 20px; }
+.arcade-table { width: 100%; border-collapse: collapse; }
+.arcade-table th, .arcade-table td { padding: 12px 20px; border-top: 1px solid var(--border); text-align: left; }
+.arcade-table th:last-child, .arcade-table td:last-child { text-align: right; }
+.arcade-controls kbd { margin-right: 4px; }
+.arcade-games {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
+  gap: 16px;
+  margin: 24px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.arcade-game { display: flex; flex-direction: column; align-items: flex-start; margin: 0; padding: 20px; }
+.arcade-game h2 { margin: 0; }
+.arcade-author { color: var(--muted); }
+.arcade-play {
   padding: 12px 32px;
   border: 0;
   border-radius: var(--radius);
@@ -54,9 +72,4 @@
   text-decoration: none;
   cursor: pointer;
 }
-.arcade-overlay .arcade-play:disabled { opacity: .7; cursor: wait; }
-.arcade-controls kbd { padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--ink); }
-.arcade-note { margin: 0; padding: 0 20px 20px; }
-.arcade-table { width: 100%; border-collapse: collapse; }
-.arcade-table th, .arcade-table td { padding: 12px 20px; border-top: 1px solid var(--border); text-align: left; }
-.arcade-table th:last-child, .arcade-table td:last-child { text-align: right; }
+.arcade-game .arcade-play { margin-top: auto; }

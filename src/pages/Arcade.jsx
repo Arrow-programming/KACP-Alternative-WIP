@@ -1,147 +1,77 @@
 /**
- * Arcade (beta): Twisty Road and its leaderboard. The game runs on the Arcade server.
+ * Arcade (beta) lobby: the list of games and your high scores.
  * @module pages/Arcade
  */
-import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../lib/AuthContext';
-import { supabase } from '../lib/supabase';
-import { getScores, startRun } from '../arcade/twisty/twisty';
-
-// Set VITE_ARCADE_URL to move to another Arcade server.
-const server = import.meta.env.VITE_ARCADE_URL || 'https://spektor.taild05e52.ts.net:8443';
+import { games } from '../arcade/games';
+import { rankOf } from '../arcade/standing';
+import { useScores } from '../arcade/useScores';
 
 /**
- * The game card and leaderboard for one account.
- * @param {Object} props `userId` (undefined for guests) and `loading`.
- * @function TwistyRoad
+ * Your best score and rank in one game.
+ * @param {Object} props `game`, `userId` and `loading`.
+ * @function ScoreRow
  * @memberof module:pages/Arcade~
  */
-function TwistyRoad({ userId, loading }) {
-  const canvasRef = useRef(null);
-  const runRef = useRef(null);
-  const [status, setStatus] = useState('idle');
-  const [hud, setHud] = useState({ score: 0, coins: 0 });
-  const [result, setResult] = useState(null);
-  const [error, setError] = useState('');
-  const [board, setBoard] = useState(null);
-  const [boardError, setBoardError] = useState('');
-  const [revision, setRevision] = useState(0);
-
-  useEffect(() => () => runRef.current?.stop(), []);
-
-  useEffect(() => {
-    if (loading) return undefined;
-    const controller = new AbortController();
-    getScores({ supabase, userId, server, signal: controller.signal })
-      .then(async ({ rows, best }) => {
-        const { data } = rows.length
-          ? await supabase.from('profiles').select('id,username').in('id', rows.map(row => row.user_id))
-          : { data: [] };
-        if (controller.signal.aborted) return;
-        const names = new Map((data ?? []).map(profile => [profile.id, profile.username]));
-        setBoard({ best, rows: rows.map(row => ({ ...row, name: names.get(row.user_id) || 'Player' })) });
-        setBoardError('');
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setBoardError('The leaderboard is unavailable right now.');
-      });
-    return () => controller.abort();
-  }, [loading, userId, revision]);
-
-  /** Ends the current run and reloads the scores. */
-  function finish() {
-    runRef.current = null;
-    setStatus('idle');
-    setRevision(value => value + 1);
-  }
-
-  /** Starts a new run. */
-  function play() {
-    if (runRef.current) return;
-    setStatus('connecting');
-    setHud({ score: 0, coins: 0 });
-    setResult(null);
-    setError('');
-    runRef.current = startRun({
-      canvas: canvasRef.current,
-      supabase,
-      userId,
-      server,
-      onReady: () => setStatus('playing'),
-      onHud: setHud,
-      onEnd: message => { setResult(message); finish(); },
-      onError: message => { setError(message); finish(); },
-    });
-  }
+function ScoreRow({ game, userId, loading }) {
+  const { board, failed } = useScores(game, userId, loading);
+  const rank = board && rankOf(board.rows, userId);
 
   return (
-    <main className="arcade">
-      <h1>Arcade <span className="beta-tag">Beta</span></h1>
-
-      <section className="arcade-card" aria-labelledby="twisty-title">
-        <div className="arcade-card-title">
-          <h2 id="twisty-title">Twisty Road</h2>
-          <span>by Isaac Emerald</span>
-        </div>
-        <div className="arcade-stage">
-          <canvas ref={canvasRef} width="1000" height="600" aria-label="Twisty Road" />
-          {status === 'playing' && (
-            <p className="arcade-hud">Score {hud.score} · Coins {hud.coins}</p>
-          )}
-          {status !== 'playing' && (
-            <div className="arcade-overlay" role="status">
-              {result && <strong>Score: {result.score}</strong>}
-              {result?.saved === false && <span>This score could not be saved.</span>}
-              {error && <span>{error}</span>}
-              {loading || userId
-                ? <button type="button" className="arcade-play" onClick={play} disabled={loading || status === 'connecting'}>
-                  {status === 'connecting' ? 'Connecting…' : result || error ? 'Play again' : 'Play'}
-                </button>
-                : <Link className="arcade-play" to="/login">Log in to play</Link>}
-            </div>
-          )}
-        </div>
-        <div className="arcade-controls">
-          <span><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> to steer</span>
-          <span>Single player</span>
-        </div>
-      </section>
-
-      <section className="arcade-card" aria-labelledby="arcade-board-title">
-        <div className="arcade-card-title">
-          <h2 id="arcade-board-title">Leaderboard</h2>
-          {board?.best != null && <span>Your best: {board.best}</span>}
-        </div>
-        {boardError && <p className="arcade-note">{boardError}</p>}
-        {!boardError && !board && <p className="arcade-note">Loading scores…</p>}
-        {!boardError && board?.rows.length === 0 && <p className="arcade-note">No scores yet.</p>}
-        {!boardError && board?.rows.length > 0 && (
-          <table className="arcade-table">
-            <thead><tr><th>Rank</th><th>Player</th><th>Best score</th></tr></thead>
-            <tbody>
-              {board.rows.map((row, index) => (
-                <tr key={row.user_id}>
-                  <td>{index + 1}</td>
-                  <td><Link to={`/profile/${row.user_id}`}>{row.name}</Link></td>
-                  <td>{row.score}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-    </main>
+    <tr>
+      <th scope="row"><Link to={`/arcade/${game.id}`}>{game.title}</Link></th>
+      {failed && <td colSpan="2">Scores unavailable</td>}
+      {!failed && !board && <td colSpan="2">Loading…</td>}
+      {board && <>
+        <td>{board.best ?? 'Not played yet'}</td>
+        <td>{rank ? `#${rank}` : '—'}</td>
+      </>}
+    </tr>
   );
 }
 
 /**
- * The Arcade page. Changing account remounts the game, so a run never carries over.
+ * The lobby.
  * @function Arcade
  * @memberof module:pages/Arcade~
  */
 export default function Arcade() {
   const { session, loading } = useAuth();
   const userId = session && !session.user.is_anonymous ? session.user.id : undefined;
-  return <TwistyRoad key={userId ?? 'guest'} userId={userId} loading={loading} />;
+
+  return (
+    <main className="arcade">
+      <h1>Arcade <span className="beta-tag">Beta</span></h1>
+
+      <ul className="arcade-games">
+        {games.map(game => (
+          <li key={game.id} className="arcade-card arcade-game">
+            <h2>{game.title}</h2>
+            <span className="arcade-author">by {game.author}</span>
+            <p>{game.description}</p>
+            <Link className="arcade-play" to={`/arcade/${game.id}`} aria-label={`Play ${game.title}`}>Play</Link>
+          </li>
+        ))}
+      </ul>
+
+      <section className="arcade-card" aria-labelledby="arcade-scores-title">
+        <div className="arcade-card-title">
+          <h2 id="arcade-scores-title">Your high scores</h2>
+        </div>
+        {!loading && !userId
+          ? <p className="arcade-note"><Link to="/login">Log in</Link> to see your high scores.</p>
+          : (
+            <table className="arcade-table">
+              <thead><tr><th scope="col">Game</th><th scope="col">Best score</th><th scope="col">Rank</th></tr></thead>
+              <tbody>
+                {games.map(game => (
+                  <ScoreRow key={`${game.id}:${userId}`} game={game} userId={userId} loading={loading} />
+                ))}
+              </tbody>
+            </table>
+          )}
+      </section>
+    </main>
+  );
 }

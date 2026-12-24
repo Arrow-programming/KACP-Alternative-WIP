@@ -28,6 +28,7 @@ import HamburgerMenu from './components/HamburgerMenu';
 import Contests from './pages/Contests';
 import CreateContest from './pages/CreateContest';
 import Arcade from './pages/Arcade';
+import ArcadeGame from './pages/ArcadeGame';
 import logo from './assets/logo.png';
 
 /**
@@ -506,6 +507,7 @@ function AppContent() {
           <Route path="/" element={<Home />} />
           <Route path="/contests" element={<Contests />} />
           <Route path="/arcade" element={<Arcade />} />
+          <Route path="/arcade/:gameId" element={<ArcadeGame />} />
           <Route path="/contests/new" element={<CreateContest />} />
           <Route path="/new/html" element={newProgram(<Editor />)} />
           <Route path="/login" element={<AuthPage />} />
