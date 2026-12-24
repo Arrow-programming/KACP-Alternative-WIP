@@ -1,0 +1,71 @@
+import blueNoiseUrl from '../assets/shader_assets/blue_noise_RGBA.png?url';
+import cubemapUrl from '../assets/shader_assets/cubemap.png?url';
+import organicUrl from '../assets/shader_assets/organic.png?url';
+import textUrl from '../assets/shader_assets/text.png?url';
+import whiteNoiseUrl from '../assets/shader_assets/white_noise_RGBA.png?url';
+
+export const SHADER_ASSETS = [
+    { channel: 'asset_blue_noise_rgba', name: 'Blue noise', filename: 'blue_noise_RGBA.png', url: blueNoiseUrl },
+    { channel: 'asset_cubemap', name: 'Cubemap texture', filename: 'cubemap.png', url: cubemapUrl },
+    { channel: 'asset_organic', name: 'Organic texture', filename: 'organic.png', url: organicUrl },
+    { channel: 'asset_text', name: 'Text texture', filename: 'text.png', url: textUrl },
+    { channel: 'asset_white_noise_rgba', name: 'White noise', filename: 'white_noise_RGBA.png', url: whiteNoiseUrl },
+];
+export const DEFAULT_SHADER_BUFFER_OPTIONS = {
+    filter: 'linear',
+    mipmap: false,
+    wrap: 'clamp',
+};
+
+
+const indexHtml = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; background: #080b14; }
+  </style>
+</head>
+<body>
+
+</body>
+</html>`;
+
+export function getShaderIndexHtml(shaderFiles, shaderAssets, shaderRuntimeUrl, bufferOptions = {}) {
+    const safeJson = value => JSON.stringify(value).replace(/</g, '\\u003c');
+    const safeUrl = shaderRuntimeUrl.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+    return indexHtml
+        .replace('/*SHADER_PASS_FILES*/', safeJson(shaderFiles))
+        .replace('/*SHADER_ASSETS*/', safeJson(shaderAssets))
+        .replace('/*SHADER_BUFFER_OPTIONS*/', safeJson(bufferOptions))
+        .replace('/*SHADER_RUNTIME_URL*/', safeUrl);
+}
+
+export function getShaderRuntimeUrl(origin, baseUrl) {
+    return `${origin}${baseUrl}`.replace(/\/$/, '') + '/shader-runtime.js';
+}
+
+export function getShaderProjectFiles(files, shaderFiles, shaderRuntimeUrl, bufferOptions = {}) {
+    const shaderAssetUrls = Object.fromEntries(
+        SHADER_ASSETS.map(asset => [asset.channel, asset.url]),
+    );
+    const indexContent = getShaderIndexHtml(shaderFiles, shaderAssetUrls, shaderRuntimeUrl, bufferOptions);
+    let hasIndex = false;
+    const projectFiles = files.map(file => {
+        if (file.name.toLowerCase() !== 'index.html') return file;
+        hasIndex = true;
+        return { ...file, content: indexContent };
+    });
+    if (!hasIndex) projectFiles.push({ name: 'index.html', content: indexContent });
+    return projectFiles;
+}
+
+export const DEFAULT_PYTHON_FILES = [
+    { name: 'index.html', content: indexHtml },
+    {
+        name: 'main.py',
+        content: `print("Hello World")
+`,
+    },
+];

@@ -49,6 +49,7 @@ const MIME_BY_EXT = {
   md: 'text/markdown',
   csv: 'text/csv',
   txt: 'text/plain',
+  py: 'text/x-python',
 };
 
 const LABEL_BY_EXT = {
@@ -70,7 +71,7 @@ const LABEL_BY_EXT = {
 const INVALID_CHARS_RE = /[<>:"|?*]/;
 
 function hasControlChars(text) {
-  for (let i = 0; i < text.length; i += 1) {
+  for (let i = 0; i < text.length; i++) {
     if (text.charCodeAt(i) < 32) return true;
   }
   return false;
@@ -95,6 +96,11 @@ export function isCssFile(name) {
 export function isJsFile(name) {
   const ext = getFileExtension(name);
   return ext === 'js' || ext === 'mjs' || ext === 'cjs';
+}
+
+export function isPyFile(name) {
+  const ext = getFileExtension(name);
+  return ext === 'py';
 }
 
 export function getMimeType(name) {

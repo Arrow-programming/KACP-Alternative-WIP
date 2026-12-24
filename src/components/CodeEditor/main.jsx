@@ -94,8 +94,9 @@ function draw() {
 
 function getProjectType(project) {
   if (project?.type === 'shader' || project?.code?.kind === 'shader') return 'shader';
+  if (project?.type) return project.type;
   if (isPjsCode(project?.code)) return 'js';
-  return 'html';
+  return 'html'; //if all else fails, it's HTML
 }
 
 export default function CodeEditor({ project, setProject, currentUserId, openHelpRequests, openSettings, openCollab }) {
