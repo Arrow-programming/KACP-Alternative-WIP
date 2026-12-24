@@ -6,6 +6,7 @@ import { programImageSources } from './programImages.js';
 import { programSoundSources } from './programSounds.js';
 import { programMusicSources } from './programMusic.js';
 import { compilePjs } from './compilePjs.js';
+import { liveValuesScript } from './livePreviewValues.js';
 
 /**
  * Reads `///type:value` lines from the comment block at the top of a program.
@@ -110,7 +111,8 @@ function escapeHtml(text) {
  * @param {string} baseCode The base code.
  * @returns {string}
 */
-export default function buildJs(width, height, title, baseCode) {
+export default function buildJs(width, height, title, baseCode, livePlan = null) {
+    if (livePlan) baseCode = livePlan.source;
     const baseURL = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, '');
     const { directives } = parseDirectives(baseCode);
 
@@ -230,6 +232,7 @@ export default function buildJs(width, height, title, baseCode) {
     </head>
     <body>
         <!-- load graphics library -->
+        ${liveValuesScript(livePlan)}
         ${imports}
         
         <script>

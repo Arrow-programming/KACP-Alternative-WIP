@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
-import { signIn, useAuth } from '../lib/AuthContext';
+import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
@@ -422,17 +422,12 @@ export default function Project() {
   }, [authorId, currentUserId, session]);
 
   /**
-   * Starts GitHub sign-in.
+   * Opens the login page.
    * @function startDiscussionSignIn
    * @memberof module:pages/Project~
    */
-  async function startDiscussionSignIn() {
-    try {
-      const { error: signInError } = await signIn('github');
-      if (signInError) setDiscussionActionError(signInError.message);
-    } catch (signInError) {
-      setDiscussionActionError(signInError instanceof Error ? signInError.message : String(signInError));
-    }
+  function startDiscussionSignIn() {
+    navigate('/login');
   }
 
   /**

@@ -3,7 +3,7 @@
  * @module components/Nav
  */
 import { useState, useEffect } from 'react'
-import { useAuth, signIn, signOut } from '../lib/AuthContext'
+import { useAuth, signOut } from '../lib/AuthContext'
 import { Link, useLocation } from 'react-router-dom'
 import { allUnreadCount } from '../lib/content-api'
 import ProfileAvatar from './ProfileAvatar'
@@ -119,8 +119,7 @@ export default function Nav() {
               </div>
             </details>
           : <>
-            <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
-            <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
+            <Link className="nav-auth" to="/login">Log in</Link>
           </>}
         <DarkModeBtn></DarkModeBtn>  
       </nav>

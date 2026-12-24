@@ -369,8 +369,8 @@ function Nav() {
                   nav('/new/pjs');
                 }}
               >
-                <strong>Clover Processing</strong>
-                <span>ProcessingJS canvas</span>
+                <strong>ProcessingJS</strong>
+                <span>Drawing and animation, like the Khan Academy canvas</span>
               </button>
               <button
                 type="button"

@@ -4,6 +4,7 @@
  */
 import { deleteProjectCode, putProjectCode, storedCodeMetadata } from '../../lib/project-storage';
 import { getCanvasDimension } from '../../lib/canvasDimensions';
+import { contentId, contentRequest } from '../../lib/content-api';
 /**
  * Captures a thumbnail, uploads the code and updates Supabase. Creates a new project for a
  * spin-off or a first save. Errors are reported through the setters, not thrown.
@@ -94,7 +95,7 @@ export default async function saveProgram(data) {
     const codeMetadata = storedCodeMetadata(code);
 
     /**
-     * Uploads the code, then inserts an unpublished project row. Removes the upload if the insert fails.
+     * Uploads code and creates the project with draft settings. Removes the upload if the insert fails.
      * @param {Object} fields Extra columns, such as `title`.
      * @returns {Promise<void>}
      * @function createProject
@@ -105,13 +106,33 @@ export default async function saveProgram(data) {
       await putProjectCode(id, code, session);
       const { data: created, error: insertError } = await supabase.from('projects')
         .insert({ ...fields, id, author_id: session.user.id,
-          code: codeMetadata, is_published: false })
+          code: codeMetadata,
+          ...(project.newly_made && !shouldSaveAsSpinOff && project.tags !== undefined ? { tags: project.tags } : {}),
+          is_published: project.newly_made && !shouldSaveAsSpinOff ? Boolean(project.is_published) : false })
         .select('id')
         .single();
       if (insertError || !created) {
         try { await deleteProjectCode(id, session); }
         catch (cleanupError) { console.warn('Project code cleanup failed:', cleanupError); }
         throw new Error(insertError?.message || 'Could not create the project.');
+      }
+      if (project.newly_made && !shouldSaveAsSpinOff) {
+        const failed = [];
+        const recipients = new Map((project.pendingContributors ?? []).map(profile => [profile.id, profile]));
+        for (const profile of recipients.values()) {
+          if (profile.id === session.user.id) continue;
+          try {
+            await contentRequest(`/api/v2/projects/${contentId(created.id)}/invitations`, {
+              method: 'POST', session, body: { recipientId: profile.id },
+            });
+          } catch (inviteError) {
+            console.warn('Contributor invitation failed:', inviteError);
+            failed.push(`@${profile.username}`);
+          }
+        }
+        if (failed.length) {
+          window.alert(`Your program was saved, but invitations could not be sent to ${failed.join(', ')}. Please invite them again from Manage contributors.`);
+        }
       }
       navigate(`/project/${created.id}`);
     }

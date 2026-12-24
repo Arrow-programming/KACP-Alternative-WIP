@@ -3,7 +3,7 @@
  * @module components/CodeEditor/Workspace
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import CodeMirror from '@uiw/react-codemirror';
+import CodeMirror from './SourceEditor';
 import SandboxPreview from '../SandboxPreview';
 import ConsolePanel from './ConsolePanel';
 import { css as cssLang } from '@codemirror/lang-css';
@@ -16,11 +16,10 @@ import useEditorTheme from '../../lib/useEditorTheme';
 import { editorValueTools } from '../../lib/editorValueToolsExtension';
 import { editorSearch } from '../../lib/editorSearch';
 import { editorControlIcon } from '../../lib/editorControlIcon';
-import { editorFoldPersistence } from '../../lib/editorFoldPersistence';
 import { editorCommentFolding } from '../../lib/editorCommentFolding';
 import { foldAll, foldGutter } from '@codemirror/language';
 import { Prec } from '@codemirror/state';
-import { keymap } from '@codemirror/view';
+import { EditorView, keymap } from '@codemirror/view';
 import { getSearchQuery, openSearchPanel, searchPanelOpen, setSearchQuery } from '@codemirror/search';
 
 const editorBasicSetup = { foldGutter: false };
@@ -112,6 +111,17 @@ export default function Workspace({ type, data }) {
   const consoleRef = useRef(null);
   const codeRef = useRef(null);
   const finderRef = useRef({ open: false, query: null });
+  useEffect(() => {
+    try {
+      // remove legacy fold settings without touching other saved data
+      for (let index = localStorage.length - 1; index >= 0; index--) {
+        const key = localStorage.key(index);
+        if (key?.startsWith('clover:editor-folds:')) localStorage.removeItem(key);
+      }
+    } catch {
+      // storage may be disabled
+    }
+  }, []);
   const handleConsole = useCallback((entries, reset) => consoleRef.current?.push(entries, reset), []);
   const isJsMode = type === 'js';
   const hiddenFileNames = new Set((data.hiddenFileNames ?? []).map(name => name.toLowerCase()));
@@ -269,9 +279,9 @@ export default function Workspace({ type, data }) {
   const editorExtensions = useMemo(
     () => [
       ...getExtensionsForFile(activeName, isJsMode), editorValueTools, editorSearch,
-      editorFoldGutter, editorFoldKeymap, editorCommentFolding, editorFoldPersistence(projectId, editorKey),
+      editorFoldGutter, editorFoldKeymap, editorCommentFolding, EditorView.lineWrapping,
     ],
-    [activeName, isJsMode, projectId, editorKey],
+    [activeName, isJsMode],
   );
 
   const hasConsole = type !== 'shader';

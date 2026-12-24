@@ -8,6 +8,11 @@ import ProcessingDocumentation from './ProcessingDocumentation';
 import { documentationSections, readDocumentationSection, rememberDocumentationSection } from '../lib/documentationSections';
 import '../styles/documentation.css';
 
+// each library owns its reference and example rendering
+const sectionComponents = {
+  processingjs: ProcessingDocumentation,
+};
+
 /**
  * Tabs are links on the docs pages and buttons when embedded in an editor.
  * @param {Object} props `initialSection`, `sectionId` and `entryId`.
@@ -18,6 +23,7 @@ export default function DocumentationSections({ initialSection, sectionId, entry
   const [selected, setSelected] = useState(() => initialSection ?? readDocumentationSection());
   const current = sectionId ?? selected;
   const section = documentationSections.find(item => item.id === current);
+  const SectionDocumentation = sectionComponents[current];
   useEffect(() => {
     if (sectionId) rememberDocumentationSection(sectionId);
   }, [sectionId]);
@@ -25,7 +31,7 @@ export default function DocumentationSections({ initialSection, sectionId, entry
     <h1>Documentation section not found</h1><Link to="/docs">Browse documentation</Link>
   </section>;
 
-  if (entryId && section.available) return <ProcessingDocumentation entryId={entryId} />;
+  if (entryId && SectionDocumentation) return <SectionDocumentation entryId={entryId} />;
 
   return <div className="documentation-sections">
     <h2>Documentation</h2>
@@ -42,7 +48,7 @@ export default function DocumentationSections({ initialSection, sectionId, entry
           }}>{item.label}</button>
       ))}
     </nav>
-    {section.available ? <ProcessingDocumentation entryId={entryId} /> : (
+    {SectionDocumentation ? <SectionDocumentation entryId={entryId} /> : (
       <section className="processing-docs" aria-label={`${section.label} documentation`}>
         <h2>{section.label}</h2>
         <p className="docs-callout">In development</p>

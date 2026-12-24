@@ -1111,6 +1111,33 @@
   box-shadow: 0 16px 48px rgba(22, 28, 38, 0.22);
 }
 
+.draft-settings-modal {
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
+.draft-settings-modal select {
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.draft-contributor-list {
+  padding: 0;
+  list-style: none;
+}
+
+.draft-contributor-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
 .project-settings-heading {
   display: flex;
   align-items: center;

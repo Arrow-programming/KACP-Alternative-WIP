@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import ProfileAvatar from '../components/ProfileAvatar';
-import { useAuth, signIn } from '../lib/AuthContext';
+import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentPages, contentRequest } from '../lib/content-api';
 import { loadNotificationSources, markUnreadNotificationSources } from '../lib/notification-compat';
@@ -295,7 +295,7 @@ export default function Notifications() {
             <span />
           </header>
           <p>Sign in to view your notifications.</p>
-          <button className="button-primary" onClick={() => signIn('github')}>Sign in</button>
+          <button className="button-primary" onClick={() => navigate('/login')}>Log in</button>
         </section>
       </main>
     );
