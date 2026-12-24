@@ -184,6 +184,7 @@ export default function buildJs(width, height, title, baseCode) {
                 const println = (...args) => console.log(...args);
                 const canvas = data.canvas;
                 const ctx = canvas.getContext("2d");
+                const width = ${width}, height = ${height};
 
                 ${baseCode}
             };
@@ -272,6 +273,8 @@ export default function buildJs(width, height, title, baseCode) {
     </body>
 </html>
     `;
+
+    console.log(wrapped)
 
     return wrapped;
 }
