@@ -60,9 +60,6 @@ export default function CommentThread({
   currentUserId,
   pendingVoteId,
   deletingCommentId,
-  editingCommentId,
-  editingCommentText,
-  submittingEdit,
   pendingPinId,
   canPin,
   replyToId,
@@ -76,7 +73,6 @@ export default function CommentThread({
   onVote,
   onDelete,
   onEdit,
-  onEditTextChange,
   onEditSubmit,
   onEditCancel,
   onTogglePin,
@@ -119,11 +115,7 @@ export default function CommentThread({
           onEdit,
           showEdit: comment.author_id === currentUserId,
           onEditSubmit,
-          onEditTextChange,
-          onEditCancel,
-          submittingEdit,
-          editingCommentId,
-          editingCommentText
+          onEditCancel
         }}
         delete={{
           onDelete,
@@ -162,9 +154,6 @@ export default function CommentThread({
               currentUserId={currentUserId}
               pendingVoteId={pendingVoteId}
               deletingCommentId={deletingCommentId}
-              editingCommentId={editingCommentId}
-              editingCommentText={editingCommentText}
-              submittingEdit={submittingEdit}
               pendingPinId={pendingPinId}
               canPin={canPin}
               replyToId={replyToId}
@@ -177,10 +166,7 @@ export default function CommentThread({
               onReplyCancel={onReplyCancel}
               onVote={onVote}
               onDelete={onDelete}
-              onEdit={onEdit}
-              onEditTextChange={onEditTextChange}
               onEditSubmit={onEditSubmit}
-              onEditCancel={onEditCancel}
               onTogglePin={onTogglePin}
               userInfoCache={userInfoCache}
               focusId={focusId}

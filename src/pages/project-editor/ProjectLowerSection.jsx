@@ -115,13 +115,7 @@ export default function ProjectLowerSection({
     voteOnComment,
     deletingCommentId,
     deleteComment,
-    editingCommentId,
-    editingCommentText,
-    setEditingCommentText,
-    submittingEdit,
     submitCommentEdit,
-    editComment,
-    cancelCommentEdit,
     pendingPinId,
     canPinComments,
     toggleCommentPin,
@@ -266,9 +260,6 @@ export default function ProjectLowerSection({
                     currentUserId={currentUserId}
                     pendingVoteId={pendingVote}
                     deletingCommentId={deletingCommentId}
-                    editingCommentId={editingCommentId}
-                    editingCommentText={editingCommentText}
-                    submittingEdit={submittingEdit}
                     pendingPinId={pendingPinId}
                     canPin={canPinComments}
                     replyToId={replyTo?.id}
@@ -284,10 +275,7 @@ export default function ProjectLowerSection({
                     }}
                     onVote={voteOnComment}
                     onDelete={deleteComment}
-                    onEdit={editComment}
-                    onEditTextChange={setEditingCommentText}
                     onEditSubmit={submitCommentEdit}
-                    onEditCancel={cancelCommentEdit}
                     onTogglePin={toggleCommentPin}
                     userInfoCache={userInfoCache}
                     focusId={focusId}

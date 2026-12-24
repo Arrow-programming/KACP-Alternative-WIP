@@ -157,9 +157,6 @@ export default function Project() {
   const [submittingComment, setSubmittingComment] = useState(false);
   const [pendingVote, setPendingVote] = useState('');
   const [deletingCommentId, setDeletingCommentId] = useState('');
-  const [editingCommentId, setEditingCommentId] = useState('');
-  const [editingCommentText, setEditingCommentText] = useState('');
-  const [submittingEdit, setSubmittingEdit] = useState(false);
   const [pendingPinId, setPendingPinId] = useState('');
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
@@ -722,36 +719,14 @@ export default function Project() {
   }
 
   /**
-   * Starts editing your own comment.
-   * @param {Object} comment
-   * @function editComment
-   * @memberof module:pages/Project~
-   */
-  async function editComment(comment) {
-    if (comment.author_id !== currentUserId) return;
-    setEditingCommentId(comment.id);
-    setEditingCommentText(comment.body);
-  }
-
-  /**
-   * Leaves edit mode.
-   * @function cancelCommentEdit
-   * @memberof module:pages/Project~
-   */
-  function cancelCommentEdit() {
-    setEditingCommentId('');
-    setEditingCommentText('');
-  }
-
-  /**
    * @param {Event} event
    * @param {Object} comment
    * @function submitCommentEdit
    * @memberof module:pages/Project~
    */
-  async function submitCommentEdit(event, comment) {
+  async function submitCommentEdit(event, comment, newText, setSubmittingEdit, setIsBeingEdited) {
     event.preventDefault();
-    const body = editingCommentText.trim();
+    const body = newText.trim();
     if (!body || comment.author_id !== currentUserId) return;
 
     setSubmittingEdit(true);
@@ -762,7 +737,7 @@ export default function Project() {
         ...current,
         comments: current.comments.map(item => item.id === comment.id ? { ...item, body } : item),
       }));
-      cancelCommentEdit();
+      setIsBeingEdited(false);
       setDiscussionRefresh(version => version + 1);
     } catch (updateError) {
       setDiscussionActionError(updateError instanceof Error ? updateError.message : String(updateError));
@@ -1481,13 +1456,7 @@ export default function Project() {
           voteOnComment,
           deletingCommentId,
           deleteComment,
-          editingCommentId,
-          editingCommentText,
-          setEditingCommentText,
-          submittingEdit,
           submitCommentEdit,
-          editComment,
-          cancelCommentEdit,
           pendingPinId,
           canPinComments,
           toggleCommentPin,

@@ -119,17 +119,20 @@ export default function Comment({
   focused,
   onFocusedLoaded,
   form: { formPrompt, formAriaLabel, formId, formPlaceholder, onSubmit, onCancel, onTextChange, text, submitting } = {},
-  edit: { onEdit, showEdit, onEditSubmit, onEditTextChange, onEditCancel, submittingEdit, editingCommentId, editingCommentText } = {},
+  edit: { showEdit, onEditSubmit } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
   pin: { onTogglePin, showPin, pendingPinId } = {},
   vote: { onVote, vote, pendingVoteId, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
+  const [isBeingEdited, setIsBeingEdited] = useState(false);
+  const [editingCommentText, setEditingCommentText] = useState(false);
+  const [submittingEdit, setSubmittingEdit] = useState(false);
   const itemRef = useRef(null);
   const [highlighted, setHighlighted] = useState(false);
 
   useEffect(() => {
-    if(focused && itemRef.current){
+    if (focused && itemRef.current) {
       // 0ms timeout to queue the operation until rendering finishes
       requestAnimationFrame(() => {
         onFocusedLoaded(itemRef.current, comment.id, setHighlighted);
@@ -265,7 +268,10 @@ export default function Comment({
                 <button
                   className="comment-action"
                   type="button"
-                  onClick={() => onEdit(comment)}
+                  onClick={() => {
+                    setIsBeingEdited(true);
+                    setEditingCommentText(comment.body);
+                  }}
                 >
                   Edit
                 </button>
@@ -363,27 +369,33 @@ export default function Comment({
             </div>
           </form>
         )}
-        {!isForm && editingCommentId === comment?.id && (
-          <form className="comment-edit-form" onSubmit={event => onEditSubmit(event, comment)}>
+        {!isForm && isBeingEdited && (
+          <form className="comment-edit-form" onSubmit={event => onEditSubmit(
+            event,
+            comment,
+            editingCommentText,
+            setSubmittingEdit,
+            setIsBeingEdited
+          )}>
             <textarea
               aria-label="Edit"
               maxLength={5000}
-              onChange={event => onEditTextChange(event.target.value)}
+              value={editingCommentText}
+              onChange={event => setEditingCommentText(event.target.value)}
               required
               rows={4}
-              value={editingCommentText}
             />
             <div className="comment-edit-actions">
               <button className="button-primary" disabled={submittingEdit} type="submit">
                 {submittingEdit ? 'Saving…' : 'Save'}
               </button>
-              <button className="comment-action" disabled={submittingEdit} onClick={onEditCancel} type="button">
+              <button className="comment-action" disabled={submittingEdit} onClick={() => setIsBeingEdited(false)} type="button">
                 Cancel
               </button>
             </div>
           </form>
         )}
-        {!isForm && editingCommentId !== comment?.id &&
+        {!isForm && !isBeingEdited &&
           <div>
             <p className="comment-body"><MentionText body={comment.body} format={parseFormatting} /></p>
             <div className="comment-actions">
