@@ -48,8 +48,8 @@ function Loading () {
 	return (<p> loadingdasf </p>);
 }
 
-function ErrorMessage ({ message }) {
-	return (<p className="settings-error"> {message} </p>);
+function ErrorMessage ({ message, onAnimationEnd}) {
+	return (<p className="settings-error" onAnimationEnd={onAnimationEnd}> {message} </p>);
 }
 
 const optionSwitchers = (() => {
@@ -59,7 +59,7 @@ const optionSwitchers = (() => {
 	}
 
 	return {
-		selectInline (setting, settingsData, setSettingsData) {
+		selectInline (setting, settingsData, setSettingsData, setError) {
 
 			let value = settingsData[setting.id];
 			let setValue = newValue => {
@@ -71,7 +71,8 @@ const optionSwitchers = (() => {
 			function onClick (value) {
 				applyValue(setting, value)
 					.then(setValue)
-					.catch(e => {console.log(e)});
+					.then(_ => setError(""))
+					.catch(e => { setError(e.toString()) });
 			}
 
 			for (const i of setting.allowedValues) {
@@ -104,10 +105,13 @@ const optionSwitchers = (() => {
 
 function SettingsOption ({ setting, settingsData, setSettingsData }) {
 
+	let [error, setError] = useState("");
+
 	return (
 		<div className="settings-option">
 			<span className="settings-name"> { setting.name } </span>
-			{optionSwitchers[setting.type](setting, settingsData, setSettingsData)}
+			{optionSwitchers[setting.type](setting, settingsData, setSettingsData, setError)}
+			{error && <ErrorMessage message={error} onAnimationEnd={() => setError("")} />}
 		</div>
 	)
 }
@@ -169,12 +173,10 @@ const SettingsOptions = (() => {
 			return () => active = false;
 		}, [session]);
 
+		// Store the settings in localStorage when they are changed
 		useEffect(() => {
-
-			if (settingsData && !settingsData.notLoaded && session?.user.id) {
-				setAllSettings(session.user.id, settingsData);
-			}
-			
+			if (!settingsData || settingsData.notLoaded || !session?.user.id) return;
+			setAllSettings(session.user.id, settingsData);
 		}, [settingsData]);
 
 		if (!session?.user.id) return (<LoginRequired/>);
