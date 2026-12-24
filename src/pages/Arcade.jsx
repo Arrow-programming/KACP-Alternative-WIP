@@ -33,7 +33,7 @@ function Thumbnail({ projectId }) {
     return () => { active = false; };
   }, [projectId]);
 
-  return src && <img className="arcade-thumbnail" src={src} alt="" />;
+  return src && <img src={src} alt="" />;
 }
 
 /**
@@ -74,12 +74,17 @@ export default function Arcade() {
 
       <ul className="arcade-games">
         {games.map(game => (
-          <li key={game.id} className="arcade-card arcade-game">
-            <Thumbnail projectId={game.projectId} />
-            <h2>{game.title}</h2>
-            <span className="arcade-author">by {game.author}</span>
-            <p>{game.description}</p>
-            <Link className="arcade-play" to={`/arcade/${game.id}`} aria-label={`Play ${game.title}`}>Play</Link>
+          <li key={game.id}>
+            <article className="project-card">
+              <Link className="project-card-preview" to={`/arcade/${game.id}`} aria-label={`Play ${game.title}`}>
+                <Thumbnail projectId={game.projectId} />
+              </Link>
+              <div className="project-card-details">
+                <h2><Link to={`/arcade/${game.id}`}>{game.title}</Link></h2>
+                <span className="project-card-author">{game.author}</span>
+                <p className="arcade-description">{game.description}</p>
+              </div>
+            </article>
           </li>
         ))}
       </ul>

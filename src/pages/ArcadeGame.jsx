@@ -67,7 +67,7 @@ function Game({ game, userId, loading }) {
 
   return (
     <main className="arcade">
-      <p><Link to="/arcade">Back to Arcade</Link></p>
+      <p><Link className="back-link" to="/arcade">Back to Arcade</Link></p>
       <h1>{game.title}</h1>
 
       <section className="arcade-card" aria-label="Game">

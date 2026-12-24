@@ -58,16 +58,9 @@
   padding: 0;
   list-style: none;
 }
-.arcade-game { display: flex; flex-direction: column; align-items: flex-start; margin: 0; padding: 20px; }
-.arcade-game h2 { margin: 0; }
-.arcade-author { color: var(--muted); }
-.arcade-thumbnail {
-  width: 100%;
-  aspect-ratio: 1;
-  margin-bottom: 12px;
-  object-fit: cover;
-  border-radius: var(--radius);
-}
+.arcade-description { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.arcade-play { transition: background-color .18s ease; }
+.arcade .arcade-play:hover:not(:disabled) { background: #116329; color: #fff; }
 .arcade-play {
   padding: 12px 32px;
   border: 0;
