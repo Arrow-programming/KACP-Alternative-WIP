@@ -196,41 +196,43 @@ export default function Comment({
   return (
     <div className={highlighted ? "focused-comment comment" : "comment"} ref={itemRef}>
       <div className="comment-author-info-wrapper">
-        <div className="comment-author-info">
-          { void updateTrigger /* This is why updateTrigger forces an update */ }
-          {userInfoCache[comment.author_id] ? (
-            userInfoCache[comment.author_id].error ? (
-              <>
-                <div className="comment-author-info-text">
-                  <span className="discussion-error">There was an error loading profile data.</span><br />
-                  <button className="button-primary" onClick={reloadData}>Try again</button>
-                </div>
-              </>
-            ) : (
-              <>
-                <ProfileAvatar
-                  avatarUrl={profile?.avatar_url}
-                  size="medium"
-                  isLink
-                  profileId={comment.author_id}
-                />
-                <div className="comment-author-info-text">
-                  <Link to={`/profile/${comment.author_id}`}>
-                    {userInfoCache[comment.author_id].username}
-                    <RoleBadges roles={profile?.project_moderators} />
-                  </Link>
-                  <p>{userInfoCache[comment.author_id].bio}</p>
-                  <strong>{userInfoCache[comment.author_id].subscriberCount} {
-                    userInfoCache[comment.author_id].subscriberCount === 1 ? "Subscriber" : "Subscribers"
-                  }</strong>
-                </div>
-              </>
-            )
-          ) : (<div className="comment-author-info-text">Loading info...</div>)}
-        </div>
+        {!isForm && (
+          <div className="comment-author-info">
+            { void updateTrigger /* This is why updateTrigger forces an update */ }
+            {userInfoCache[comment.author_id] ? (
+              userInfoCache[comment.author_id].error ? (
+                <>
+                  <div className="comment-author-info-text">
+                    <span className="discussion-error">There was an error loading profile data.</span><br />
+                    <button className="button-primary" onClick={reloadData}>Try again</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <ProfileAvatar
+                    avatarUrl={profile?.avatar_url}
+                    size="medium"
+                    isLink
+                    profileId={comment.author_id}
+                  />
+                  <div className="comment-author-info-text">
+                    <Link to={`/profile/${comment.author_id}`}>
+                      {userInfoCache[comment.author_id].username}
+                      <RoleBadges roles={profile?.project_moderators} />
+                    </Link>
+                    <p>{userInfoCache[comment.author_id].bio}</p>
+                    <strong>{userInfoCache[comment.author_id].subscriberCount} {
+                      userInfoCache[comment.author_id].subscriberCount === 1 ? "Subscriber" : "Subscribers"
+                    }</strong>
+                  </div>
+                </>
+              )
+            ) : (<div className="comment-author-info-text">Loading info...</div>)}
+          </div>
+        )}
       </div>
       <div
-        onMouseEnter={loadData}
+        onMouseEnter={isForm ? undefined : loadData}
         className="comment-avatar"
       >
         <ProfileAvatar
