@@ -3,6 +3,8 @@ import { useState, useEffect } from 'react';
 
 import settingsConfig from './settings-config.js';
 
+import applySettings from './apply-settings.js';
+
 function getDefaultSettings (data) {
 	if (data != null) return data;
 
@@ -153,6 +155,7 @@ const SettingsOptions = (() => {
 		useEffect(() => {
 
 			if (settingsData && !settingsData.notLoaded && session?.user.id) 
+				applySettings(settingsData);
 				setAllSettings(session.user.id, settingsData);
 			
 		}, [settingsData]);
