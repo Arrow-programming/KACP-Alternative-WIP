@@ -430,26 +430,28 @@ export default function ProjectLowerSection({
               {entries?.filter(entry => entry.projects?.author_id === currentUserId).length === 0 && (
                 <p className="state-message">You have not submitted a program to this contest.</p>
               )}
-              {entries?.filter(entry => entry.projects?.author_id === currentUserId).map(entry => (
-                <div className="project-grid" key={`your-${entry.id}`}>
-                  <article className="project-card">
-                    <Link className="project-card-preview" to={`/project/${entry.projects.id}`}>
-                      {entry.projects.thumbnail && <img src={entry.projects.thumbnail} alt="" loading="lazy" />}
-                    </Link>
-                    <div className="project-card-details">
-                      <h3><Link to={`/project/${entry.projects.id}`}>{entry.projects.title}</Link></h3>
-                      <button
-                        className="button-secondary contest-remove-entry"
-                        type="button"
-                        disabled={removingEntryId === entry.id}
-                        onClick={() => removeContestEntry(entry.id)}
-                      >
-                        {removingEntryId === entry.id ? 'Removing...' : 'Remove from contest'}
-                      </button>
-                    </div>
-                  </article>
+              {entries?.filter(entry => entry.projects?.author_id === currentUserId).length > 0 && (
+                <div className="project-grid" aria-label="Your contest entries">
+                  {entries.filter(entry => entry.projects?.author_id === currentUserId).map(entry => (
+                    <article className="project-card" key={`your-${entry.id}`}>
+                      <Link className="project-card-preview" to={`/project/${entry.projects.id}`}>
+                        {entry.projects.thumbnail && <img src={entry.projects.thumbnail} alt="" loading="lazy" />}
+                      </Link>
+                      <div className="project-card-details">
+                        <h3><Link to={`/project/${entry.projects.id}`}>{entry.projects.title}</Link></h3>
+                        <button
+                          className="button-secondary contest-remove-entry"
+                          type="button"
+                          disabled={removingEntryId === entry.id}
+                          onClick={() => removeContestEntry(entry.id)}
+                        >
+                          {removingEntryId === entry.id ? 'Removing...' : 'Remove from contest'}
+                        </button>
+                      </div>
+                    </article>
+                  ))}
                 </div>
-              ))}
+              )}
             </>
           )}
           <div className="spin-offs-heading">
