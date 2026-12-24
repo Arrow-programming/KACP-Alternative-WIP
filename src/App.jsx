@@ -26,6 +26,8 @@ import Documentation from './pages/Documentation';
 import DarkModeBtn from './components/DarkModeButton';
 import HamburgerMenu from './components/HamburgerMenu';
 import Settings from './pages/settings/main';
+import Contests from './pages/Contests';
+import CreateContest from './pages/CreateContest';
 import logo from './assets/logo.png';
 
 /**
@@ -215,6 +217,7 @@ function Nav() {
 
           {isModerator && <NavLink to='/mod-center'>Mod Center</NavLink>}
           <NavLink to="/docs">Documentation</NavLink>
+          <Link to="/contests">Contests</Link>
           <NavLink to="/" end>Browse Projects</NavLink>
           {session && (
             <button
@@ -377,6 +380,16 @@ function Nav() {
                 type="button"
                 onClick={() => {
                   setNewMenuOpen(false);
+                  nav('/new/ctx2d');
+                }}
+              >
+                <strong>Canvas 2D</strong>
+                <span>Standard Canvas API</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setNewMenuOpen(false);
                   nav('/new/shader');
                 }}
               >
@@ -461,11 +474,14 @@ function AppContent() {
       <div className="page-content">
         <Routes location={backgroundLocation || location}>
           <Route path="/" element={<Home />} />
-          <Route path="/new/html" element={newProgram(<Editor />)} />
+          <Route path="/contests" element={<Contests />} />
+          <Route path="/contests/new" element={<CreateContest />} />
+          <Route path="/new/html" element={<Editor />} />
           <Route path="/login" element={<AuthPage />} />
           <Route path="/register" element={<AuthPage />} />
           <Route path="/new/js" element={newProgram(<EditorJS key="p5" />)} />
           <Route path="/new/pjs" element={newProgram(<EditorJS key="pjs" renderer="pjs" />)} />
+          <Route path="/new/ctx2d" element={newProgram(<EditorJS key="ctx2d" renderer="ctx2d" />)} />
           <Route path="/new/shader" element={newProgram(<EditorShader />)} />
           <Route path="/project/:id" element={<Project />} />
           <Route path="/profile/edit" element={<EditProfile />} />

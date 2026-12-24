@@ -113,6 +113,8 @@ function AuthorBar ({ project }) {
 					)}
 				</span>
 			)}
+
+			
 		</div>
 	)
 }
@@ -159,7 +161,7 @@ function ContributorsBar({ project }) {
  * @function Heading
  * @memberof module:components/CodeEditor/Heading~
  */
-export default function Heading({ project, documentation }) {
+export default function Heading({ project, documentation, contestRules }) {
 
 	return (
 		<section className="project-heading">
@@ -178,7 +180,13 @@ export default function Heading({ project, documentation }) {
 						<p className="docs-note">Edit the code below to experiment. The preview runs automatically.
 							{' '}Save creates your own program; it does not change this reference example.</p>
 					</div>
-				) : <><AuthorBar project={project} /><ContributorsBar project={project} /></>}
+				) : (
+					<>
+						<AuthorBar project={project} />
+						<ContributorsBar project={project} />
+						{contestRules && <p className="contest-program-rules-text">{contestRules}</p>}
+					</>
+				)}
 			  
 			</div>
 		</section>

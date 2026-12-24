@@ -398,6 +398,7 @@ export default function Workspace({ type, data }) {
               >
                 <option value="p5">p5.js</option>
                 <option value="pjs">Processing.js</option>
+                <option value="ctx2d">Canvas 2D</option>
               </select>
             )}
           </div>
