@@ -17,6 +17,7 @@ export default function ContestEntryModal({
   const [actionError, setActionError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // Get the projects for submitting
   useEffect(() => {
     if (!open) return;
     setSearch('');
@@ -61,6 +62,8 @@ export default function ContestEntryModal({
     event.preventDefault();
     if (submitting || !contest?.id) return;
     const now = Date.now();
+    
+    // Bunch of error checking
     if (contest.start_date && now < new Date(contest.start_date).getTime()) {
       setActionError('This contest is not open for entries yet.');
       return;
@@ -78,6 +81,7 @@ export default function ContestEntryModal({
       return;
     }
 
+    // Submit the entry
     setSubmitting(true);
     setActionError('');
     const { error } = await supabase
@@ -102,6 +106,9 @@ export default function ContestEntryModal({
   const filteredProjects = projects.filter(project =>
     project.title?.toLowerCase().includes(search.trim().toLowerCase())
   );
+  const visibleProjects = search.trim()
+    ? filteredProjects
+    : filteredProjects.slice(0, 9);
 
   return (
     <div
@@ -121,7 +128,7 @@ export default function ContestEntryModal({
             disabled={submitting}
             onClick={closeModal}
           >
-            x
+            ✕
           </button>
         </div>
         <form className="contest-entry-form" onSubmit={submitEntry}>
@@ -136,14 +143,14 @@ export default function ContestEntryModal({
           </label>
           {loadingProjects && <p className="state-message">Loading projects...</p>}
           {projectsError && <p className="state-message state-error" role="alert">{projectsError}</p>}
-          {!loadingProjects && !projectsError && filteredProjects.length === 0 && (
+          {!loadingProjects && !projectsError && visibleProjects.length === 0 && (
             <p className="state-message">
               {projects.length ? 'No matching projects.' : 'You need a published project first.'}
             </p>
           )}
-          {!loadingProjects && !projectsError && filteredProjects.length > 0 && (
+          {!loadingProjects && !projectsError && visibleProjects.length > 0 && (
             <div className="contest-entry-projects" role="radiogroup" aria-label="Project to submit">
-              {filteredProjects.map(project => {
+              {visibleProjects.map(project => {
                 const alreadySubmitted = entries?.some(entry => entry.project_id === project.id);
                 return (
                   <label
@@ -171,6 +178,11 @@ export default function ContestEntryModal({
             </div>
           )}
           {actionError && <p className="state-message state-error" role="alert">{actionError}</p>}
+          {!search.trim() && projects.length > 9 && (
+            <p className="state-message contest-message">
+              Showing 9 most recent projects. Search to find older projects.
+            </p>
+          )}
           <div className="contest-entry-actions">
             <button className="button-secondary" type="button" disabled={submitting} onClick={closeModal}>
               Cancel

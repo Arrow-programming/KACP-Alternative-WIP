@@ -16,6 +16,7 @@ export default function Contests() {
   const [contestTab, setContestTab] = useState('active')
   const [isModerator, setIsModerator] = useState(false)
 
+  // Fetch the contests
   useEffect(() => {
     let active = true
     supabase
@@ -36,6 +37,7 @@ export default function Contests() {
     return () => { active = false }
   }, [])
 
+  // Determine if moderator
   useEffect(() => {
     let active = true
     if (!session?.user.id) {
@@ -83,6 +85,7 @@ export default function Contests() {
     return () => { active = false }
   }, [session?.user.id, entryRevision])
 
+  // Determine if contest is open, archived, or upcoming
   function getContestPhase(contest) {
     const now = Date.now()
     const start = contest.start_date ? new Date(contest.start_date).getTime() : null

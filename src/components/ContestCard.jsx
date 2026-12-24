@@ -7,7 +7,7 @@ export default function ContestCard({ contest, onSubmitEntry, canSubmit }) {
               to={`/project/${contest.projects.id}`}
               aria-label={contest.projects.title}
             >
-          <span className="project-card-tag">{contest.status}</span>
+          {/* <span className="project-card-tag">{contest.status}</span> */}
           {contest.projects?.thumbnail
             ? <img className="project-card-preview" src={contest.projects.thumbnail} alt="" />
             : <div className="project-card-preview" aria-hidden="true" />}
