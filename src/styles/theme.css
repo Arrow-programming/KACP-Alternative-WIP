@@ -1,0 +1,15 @@
+/* Replaces hard-coded colours with the theme tokens, so light and dark apply on every page. */
+:root:root .site-header { background: color-mix(in srgb, var(--surface) 85%, transparent); }
+:root:root .nav-auth { color: var(--muted); }
+:root:root .project-card-preview { background: linear-gradient(135deg, var(--surface-hover), color-mix(in srgb, var(--primary) 14%, var(--surface))); }
+:root:root .role-badge-admin { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); color: var(--primary); }
+:root:root:has(.auth-page) body { background: var(--bg); color: var(--ink); }
+:root:root .auth-page .auth-frame { background: conic-gradient(from var(--auth-angle), var(--primary), var(--mint), var(--primary-hover), var(--primary)); }
+:root:root .auth-page .error { color: var(--urgent); }
+:root.dark:root .auth-page .error { color: var(--dark-error); }
+:root:root .not-found {
+  --404-canvas: var(--bg); --404-ink: var(--ink); --404-muted: var(--muted); --404-line: var(--border);
+  --404-top-soft: var(--surface); --404-top: var(--surface-hover); --404-bottom-soft: var(--surface);
+  --404-bottom: var(--surface-hover); --404-bottom-left: var(--surface-hover);
+  --404-button: var(--primary); --404-button-hover: var(--primary-hover);
+}
