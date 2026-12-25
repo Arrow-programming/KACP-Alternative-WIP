@@ -68,7 +68,6 @@ export default function Project() {
   const [notFound, setNotFound] = useState(false);
   const [loadRevision, setLoadRevision] = useState(0);
   const [error, setError] = useState('');
-  const [discussionTab, setDiscussionTab] = useState('tips_thanks');
   const [projectTab, setProjectTab] = useState('documentation');
   const [documentationSection, setDocumentationSection] = useState();
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
@@ -76,8 +75,6 @@ export default function Project() {
   const [contestEntryData, setContestEntryData] = useState({ key: '', entries: [], error: '' });
   const [contestEntryRevision, setContestEntryRevision] = useState(0);
   const [projectActionError, setProjectActionError] = useState('');
-  const [discussionRefresh, setDiscussionRefresh] = useState(0);
-  const [moderatorCheck, setModeratorCheck] = useState({ userId: null, isModerator: false, error: '' });
   const [collabOpen, setCollabOpen] = useState(false);
   const [contributorUsername, setContributorUsername] = useState('');
   const [contributorSuggestions, setContributorSuggestions] = useState([]);
@@ -87,7 +84,6 @@ export default function Project() {
   const [collabSaving, setCollabSaving] = useState(false);
   const [collabError, setCollabError] = useState('');
   const [collabStatus, setCollabStatus] = useState('');
-  const userInfoCache = useRef({}); // Cache for storing user info on discussions
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -106,15 +102,7 @@ export default function Project() {
   const [subscriptionSaving, setSubscriptionSaving] = useState(false);
   const authorId = project?.author_id;
   const subscribed = Boolean(currentUserId && authorId && subscribedAuthorId === authorId);
-  const canDiscuss = Boolean(project?.is_published);
-  // Excludes discussionRefresh so the current comments stay visible while they reload.
-  const discussionKey = `${projectId ?? ''}:${discussionTab}`;
-  const hasDiscussionData = discussionData.key === discussionKey;
   const hasSpinOffData = spinOffData.key === projectId;
-  const commentsLoading = Boolean(projectId && canDiscuss && !hasDiscussionData);
-  const discussionLoadError = hasDiscussionData ? discussionData.error : '';
-  const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator);
-  const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : '';
 
   const profile = useProfileStatus(session?.user?.id);
 
@@ -322,32 +310,6 @@ export default function Project() {
   }, [projectId, contestData, contestEntryRevision, supplementalReady, projectTab]);
 
   useEffect(() => {
-    if (!currentUserId) return;
-    let active = true;
-
-    supabase.rpc('is_project_moderator')
-      .then(({ data, error: queryError }) => {
-        if (!active) return;
-        setModeratorCheck({
-          userId: currentUserId,
-          isModerator: data === true,
-          error: queryError?.message ?? '',
-        });
-      })
-      .catch(checkError => {
-        if (active) {
-          setModeratorCheck({
-            userId: currentUserId,
-            isModerator: false,
-            error: checkError instanceof Error ? checkError.message : String(checkError),
-          });
-        }
-      });
-
-    return () => { active = false; };
-  }, [currentUserId]);
-
-  useEffect(() => {
     if (!supplementalReady || !project?.is_published) return;
     let active = true;
     contentRequest(`/api/v2/projects/${contentId(projectId)}/vote`, { session })
@@ -482,11 +444,11 @@ export default function Project() {
    * @memberof module:pages/Project~
    */
   function openHelpRequests() {
-    setDiscussionTab('help');
+    //setDiscussionTab('help');
     //setReplyTo(null);
     //setCommentText('');
     //setReplyText('');
-    setProjectActionError('');
+    //setProjectActionError('');
     window.requestAnimationFrame(() => {
       discussionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -824,17 +786,8 @@ export default function Project() {
         identity={{ project, session, profile }}
         tabs={{ projectTab, setProjectTab }}
         discussion={{
-          discussionData,
-          setDiscussionRefresh,
           discussionSectionRef,
-          discussionTab,
-          setDiscussionTab,
-          moderatorError,
-          discussionLoadError,
-          commentsLoading,
           startDiscussionSignIn,
-          isModerator,
-          userInfoCache,
         }}
         spinOffs={{ hasSpinOffData, spinOffData }}
         contest={{

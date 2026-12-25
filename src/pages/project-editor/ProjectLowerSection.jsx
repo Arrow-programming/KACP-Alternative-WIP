@@ -83,18 +83,8 @@ export default function ProjectLowerSection({
   },
   // can be ignored if !isPublished
   discussion: {
-    // TODO: clean up this crap
-    discussionData,
-    setDiscussionRefresh,
     discussionSectionRef,
-    discussionTab,
-    setDiscussionTab,
-    moderatorError,
-    discussionLoadError,
-    commentsLoading,
     startDiscussionSignIn,
-    isModerator,
-    userInfoCache,
   }={},
   // can be ignored if isNew
   spinOffs: {
@@ -163,17 +153,8 @@ export default function ProjectLowerSection({
           session={session}
           project={project}
           profile={profile}
-          discussionData={discussionData}
-          setDiscussionRefresh={setDiscussionRefresh}
           discussionSectionRef={discussionSectionRef}
-          discussionTab={discussionTab}
-          setDiscussionTab={setDiscussionTab}
-          moderatorError={moderatorError}
-          discussionLoadError={discussionLoadError}
-          commentsLoading={commentsLoading}
           startDiscussionSignIn={startDiscussionSignIn}
-          isModerator={isModerator}
-          userInfoCache={userInfoCache}
         />
       }
       {projectTab === 'documentation' && (

@@ -2,15 +2,16 @@
  * The discussion section
  * @module pages/project-editor/Discussion
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, useEffect } from 'react';
 import Comment from '../../components/Comment';
 import CommentThread from '../../components/CommentThread';
 import { contentRequest } from '../../lib/content-api';
 import { supabase } from '../../lib/supabase';
 import ProjectSectionSkeleton from '../../components/ProjectSectionSkeleton';
 import { buildThreads, sortThreads } from '../../lib/discussions';
-import { createComment, removeComment, setCommentPin } from '../../lib/comment-actions';
+import { createComment, removeComment, setCommentPin, updateComment } from '../../lib/comment-actions';
 import { saveCommentVote } from '../../lib/comment-votes';
+import { loadProjectComments } from '../../lib/community-comments';
 
 /**
  * @returns {?string} The `comment` URL parameter.
@@ -60,20 +61,11 @@ export default function Discussion({
   session,
   project,
   profile,
-  discussionData,
-  setDiscussionRefresh,
   discussionSectionRef,
-  discussionTab,
-  setDiscussionTab,
-  moderatorError,
-  discussionLoadError,
-  commentsLoading,
   startDiscussionSignIn,
-  isModerator,
-  pendingPinId,
-  userInfoCache,
 }) {
   const focusId = getFocusedCommentId();
+  const [discussionTab, setDiscussionTab] = useState('tips_thanks');
   const [commentSort, setCommentSort] = useState('recent');
   const [submittingComment, setSubmittingComment] = useState(false);
   const [commentText, setCommentText] = useState('');
@@ -81,7 +73,10 @@ export default function Discussion({
   const [replyText, setReplyText] = useState('');
   const [deletingCommentId, setDeletingCommentId] = useState('');
   const [discussionActionError, setDiscussionActionError] = useState('');
-  const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' });
+  const [discussionData, setDiscussionData] = useState({ hasLoaded: false, comments: [], error: '' });
+  const [moderatorCheck, setModeratorCheck] = useState({ hasLoaded: false, isModerator: false, error: '' });
+  const [discussionRefresh, setDiscussionRefresh] = useState(0);
+  const userInfoCache = useRef({}); // Cache for storing user info on discussions
 
   const comments = discussionData.comments;
   const threads = useMemo(() => buildThreads(comments), [comments]);
@@ -90,6 +85,59 @@ export default function Discussion({
   const discussionError = discussionActionError ?? discussionLoadError;
   const isProjectOwner = project?.author_id === session?.user.id;
   const canPinComments = isProjectOwner, canStartHelpRequest = isProjectOwner;
+  const commentsLoading = Boolean(project?.is_published && !discussionData.hasLoaded);
+  const discussionLoadError = project.hasLoaded ? discussionData.error : null;
+  const isModerator = Boolean(moderatorCheck.hasLoaded && moderatorCheck.isModerator);
+  const moderatorError = moderatorCheck.hasLoaded ? moderatorCheck.error : null;
+
+  useEffect(() => {
+    if (!project || !project?.is_published) return;
+    let active = true;
+
+    loadProjectComments(project.id, discussionTab, session)
+      .then(comments => {
+        if (!active) return;
+        setDiscussionData({
+          hasLoaded: true,
+          comments,
+          error: '',
+        });
+      })
+      .catch(loadError => {
+        if (!active) return;
+        setDiscussionData({
+          hasLoaded: true,
+          comments: [],
+          error: loadError instanceof Error ? loadError.message : String(loadError),
+        });
+      });
+    return () => { active = false; };
+  }, [project, discussionTab, discussionRefresh, session]);
+
+  useEffect(() => {
+    if (!session?.user.id) return;
+    let active = true;
+
+    supabase.rpc('is_project_moderator')
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        setModeratorCheck({
+          hasLoaded: true,
+          isModerator: data === true,
+          error: queryError?.message ?? '',
+        });
+      })
+      .catch(checkError => {
+        if (active) {
+          setModeratorCheck({
+            hasLoaded: true,
+            isModerator: false,
+            error: checkError instanceof Error ? checkError.message : String(checkError),
+          });
+        }
+      });
+    return () => { active = false; };
+  }, [session]);
 
   /**
    * Posts a comment or reply after checking account status.
@@ -189,7 +237,7 @@ export default function Discussion({
   async function submitCommentEdit(event, comment, newText, setSubmittingEdit, setIsBeingEdited) {
     event.preventDefault();
     const body = newText.trim();
-    if (!body || comment.author_id !== currentUserId) return;
+    if (!body || comment.author_id !== session?.user.id) return;
 
     setSubmittingEdit(true);
     setDiscussionActionError('');
@@ -325,7 +373,6 @@ export default function Discussion({
                   isModerator={isModerator}
                   currentUserId={session?.user.id}
                   deletingCommentId={deletingCommentId}
-                  pendingPinId={pendingPinId}
                   canPin={canPinComments}
                   replyToId={replyTo?.id}
                   replyText={replyText}
