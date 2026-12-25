@@ -60,7 +60,8 @@ Deno.serve(async req => {
   const uploadUrl = await getSignedUrl(
     s3,
     new PutObjectCommand({ Bucket: bucket, Key: key, ContentLength: size, ContentType: contentType }),
-    { expiresIn: 60 },
+    // Without this the presigner leaves Content-Type unsigned, so any file type could be uploaded.
+    { expiresIn: 60, signableHeaders: new Set(['content-type']) },
   )
   return json({ uploadUrl, key, publicUrl: `${publicBase}/${key}` })
 })

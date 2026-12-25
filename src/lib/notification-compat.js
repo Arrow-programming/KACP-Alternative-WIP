@@ -28,22 +28,20 @@ export async function loadNotificationSources(legacyRequest, freshRequest) {
 
 /**
  * Adds the unread counts. A failed source counts as 0.
- * @param {Array<Promise<Object>>} legacyRequest
+ * @param {Promise<Object>} legacyRequest
  * @param {Promise<Object>} freshRequest
  * @returns {Promise<number>}
  * @throws {Error} If both sources fail.
  */
 export async function countUnreadNotificationSources(legacyRequest, freshRequest) {
   const [legacyResult, freshResult] = await Promise.allSettled([legacyRequest, freshRequest]);
-  const legacyCount = legacyResult?.value?.[0].count + legacyResult?.value?.[1].count;
   const legacyError = legacyResult.status === 'rejected'
     ? legacyResult.reason : legacyResult.value.error;
   const freshError = freshResult.status === 'rejected' ? freshResult.reason : null;
   if (legacyError && freshError) {
     throw new Error('Could not count notifications from either storage source.');
   }
-  return (legacyError ? 0 : legacyCount)
-    + (freshError ? 0 : freshResult.value.count ?? 0);
+  return (legacyError ? 0 : legacyResult.value.count ?? 0)
 }
 
 /**
