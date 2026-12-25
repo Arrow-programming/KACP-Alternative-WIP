@@ -170,6 +170,10 @@
     height: 78px;
   }
 
+  .profile-avatar-large img {
+    object-fit: contain;
+  }
+
   .profile-edit-link {
     margin-left: 0;
   }
