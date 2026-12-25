@@ -37,6 +37,16 @@
   /* Tags and badges: brighten. */
   :is(.project-card-tag, .beta-tag, .file-tab):hover { filter: brightness(1.12); }
 
+  /* Buttons without a box (marked by lib/ripple.js): only the text reacts.
+     !important outranks the many per-page hover backgrounds. */
+  .text-hover.text-hover:hover:not(:disabled) {
+    color: var(--primary) !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
+
   /* Top bar icons: a small lift. */
   .nav-auth:hover { translate: 0 -1px; }
 }

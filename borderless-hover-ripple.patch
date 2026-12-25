@@ -1,0 +1,61 @@
+--- a/src/lib/ripple.js
++++ b/src/lib/ripple.js
+@@ -1,13 +1,36 @@
+ /**
+- * Sends a pulse across a button from the point where it was clicked.
+- * The pulse is drawn in an overlay on `body`, so the button itself is never modified.
++ * Click and hover feedback that depends on whether a button has a visible box.
++ * Boxed buttons get a pulse from the clicked point, drawn in an overlay on `body`.
++ * Buttons without a box are marked `text-hover`, so only their text reacts (hover.css).
+  * @module lib/ripple
+  */
+ const BUTTONS = 'button, [role="button"], .button-primary, .button-secondary, .nav-create, .nav-login, .btn';
+ 
++const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
++const invisible = color => color === 'transparent' || /(,\s*0|\/\s*0%?)\)$/.test(color);
++
++// A box is a border on all four sides (a tab's underline doesn't count) or a solid fill.
++function isBoxed(element) {
++  const style = getComputedStyle(element);
++  const bordered = SIDES.every(side => parseFloat(style[`border${side}Width`]) > 0
++    && !['none', 'hidden'].includes(style[`border${side}Style`])
++    && !invisible(style[`border${side}Color`]));
++  return bordered || !invisible(style.backgroundColor) || style.backgroundImage !== 'none';
++}
++
++// Links and summaries that act as buttons also need the text-only hover.
++const HOVERABLE = `${BUTTONS}, summary, .site-nav a, .nav-account-menu > a, .docs-section-nav a, .notifications-back`;
++
++// Checked as the pointer enters, while the hover transition is still at its resting style.
++document.addEventListener('pointerover', event => {
++  const button = event.target.closest?.(HOVERABLE);
++  if (!button || button.contains(event.relatedTarget)) return;
++  button.classList.toggle('text-hover', !isBoxed(button));
++}, true);
++
+ document.addEventListener('click', event => {
+   const button = event.target.closest?.(BUTTONS);
+-  if (!button || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
++  if (!button || !isBoxed(button) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+ 
+   const rect = button.getBoundingClientRect();
+   const style = getComputedStyle(button);
+--- a/src/styles/hover.css
++++ b/src/styles/hover.css
+@@ -37,6 +37,16 @@
+   /* Tags and badges: brighten. */
+   :is(.project-card-tag, .beta-tag, .file-tab):hover { filter: brightness(1.12); }
+ 
++  /* Buttons without a box (marked by lib/ripple.js): only the text reacts.
++     !important outranks the many per-page hover backgrounds. */
++  .text-hover.text-hover:hover:not(:disabled) {
++    color: var(--primary) !important;
++    background-color: transparent !important;
++    box-shadow: none !important;
++    filter: none !important;
++    transform: none !important;
++  }
++
+   /* Top bar icons: a small lift. */
+   .nav-auth:hover { translate: 0 -1px; }
+ }
