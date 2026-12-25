@@ -57,10 +57,16 @@ export function compilePjs(source) {
       if (parent?.type === 'Property' && parent.shorthand) replacement = `${id.name}: ${replacement}`;
       edits.set(id.start, { from: id.start - prefix.length, to: id.end - prefix.length, replacement });
     }
-    let code = source;
-    for (const { from, to, replacement } of [...edits.values()].sort((a, b) => b.from - a.from)) {
-      code = code.slice(0, from) + replacement + code.slice(to);
+    // Build the result in one pass. Splicing the whole string once per edit copies
+    // a large sketch thousands of times and froze the page for seconds.
+    const parts = [];
+    let offset = 0;
+    for (const { from, to, replacement } of [...edits.values()].sort((a, b) => a.from - b.from)) {
+      parts.push(source.slice(offset, from), replacement);
+      offset = to;
     }
+    parts.push(source.slice(offset));
+    const code = parts.join('');
     const bindings = [...owners].map(([id, owner]) =>
       `var ${owner} = ${JSON.stringify(id)} in ${processing} ? ${processing} : ${globals};`);
     const sketchScope = scopes.acquire(tree.body[0].expression);

@@ -2,7 +2,7 @@
  * A project page: editor, discussion, spin-offs, contributors and settings.
  * @module pages/Project
  */
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
 import ProjectHeaderActions from '../components/ProjectHeaderActions';
@@ -12,7 +12,7 @@ import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
 import { saveCommentVote } from '../lib/comment-votes';
 import { createComment, removeComment, updateComment, setCommentPin } from '../lib/comment-actions';
-import { deleteProjectCode } from '../lib/project-storage';
+import { deleteProjectCode, getPublishedProjectCode } from '../lib/project-storage';
 import { loadProject, ProjectNotFoundError } from '../lib/loadProject';
 import NotFound from './NotFound';
 import CloverLoading from '../components/CloverLoading';
@@ -20,7 +20,6 @@ import { saveProjectSettings } from '../lib/projectSettings';
 import { useProfileStatus } from '../App';
 import FlagForm from '../components/FlagForm'
 import ProfileAvatar from '../components/ProfileAvatar';
-import ProjectLowerSection from './project-editor/ProjectLowerSection';
 import '../styles/project-skeleton.css';
 import {
   getCanvasDimension,
@@ -29,6 +28,9 @@ import {
   MAX_CANVAS_DIMENSION,
 } from '../lib/canvasDimensions';
 import handleSubscribe from './profile/subscribe';
+
+// Comments, documentation and other tabs download after the program, so they never hold it up.
+const ProjectLowerSection = lazy(() => import('./project-editor/ProjectLowerSection'));
 
 const discussionTabs = [
   { id: 'help', label: 'Help Requests' },
@@ -324,7 +326,9 @@ export default function Project() {
       setNotFound(false);
       setProject(null);
       try {
-        const loaded = await loadProject(supabase, id, currentUserId, undefined, { deferDetails: true });
+        const loaded = await loadProject(supabase, id, currentUserId, undefined, {
+          deferDetails: true, prefetchCode: getPublishedProjectCode,
+        });
         if (!active) return;
         if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
         setProjectTab(loaded.is_published ? 'discussion' : 'documentation');
@@ -1445,63 +1449,65 @@ export default function Project() {
         contestRules={contestData.key === projectId ? contestData.contest?.rules : null}
       />
 
-      <ProjectLowerSection
-        documentationSection={documentationSection}
-        isNew={false}
-        isPublished={project.is_published}
-        identity={{ project, currentUserId, session, profile }}
-        tabs={{ projectTab, setProjectTab }}
-        discussion={{
-          discussionTabs,
-          discussionSectionRef,
-          discussionTab,
-          setDiscussionTab,
-          discussionError,
-          moderatorError,
-          discussionLoadError,
-          commentsLoading,
-          canStartHelpRequest,
-          startDiscussionSignIn,
-          commentSort,
-          setCommentSort,
-          threads,
-          sortedThreads,
-          commentText,
-          setCommentText,
-          submittingComment,
-          submitComment,
-          replyTo,
-          setReplyTo,
-          replyText,
-          setReplyText,
-          replyToComment,
-          setDiscussionActionError,
-          isModerator,
-          pendingVote,
-          voteOnComment,
-          deletingCommentId,
-          deleteComment,
-          editingCommentId,
-          editingCommentText,
-          setEditingCommentText,
-          submittingEdit,
-          submitCommentEdit,
-          editComment,
-          cancelCommentEdit,
-          pendingPinId,
-          canPinComments,
-          toggleCommentPin,
-          userInfoCache,
-        }}
-        spinOffs={{ hasSpinOffData, spinOffData }}
-        contest={{
-          contest: contestData.key === projectId ? contestData.contest : null,
-          entries: contestEntryData.key === contestData.contest?.id ? contestEntryData.entries : [],
-          hasEntriesData: contestEntryData.key === contestData.contest?.id,
-          entriesError: contestEntryData.key === contestData.contest?.id ? contestEntryData.error : '',
-          refreshEntries: () => setContestEntryRevision(value => value + 1),
-        }}
-      />
+      <Suspense fallback={null}>
+        <ProjectLowerSection
+          documentationSection={documentationSection}
+          isNew={false}
+          isPublished={project.is_published}
+          identity={{ project, currentUserId, session, profile }}
+          tabs={{ projectTab, setProjectTab }}
+          discussion={{
+            discussionTabs,
+            discussionSectionRef,
+            discussionTab,
+            setDiscussionTab,
+            discussionError,
+            moderatorError,
+            discussionLoadError,
+            commentsLoading,
+            canStartHelpRequest,
+            startDiscussionSignIn,
+            commentSort,
+            setCommentSort,
+            threads,
+            sortedThreads,
+            commentText,
+            setCommentText,
+            submittingComment,
+            submitComment,
+            replyTo,
+            setReplyTo,
+            replyText,
+            setReplyText,
+            replyToComment,
+            setDiscussionActionError,
+            isModerator,
+            pendingVote,
+            voteOnComment,
+            deletingCommentId,
+            deleteComment,
+            editingCommentId,
+            editingCommentText,
+            setEditingCommentText,
+            submittingEdit,
+            submitCommentEdit,
+            editComment,
+            cancelCommentEdit,
+            pendingPinId,
+            canPinComments,
+            toggleCommentPin,
+            userInfoCache,
+          }}
+          spinOffs={{ hasSpinOffData, spinOffData }}
+          contest={{
+            contest: contestData.key === projectId ? contestData.contest : null,
+            entries: contestEntryData.key === contestData.contest?.id ? contestEntryData.entries : [],
+            hasEntriesData: contestEntryData.key === contestData.contest?.id,
+            entriesError: contestEntryData.key === contestData.contest?.id ? contestEntryData.error : '',
+            refreshEntries: () => setContestEntryRevision(value => value + 1),
+          }}
+        />
+      </Suspense>
       {flagFormIsOpen && <FlagForm target={{ ...project }} targetType='program' setFlagFormIsOpen={setFlagFormIsOpen} />}
     </main>
   );

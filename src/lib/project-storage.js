@@ -98,6 +98,17 @@ export async function getProjectCode(project, session) {
 }
 
 /**
+ * Public code of a published project, by ID alone, so it can be requested early.
+ *
+ * @param {string} projectId
+ * @returns {Promise<object>}
+ * @throws {Error} If the request fails, including for unpublished projects.
+ */
+export function getPublishedProjectCode(projectId) {
+  return getProjectCode({ id: projectId, code: { _code_storage: STORAGE_MARKER }, is_published: true });
+}
+
+/**
  * Deletes a project's stored code. A 404 counts as success. Without a session it
  * does nothing and does not throw.
  *
