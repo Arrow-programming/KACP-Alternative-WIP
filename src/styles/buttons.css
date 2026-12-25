@@ -21,3 +21,11 @@
 :is(.button-primary,.project-spinoff-action,.submit,.verify-confirm,.file-tab-submit,.arcade-play,.not-found__home-link,.btn.primary):not(#_):focus-visible, :is(.button-secondary,.project-reload-action:not(.project-spinoff-action),.verify-cancel,.post-cancel,.file-tab-cancel,.resolve-dismiss,.project-help-action,.unsub,.report-user,.nav-login,.not-found__browse-link,.btn.secondary,.btn.standard):not(#_):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 :is(:is(.button-primary,.project-spinoff-action,.submit,.verify-confirm,.file-tab-submit,.arcade-play,.not-found__home-link,.btn.primary):not(#_), :is(.button-secondary,.project-reload-action:not(.project-spinoff-action),.verify-cancel,.post-cancel,.file-tab-cancel,.resolve-dismiss,.project-help-action,.unsub,.report-user,.nav-login,.not-found__browse-link,.btn.secondary,.btn.standard):not(#_)) svg { width: 18px; height: 18px; }
 [hidden] { display: none !important; }
+
+/* Shape exceptions: same colours and hover, but sized to fit where they sit. */
+.project-author-pill .project-author-subscribe:not(#_):not(#_) { min-height: 36px; padding: 7px 14px; border-radius: 999px; font-size: 13px; }
+.project-author-pill .project-author-subscribe svg:not(#_):not(#_) { width: 16px; height: 16px; }
+:is(.file-tab-submit, .file-tab-cancel):not(#_):not(#_) { min-height: 34px; padding: 7px 10px; border-radius: 6px; font-size: 12px; }
+.shader-preview-result .button-secondary:not(#_):not(#_) { min-height: 34px; padding: 0 10px; font-size: 12px; }
+.post-cancel:not(#_):not(#_) { min-height: 34px; padding: 6px 12px; font-size: 14px; }
+.auth-page .submit:not(#_):not(#_) { padding-block: 14px; border-radius: 8px; }
