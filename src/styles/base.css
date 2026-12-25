@@ -18,6 +18,7 @@ Don't add new ones if you can't help it
   -moz-osx-font-smoothing: grayscale;
   font-optical-sizing: auto;
   font-weight: 400;
+  interpolate-size: allow-keywords;
   --radius: 6px;
   --bigger-radius: 12px;
 
