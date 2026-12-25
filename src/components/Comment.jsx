@@ -121,12 +121,13 @@ export default function Comment({
   form: { formPrompt, formAriaLabel, formId, formPlaceholder, onSubmit, onCancel, onTextChange, text, submitting } = {},
   edit: { showEdit, onEditSubmit } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
-  pin: { onTogglePin, showPin, pendingPinId } = {},
+  pin: { onTogglePin, showPin } = {},
   vote: { onVote, vote, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
   const [isBeingEdited, setIsBeingEdited] = useState(false);
   const [isPendingVote, setIsPendingVote] = useState(false);
+  const [isPendingPin, setIsPendingPin] = useState(false);
   const [editingCommentText, setEditingCommentText] = useState(false);
   const [submittingEdit, setSubmittingEdit] = useState(false);
   const itemRef = useRef(null);
@@ -303,16 +304,16 @@ export default function Comment({
                   {pinMenuOpen && (
                     <div className="comment-more-options" role="menu">
                       <button
-                        disabled={pendingPinId === comment?.id}
+                        disabled={isPendingPin}
                         role="menuitem"
                         type="button"
                         onClick={() => {
                           setPinMenuOpen(false);
-                          onTogglePin(comment);
+                          onTogglePin(comment, setIsPendingPin);
                         }}
                       >
                         <PinIcon />
-                        {pendingPinId === comment?.id
+                        {isPendingPin
                           ? 'Saving…'
                           : comment.is_pinned ? 'Unpin Comment' : 'Pin Comment'}
                       </button>

@@ -4,21 +4,20 @@
  */
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
-import Comment from '../../components/Comment';
-import CommentThread from '../../components/CommentThread';
 import Guidelines from '../../components/Guidelines';
 import DocumentationSections from '../../components/DocumentationSections';
 import { getDocumentationSection } from '../../lib/documentationSections';
 import { supabase } from '../../lib/supabase';
 import ContestEntryModal from '../../components/ContestEntryModal';
 import ProjectSectionSkeleton from '../../components/ProjectSectionSkeleton';
+import Discussion from './Discussion';
 
 /**
  * @returns {?string} The `comment` URL parameter.
  * @function getFocusedCommentId
  * @memberof module:pages/project-editor/ProjectLowerSection~
  */
-function getFocusedCommentId(){
+function getFocusedCommentId() {
   const params = new URLSearchParams(location.href.split("?")[1] || "");
   const cmt = params.get("comment");
   
@@ -75,7 +74,6 @@ export default function ProjectLowerSection({
   isPublished,
   identity: {
     project,
-    currentUserId,
     session,
     profile,
   },
@@ -86,38 +84,16 @@ export default function ProjectLowerSection({
   // can be ignored if !isPublished
   discussion: {
     // TODO: clean up this crap
-    discussionTabs,
+    discussionData,
+    setDiscussionRefresh,
     discussionSectionRef,
     discussionTab,
     setDiscussionTab,
-    discussionError,
     moderatorError,
     discussionLoadError,
     commentsLoading,
-    canStartHelpRequest,
     startDiscussionSignIn,
-    commentSort,
-    setCommentSort,
-    threads,
-    sortedThreads,
-    commentText,
-    setCommentText,
-    submittingComment,
-    submitComment,
-    replyTo,
-    setReplyTo,
-    replyText,
-    setReplyText,
-    replyToComment,
-    setDiscussionActionError,
     isModerator,
-    voteOnComment,
-    deletingCommentId,
-    deleteComment,
-    submitCommentEdit,
-    pendingPinId,
-    canPinComments,
-    toggleCommentPin,
     userInfoCache,
   }={},
   // can be ignored if isNew
@@ -133,16 +109,16 @@ export default function ProjectLowerSection({
     refreshEntries,
   }={},
 }) {
-  const focusId = getFocusedCommentId();
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [removingEntryId, setRemovingEntryId] = useState('');
   const [entryActionError, setEntryActionError] = useState('');
+  
   const contestNow = Date.now();
   const contestIsActive = Boolean(contest)
     && (!contest.start_date || contestNow >= new Date(contest.start_date).getTime())
     && (!contest.end_date || contestNow <= new Date(contest.end_date).getTime());
 
-  if(contest && !projectTabs.some(tab => tab.id === 'entries')) {
+  if (contest && !projectTabs.some(tab => tab.id === 'entries')) {
     projectTabs.splice(3, 0, { id: 'entries', label: 'Entries' });
   }
 
@@ -182,107 +158,24 @@ export default function ProjectLowerSection({
       ))}
     </div>
     <div id="project-tab-content" role="tabpanel" aria-labelledby={`project-tab-${projectTab}`}>
-      {(projectTab === 'discussion' && isPublished) && <section className="discussion-section" ref={discussionSectionRef}>
-        <div className="discussion-tabs" role="tablist" aria-label="Project discussions">
-          {discussionTabs.map(tab => (
-            <button
-              className={`discussion-tab${discussionTab === tab.id ? ' is-active' : ''}`}
-              id={`discussion-tab-${tab.id}`}
-              key={tab.id}
-              onClick={() => {
-                setDiscussionTab(tab.id);
-                setCommentSort('recent');
-                setReplyTo(null);
-                setCommentText('');
-                setReplyText('');
-                setDiscussionActionError('');
-              }}
-              role="tab"
-              aria-selected={discussionTab === tab.id}
-              aria-controls="discussion-content"
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-        <div className="discussion-content" id="discussion-content" role="tabpanel" aria-labelledby={`discussion-tab-${discussionTab}`}>
-          {discussionError && <p className="discussion-error" role="alert">{discussionError}</p>}
-          {moderatorError && <p className="discussion-error" role="alert">Moderator check failed: {moderatorError}</p>}
-          {session
-            ? (discussionTab !== 'help' || canStartHelpRequest)
-              ? <Comment
-                profile={profile}
-                comment={{ author_id: session.user.id }}
-                userInfoCache={userInfoCache}
-                isForm
-                form={{
-                  formPrompt: discussionTab === 'questions' ? 'Ask a question' : (
-                    discussionTab === 'help' ? 'Request help' : 'Add a comment'),
-                  formAriaLabel: discussionTab === 'questions' ? 'Ask a question' : (
-                    discussionTab === 'help' ? 'Request help' : 'Write a comment'),
-                  formId: "project-comment-input",
-                  formPlaceholder: discussionTab === 'questions' ? 'Ask a question…' : (
-                    discussionTab === 'help' ? 'Describe what you need help with…' : 'Write a comment…'),
-                  onSubmit: submitComment,
-                  onCancel: null,
-                  onTextChange: setCommentText,
-                  text: commentText,
-                  submitting: submittingComment
-                }}
-              /> : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
-            : <button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in</button>}
-          {!discussionLoadError && !commentsLoading && threads.length > 0 && (
-            <div className="comments-toolbar">
-              <label htmlFor="comment-sort">Sort by:</label>
-              <select
-                id="comment-sort"
-                onChange={event => setCommentSort(event.target.value)}
-                value={commentSort}
-              >
-                <option value="trending">Trending</option>
-                <option value="top">Top Voted</option>
-                <option value="recent">Recent</option>
-              </select>
-            </div>
-          )}
-          {!discussionLoadError && (commentsLoading
-            ? <ProjectSectionSkeleton />
-            : threads.length === 0
-              ? <p className="comments-status">No comments.</p>
-              : <div className="comment-list">
-                {sortedThreads.map(comment => (
-                  <CommentThread
-                    currentProfile={profile}
-                    key={comment.id}
-                    comment={comment}
-                    isModerator={isModerator}
-                    currentUserId={currentUserId}
-                    deletingCommentId={deletingCommentId}
-                    pendingPinId={pendingPinId}
-                    canPin={canPinComments}
-                    replyToId={replyTo?.id}
-                    replyText={replyText}
-                    replyAvatarUrl={session?.user.user_metadata?.avatar_url || session?.user.user_metadata?.picture}
-                    submittingReply={submittingComment}
-                    onReply={replyToComment}
-                    onReplyTextChange={setReplyText}
-                    onReplySubmit={event => submitComment(event, true)}
-                    onReplyCancel={() => {
-                      setReplyTo(null);
-                      setReplyText('');
-                    }}
-                    onVote={voteOnComment}
-                    onDelete={deleteComment}
-                    onEditSubmit={submitCommentEdit}
-                    onTogglePin={toggleCommentPin}
-                    userInfoCache={userInfoCache}
-                    focusId={focusId}
-                    onFocusedLoaded={onFocusedLoaded}
-                  />
-                ))}
-              </div>)}
-        </div>
-      </section>}
+      {(projectTab === 'discussion' && isPublished) && 
+        <Discussion
+          session={session}
+          project={project}
+          profile={profile}
+          discussionData={discussionData}
+          setDiscussionRefresh={setDiscussionRefresh}
+          discussionSectionRef={discussionSectionRef}
+          discussionTab={discussionTab}
+          setDiscussionTab={setDiscussionTab}
+          moderatorError={moderatorError}
+          discussionLoadError={discussionLoadError}
+          commentsLoading={commentsLoading}
+          startDiscussionSignIn={startDiscussionSignIn}
+          isModerator={isModerator}
+          userInfoCache={userInfoCache}
+        />
+      }
       {projectTab === 'documentation' && (
         <DocumentationSections key={documentationSection ?? getDocumentationSection(project)}
           showNavigation={false}
@@ -347,14 +240,14 @@ export default function ProjectLowerSection({
             <>
               <div className="spin-offs-heading">
                 <h2>Your entries</h2>
-                <span>{entries?.filter(entry => entry.projects?.author_id === currentUserId).length ?? 0}</span>
+                <span>{entries?.filter(entry => entry.projects?.author_id === session.user.id).length ?? 0}</span>
               </div>
-              {entries?.filter(entry => entry.projects?.author_id === currentUserId).length === 0 && (
+              {entries?.filter(entry => entry.projects?.author_id === session.user.id).length === 0 && (
                 <p className="state-message">You have not submitted a program to this contest.</p>
               )}
-              {entries?.filter(entry => entry.projects?.author_id === currentUserId).length > 0 && (
+              {entries?.filter(entry => entry.projects?.author_id === session.user.id).length > 0 && (
                 <div className="project-grid" aria-label="Your contest entries">
-                  {entries.filter(entry => entry.projects?.author_id === currentUserId).map(entry => (
+                  {entries.filter(entry => entry.projects?.author_id === session.user.id).map(entry => (
                     <article className="project-card" key={`your-${entry.id}`}>
                       <Link className="project-card-preview" to={`/project/${entry.projects.id}`}>
                         {entry.projects.thumbnail && <img src={entry.projects.thumbnail} alt="" loading="lazy" />}

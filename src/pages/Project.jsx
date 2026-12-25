@@ -10,23 +10,14 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
-import { saveCommentVote } from '../lib/comment-votes';
-import { createComment, removeComment, updateComment, setCommentPin } from '../lib/comment-actions';
 import { loadProject, ProjectNotFoundError } from '../lib/loadProject';
 import NotFound from './NotFound';
 import CloverLoading from '../components/CloverLoading';
 import { useProfileStatus } from '../App';
-import FlagForm from '../components/FlagForm'
 import ProfileAvatar from '../components/ProfileAvatar';
 import ProjectLowerSection from './project-editor/ProjectLowerSection';
 import '../styles/project-skeleton.css';
 import handleSubscribe from './profile/subscribe';
-
-const discussionTabs = [
-  { id: 'help', label: 'Help Requests' },
-  { id: 'questions', label: 'Questions' },
-  { id: 'tips_thanks', label: 'Comments' },
-];
 
 /**
  * @param {Object|Object[]} profiles
@@ -36,60 +27,6 @@ const discussionTabs = [
  */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
-}
-
-/**
- * Groups comments under their top-level comment. Threads with pinned replies sort those first.
- * @param {Object[]} comments
- * @returns {Object[]}
- * @function buildThreads
- * @memberof module:pages/Project~
- */
-function buildThreads(comments) {
-  const threads = comments.map(comment => ({ ...comment, replies: [] }));
-  const byId = new Map(threads.map(comment => [comment.id, comment]));
-  const roots = [];
-
-  for (const comment of threads) {
-    let root = comment;
-    const visited = new Set();
-    while (root.parent_id && byId.has(root.parent_id) && !visited.has(root.id)) {
-      visited.add(root.id);
-      root = byId.get(root.parent_id);
-    }
-
-    if (root.id === comment.id) roots.push(comment);
-    else root.replies.push(comment);
-  }
-
-  /**
-   * @param {Object} comment
-   * @returns {boolean}
-   * @function containsPinned
-   * @memberof module:pages/Project~
-   */
-  function containsPinned(comment) {
-    return comment.is_pinned || comment.replies.some(containsPinned);
-  }
-
-  /**
-   * Pinned first, then oldest.
-   * @param {Object} comment
-   * @function sortReplies
-   * @memberof module:pages/Project~
-   */
-  function sortReplies(comment) {
-    comment.replies.sort((left, right) => {
-      const leftPinned = containsPinned(left);
-      const rightPinned = containsPinned(right);
-      if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
-      return new Date(left.created_at).getTime() - new Date(right.created_at).getTime();
-    });
-    comment.replies.forEach(sortReplies);
-  }
-
-  roots.forEach(sortReplies);
-  return roots;
 }
 
 /**
@@ -134,21 +71,13 @@ export default function Project() {
   const [discussionTab, setDiscussionTab] = useState('tips_thanks');
   const [projectTab, setProjectTab] = useState('documentation');
   const [documentationSection, setDocumentationSection] = useState();
-  const [discussionData, setDiscussionData] = useState({ key: '', comments: [], error: '' });
   const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
   const [contestData, setContestData] = useState({ key: '', contest: null, error: '' });
   const [contestEntryData, setContestEntryData] = useState({ key: '', entries: [], error: '' });
   const [contestEntryRevision, setContestEntryRevision] = useState(0);
-  const [commentSort, setCommentSort] = useState('recent');
-  const [commentText, setCommentText] = useState('');
-  const [replyText, setReplyText] = useState('');
-  const [replyTo, setReplyTo] = useState(null);
-  const [discussionActionError, setDiscussionActionError] = useState('');
+  const [projectActionError, setProjectActionError] = useState('');
   const [discussionRefresh, setDiscussionRefresh] = useState(0);
   const [moderatorCheck, setModeratorCheck] = useState({ userId: null, isModerator: false, error: '' });
-  const [submittingComment, setSubmittingComment] = useState(false);
-  const [deletingCommentId, setDeletingCommentId] = useState('');
-  const [pendingPinId, setPendingPinId] = useState('');
   const [collabOpen, setCollabOpen] = useState(false);
   const [contributorUsername, setContributorUsername] = useState('');
   const [contributorSuggestions, setContributorSuggestions] = useState([]);
@@ -158,7 +87,7 @@ export default function Project() {
   const [collabSaving, setCollabSaving] = useState(false);
   const [collabError, setCollabError] = useState('');
   const [collabStatus, setCollabStatus] = useState('');
-  const [userInfoCache] = useState({}); // Cache for storing user info on discussions
+  const userInfoCache = useRef({}); // Cache for storing user info on discussions
   const discussionSectionRef = useRef(null);
   const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
@@ -178,19 +107,14 @@ export default function Project() {
   const authorId = project?.author_id;
   const subscribed = Boolean(currentUserId && authorId && subscribedAuthorId === authorId);
   const canDiscuss = Boolean(project?.is_published);
-  const canStartHelpRequest = Boolean(currentUserId && project?.author_id === currentUserId);
   // Excludes discussionRefresh so the current comments stay visible while they reload.
   const discussionKey = `${projectId ?? ''}:${discussionTab}`;
   const hasDiscussionData = discussionData.key === discussionKey;
   const hasSpinOffData = spinOffData.key === projectId;
-  const comments = hasDiscussionData ? discussionData.comments : [];
   const commentsLoading = Boolean(projectId && canDiscuss && !hasDiscussionData);
   const discussionLoadError = hasDiscussionData ? discussionData.error : '';
-  const discussionError = discussionActionError || discussionLoadError;
   const isModerator = Boolean(currentUserId && moderatorCheck.userId === currentUserId && moderatorCheck.isModerator);
   const moderatorError = currentUserId && moderatorCheck.userId === currentUserId ? moderatorCheck.error : '';
-  const isProjectOwner = Boolean(currentUserId && project?.author_id === currentUserId);
-  const canPinComments = isProjectOwner;
 
   const profile = useProfileStatus(session?.user?.id);
 
@@ -398,35 +322,6 @@ export default function Project() {
   }, [projectId, contestData, contestEntryRevision, supplementalReady, projectTab]);
 
   useEffect(() => {
-    if (!supplementalReady || !canDiscuss || projectTab !== 'discussion') return;
-    let active = true;
-
-    loadProjectComments(projectId, discussionTab, session)
-      .then(comments => {
-        if (!active) return;
-        setDiscussionData({
-          key: discussionKey,
-          comments,
-          error: '',
-        });
-      })
-      .catch(loadError => {
-        if (!active) return;
-        setDiscussionData({
-          key: discussionKey,
-          comments: [],
-          error: loadError instanceof Error ? loadError.message : String(loadError),
-        });
-      })
-      .finally(() => {
-        if (!active) return;
-        setDeletingCommentId('');
-      });
-
-    return () => { active = false; };
-  }, [projectId, canDiscuss, discussionTab, discussionRefresh, discussionKey, session, supplementalReady, projectTab]);
-
-  useEffect(() => {
     if (!currentUserId) return;
     let active = true;
 
@@ -532,12 +427,12 @@ export default function Project() {
   async function toggleStar() {
     if (!project || starSaving) return;
     if (!session) {
-      await startDiscussionSignIn();
+      startDiscussionSignIn();
       return;
     }
 
     setStarSaving(true);
-    setDiscussionActionError('');
+    setProjectActionError('');
 
     try {
       if (starred && starredSource === 'legacy') {
@@ -550,7 +445,7 @@ export default function Project() {
       setStarredProjectId(starred ? null : project.id);
       setStarredSource(starred ? null : 'v2');
     } catch (error) {
-      setDiscussionActionError(error.message);
+      setProjectActionError(error.message);
     }
     setStarSaving(false);
   }
@@ -563,7 +458,7 @@ export default function Project() {
   async function voteUpProject() {
     if (!project) return;
     if (!session) {
-      await startDiscussionSignIn();
+      startDiscussionSignIn();
       return;
     }
     if (voted) return;
@@ -577,169 +472,8 @@ export default function Project() {
       setProject(current => current && ({ ...current, vote_count: updated.count }));
     } catch (voteError) {
       setVotedProjectId(null);
-      setDiscussionActionError(voteError.message);
+      setProjectActionError(voteError.message);
     }
-  }
-
-  /**
-   * Posts a comment or reply after checking account status.
-   * @param {Event} event
-   * @param {boolean} [isReply]
-   * @function submitComment
-   * @memberof module:pages/Project~
-   */
-  async function submitComment(event, isReply = false) {
-    event.preventDefault();
-    if (!session) {
-      await startDiscussionSignIn();
-      return;
-    }
-
-    const body = (isReply ? replyText : commentText).trim();
-    if (!body) return;
-    setSubmittingComment(true);
-    setDiscussionActionError('');
-
-    try {
-      if (!profile || profile.userId !== session.user.id) {
-        setDiscussionActionError('Could not verify your account status. Please try again.');
-        return;
-      }
-      if (profile.error) {
-        setDiscussionActionError(`Could not verify your account status: ${profile.error}`);
-        return;
-      }
-      if (profile.standing !== 'outstanding') {
-        setDiscussionActionError('Your account is suspended or banned and cannot post right now.');
-        return;
-      }
-      await createComment({
-        projectId: project.id, parent: isReply ? replyTo : null,
-        category: isReply && replyTo
-          ? replyTo.category
-          : discussionTab === 'tips_thanks' ? 'tips' : discussionTab,
-        body, session, supabase, contentRequest,
-      });
-      if (isReply) {
-        setReplyText('');
-        setReplyTo(null);
-      } else {
-        setCommentText('');
-      }
-      setDiscussionRefresh(version => version + 1);
-    } catch (insertError) {
-      setDiscussionActionError(insertError instanceof Error ? insertError.message : String(insertError));
-    } finally {
-      setSubmittingComment(false);
-    }
-  }
-
-  /**
-   * @param {Object} comment
-   * @param {number} value
-   * @function voteOnComment
-   * @memberof module:pages/Project~
-   */
-  async function voteOnComment(comment, value, setPendingVote) {
-    if (!session) {
-      await startDiscussionSignIn();
-      return;
-    }
-
-    setPendingVote(true);
-    setDiscussionActionError('');
-    try {
-      await saveCommentVote(comment, value, session, supabase, contentRequest);
-      setDiscussionRefresh(version => version + 1);
-    } catch (voteError) {
-      setDiscussionActionError(voteError instanceof Error ? voteError.message : String(voteError));
-    } finally {
-      setPendingVote(false);
-    }
-  }
-
-  /**
-   * For the author or a moderator, after confirmation.
-   * @param {Object} comment
-   * @function deleteComment
-   * @memberof module:pages/Project~
-   */
-  async function deleteComment(comment) {
-    if (!isModerator && comment.author_id !== currentUserId) return;
-    if (!window.confirm('Delete this comment and its replies?')) return;
-
-    setDeletingCommentId(comment.id);
-    setDiscussionActionError('');
-    try {
-      await removeComment(comment, session, supabase, contentRequest);
-      setDiscussionRefresh(version => version + 1);
-    } catch (deleteError) {
-      setDiscussionActionError(deleteError instanceof Error ? deleteError.message : String(deleteError));
-      setDeletingCommentId('');
-    }
-  }
-
-  /**
-   * @param {Event} event
-   * @param {Object} comment
-   * @function submitCommentEdit
-   * @memberof module:pages/Project~
-   */
-  async function submitCommentEdit(event, comment, newText, setSubmittingEdit, setIsBeingEdited) {
-    event.preventDefault();
-    const body = newText.trim();
-    if (!body || comment.author_id !== currentUserId) return;
-
-    setSubmittingEdit(true);
-    setDiscussionActionError('');
-    try {
-      await updateComment(comment, body, session, supabase, contentRequest);
-      setDiscussionData(current => ({
-        ...current,
-        comments: current.comments.map(item => item.id === comment.id ? { ...item, body } : item),
-      }));
-      setIsBeingEdited(false);
-      setDiscussionRefresh(version => version + 1);
-    } catch (updateError) {
-      setDiscussionActionError(updateError instanceof Error ? updateError.message : String(updateError));
-    } finally {
-      setSubmittingEdit(false);
-    }
-  }
-
-  /**
-   * @param {Object} comment
-   * @function toggleCommentPin
-   * @memberof module:pages/Project~
-   */
-  async function toggleCommentPin(comment) {
-    if (!canPinComments) return;
-
-    setPendingPinId(comment.id);
-    setDiscussionActionError('');
-    try {
-      await setCommentPin(comment, session, supabase, contentRequest);
-      setDiscussionRefresh(version => version + 1);
-    } catch (pinError) {
-      setDiscussionActionError(pinError instanceof Error ? pinError.message : String(pinError));
-    } finally {
-      setPendingPinId('');
-    }
-  }
-
-  /**
-   * Opens the reply form.
-   * @param {Object} comment
-   * @function replyToComment
-   * @memberof module:pages/Project~
-   */
-  function replyToComment(comment) {
-    if (!session) {
-      void startDiscussionSignIn();
-      return;
-    }
-    setReplyTo(comment);
-    setReplyText('');
   }
 
   /**
@@ -749,10 +483,10 @@ export default function Project() {
    */
   function openHelpRequests() {
     setDiscussionTab('help');
-    setReplyTo(null);
-    setCommentText('');
-    setReplyText('');
-    setDiscussionActionError('');
+    //setReplyTo(null);
+    //setCommentText('');
+    //setReplyText('');
+    setProjectActionError('');
     window.requestAnimationFrame(() => {
       discussionSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
@@ -922,43 +656,6 @@ export default function Project() {
     setCollabSaving(false);
   }
 
-  const threads = buildThreads(comments);
-  /**
-   * @param {Object} comment
-   * @returns {boolean}
-   * @function containsPinnedComment
-   * @memberof module:pages/Project~
-   */
-  const containsPinnedComment = comment => (
-    comment.is_pinned || comment.replies.some(containsPinnedComment)
-  );
-  const sortedThreads = [...threads].sort((left, right) => {
-    const leftPinned = containsPinnedComment(left);
-    const rightPinned = containsPinnedComment(right);
-    if (leftPinned !== rightPinned) return leftPinned ? -1 : 1;
-    const leftTime = new Date(left.created_at).getTime();
-    const rightTime = new Date(right.created_at).getTime();
-    if (commentSort === 'top') {
-      const voteDifference = (right.upvotes - right.downvotes) - (left.upvotes - left.downvotes);
-      return voteDifference || rightTime - leftTime;
-    }
-    if (commentSort === 'trending') {
-      /**
-       * Vote score that decays with age.
-       * @param {Object} comment
-       * @returns {number}
-       * @function trendScore
-       * @memberof module:pages/Project~
-       */
-      const trendScore = comment => {
-        const ageHours = Math.max(0, (Date.now() - new Date(comment.created_at).getTime()) / 3600000);
-        return (comment.upvotes - comment.downvotes + 1) / Math.pow(ageHours + 2, 0.6);
-      };
-      return trendScore(right) - trendScore(left) || rightTime - leftTime;
-    }
-    return rightTime - leftTime;
-  });
-
   if (authLoading || loading || loadedFor !== `${id}:${currentUserId ?? 'guest'}:${loadRevision}`) {
     return <main className="project-page"><CloverLoading label="Loading project…" /></main>;
   }
@@ -1118,46 +815,25 @@ export default function Project() {
         </>}
         contestRules={contestData.key === projectId ? contestData.contest?.rules : null}
       />
+      {projectActionError && <p className="discussion-error" role="alert">{projectActionError}</p>}
 
       <ProjectLowerSection
         documentationSection={documentationSection}
         isNew={false}
         isPublished={project.is_published}
-        identity={{ project, currentUserId, session, profile }}
+        identity={{ project, session, profile }}
         tabs={{ projectTab, setProjectTab }}
         discussion={{
-          discussionTabs,
+          discussionData,
+          setDiscussionRefresh,
           discussionSectionRef,
           discussionTab,
           setDiscussionTab,
-          discussionError,
           moderatorError,
           discussionLoadError,
           commentsLoading,
-          canStartHelpRequest,
           startDiscussionSignIn,
-          commentSort,
-          setCommentSort,
-          threads,
-          sortedThreads,
-          commentText,
-          setCommentText,
-          submittingComment,
-          submitComment,
-          replyTo,
-          setReplyTo,
-          replyText,
-          setReplyText,
-          replyToComment,
-          setDiscussionActionError,
           isModerator,
-          voteOnComment,
-          deletingCommentId,
-          deleteComment,
-          submitCommentEdit,
-          pendingPinId,
-          canPinComments,
-          toggleCommentPin,
           userInfoCache,
         }}
         spinOffs={{ hasSpinOffData, spinOffData }}

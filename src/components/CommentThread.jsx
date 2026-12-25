@@ -150,7 +150,6 @@ export default function CommentThread({
               rootComment={rootComment}
               isModerator={isModerator}
               currentUserId={currentUserId}
-              pendingVoteId={pendingVoteId}
               deletingCommentId={deletingCommentId}
               pendingPinId={pendingPinId}
               canPin={canPin}
