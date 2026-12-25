@@ -10,25 +10,7 @@ import { supabase } from '../lib/supabase';
 import { contentId, contentPages, contentRequest } from '../lib/content-api';
 import { loadNotificationSources, markUnreadNotificationSources } from '../lib/notification-compat';
 import ModMessage from '../components/ModMessage'
-
-/**
- * @param {string} value
- * @returns {string}
- * @function timeAgo
- * @memberof module:pages/Notifications~
- */
-function timeAgo(value) {
-  const seconds = Math.max(0, Math.floor((Date.now() - new Date(value).getTime()) / 1000));
-  if (!Number.isFinite(seconds)) return '';
-  if (seconds < 60) return 'just now';
-  const [unit, duration] = seconds < 3600
-    ? ['minute', 60]
-    : seconds < 86400
-      ? ['hour', 3600]
-      : ['day', 86400];
-  const count = Math.floor(seconds / duration);
-  return `${count} ${unit}${count === 1 ? '' : 's'} ago`;
-}
+import timeAgo from '../lib/timeAgo'
 
 /**
  * Lists notifications from both stores.
@@ -411,7 +393,7 @@ export default function Notifications() {
                           : comment?.category === 'help'
                             ? 'posted a help request on'
                             : 'commented on'
-                            
+
                 return (
                   <li className={`notification-item${notification.read_at ? '' : ' is-unread'}`} key={notification.id}>
                     <button className="notification-open" onClick={() => void openNotification(notification)}>
@@ -419,7 +401,7 @@ export default function Notifications() {
                       <span className="notification-copy">
                         <span>
                           <strong>{isModerator ? 'A moderator ' : ''}{actor?.username || 'A member'}</strong> {action}
-                          {!isProfilePost && <> <strong>{project?.title ||  isModerator ? '' : 'a program'}</strong></>}
+                          {!isProfilePost && <> <strong>{project?.title ||  (isModerator ? '' : 'a program')}</strong></>}
                         </span>
                         {(profilePost?.body || comment?.body) && (
                           <span className="notification-excerpt">{profilePost?.body || comment?.body}</span>
