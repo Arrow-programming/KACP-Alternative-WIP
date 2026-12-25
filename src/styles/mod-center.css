@@ -397,19 +397,30 @@
     border-radius: var(--bigger-radius);
 }
 .user-lookup-standing[data-standing='outstanding'] {
-    background-color: rgba(0, 161, 35, 0.4);
+    background-color: var(--outstanding-subtle);
 
-    border: 1px solid rgb(8, 226, 0);
+    border: var(--outstanding-solid);
 }
 .user-lookup-standing[data-standing='suspended'] {
-    background-color: rgba(150, 135, 0, 0.4);
-
-    border: 1px solid rgb(179, 167, 0);
+    background-color: var(--suspended-subtle);
+    border: var(--suspended-solid);
 }
 .user-lookup-standing[data-standing='banned'] {
-    background-color: rgba(214, 0, 0, 0.4);
+    background-color: var(--banned-subtle);
 
-    border: 1px solid rgb(231, 0, 0);
+    border: var(--banned-solid);
+}
+:root.dark .user-lookup-standing[data-standing='suspended'] {
+    background-color: var(--dark-suspended-subtle);
+    border: var(--dark-suspended-solid);
+}
+:root.dark .user-lookup-standing[data-standing='outstanding'] {
+    background-color: var(--dark-outstanding-subtle);
+    border: var(--dark-outstanding-solid);
+}
+:root.dark .user-lookup-standing[data-standing='banned'] {
+    background-color: var(--dark-banned-subtle);
+    border: var(--dark-banned-solid);
 }
 .user-lookup-actions {
     display: flex;
