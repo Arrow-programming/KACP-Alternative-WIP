@@ -89,13 +89,13 @@ export default function Discussion({
   const threads = useMemo(() => buildThreads(comments), [comments]);
   const sortedThreads = useMemo(() => sortThreads(threads, commentSort), [threads, commentSort]);
 
-  const discussionError = discussionActionError ?? discussionLoadError;
   const isProjectOwner = project?.author_id === session?.user.id;
   const canPinComments = isProjectOwner, canStartHelpRequest = isProjectOwner;
   const commentsLoading = Boolean(project?.is_published && !discussionData.hasLoaded);
-  const discussionLoadError = project.hasLoaded ? discussionData.error : null;
+  const discussionLoadError = project.hasLoaded ? discussionData.error : '';
+  const discussionError = discussionActionError || discussionLoadError;
   const isModerator = Boolean(moderatorCheck.hasLoaded && moderatorCheck.isModerator);
-  const moderatorError = moderatorCheck.hasLoaded ? moderatorCheck.error : null;
+  const moderatorError = moderatorCheck.hasLoaded ? moderatorCheck.error : '';
 
   useEffect(() => {
     if (!project || !project?.is_published) return;
