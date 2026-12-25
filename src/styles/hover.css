@@ -39,7 +39,7 @@
 
   /* Buttons without a box (marked by lib/ripple.js): only the text reacts.
      !important outranks the many per-page hover backgrounds. */
-  .text-hover.text-hover:hover:not(:disabled) {
+  [data-text-hover][data-text-hover]:hover:not(:disabled) {
     color: var(--primary) !important;
     background-color: transparent !important;
     box-shadow: none !important;
@@ -49,7 +49,7 @@
 
   /* Already green (e.g. "Comment"): shift toward the text color so the change shows. */
   .mention-text.mention-text:hover,
-  .text-hover.text-hover.is-accent:hover:not(:disabled) {
+  [data-text-hover][data-text-hover][data-accent]:hover:not(:disabled) {
     color: color-mix(in srgb, var(--primary) 45%, var(--ink)) !important;
   }
 

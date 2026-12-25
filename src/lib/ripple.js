@@ -1,7 +1,7 @@
 /**
  * Click and hover feedback that depends on whether a button has a visible box.
  * Boxed buttons get a pulse from the clicked point, drawn in an overlay on `body`.
- * Buttons without a box are marked `text-hover`, so only their text reacts (hover.css).
+ * Buttons without a box are marked `data-text-hover`, so only their text reacts (hover.css).
  * @module lib/ripple
  */
 const BUTTONS = 'button, [role="button"], .button-primary, .button-secondary, .nav-create, .nav-login, .btn';
@@ -29,12 +29,13 @@ function isAccent(element) {
 const HOVERABLE = `${BUTTONS}, summary, .site-nav a, .nav-account-menu > a, .docs-section-nav a, .notifications-back`;
 
 // Checked as the pointer enters, while the hover transition is still at its resting style.
+// Stored as data attributes because React overwrites className when a tab is selected.
 document.addEventListener('pointerover', event => {
   const button = event.target.closest?.(HOVERABLE);
   if (!button || button.contains(event.relatedTarget)) return;
-  button.classList.toggle('text-hover', !isBoxed(button));
+  button.toggleAttribute('data-text-hover', !isBoxed(button));
   // Read before the hover color has moved away from its resting value.
-  button.classList.toggle('is-accent', isAccent(button));
+  button.toggleAttribute('data-accent', isAccent(button));
 }, true);
 
 document.addEventListener('click', event => {
