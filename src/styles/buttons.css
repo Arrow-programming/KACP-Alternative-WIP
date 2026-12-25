@@ -1,0 +1,18 @@
+/* Two button styles for the whole site: primary (Spin-off) and secondary (Restart).
+   Loaded last, on the app and the cover page. */
+:root { --on-primary: #fff; --button-line: color-mix(in srgb, var(--ink) 40%, transparent); }
+:root.dark { --on-primary: #0d1117; }
+
+:is(.button-primary,.project-spinoff-action,.submit,.verify-confirm,.file-tab-submit,.arcade-play,.not-found__home-link,.btn.primary):not(#_), :is(.button-secondary,.project-reload-action:not(.project-spinoff-action),.verify-cancel,.post-cancel,.file-tab-cancel,.resolve-dismiss,.project-help-action,.unsub,.report-user,.nav-login,.not-found__browse-link,.btn.secondary,.btn.standard):not(#_) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 40px; padding: 8px 18px; border: 1px solid; border-radius: 8px;
+  font: 700 14px/1.2 'Segoe UI', Arial, sans-serif; text-decoration: none;
+  text-transform: none; box-shadow: none; cursor: pointer;
+}
+:is(.button-primary,.project-spinoff-action,.submit,.verify-confirm,.file-tab-submit,.arcade-play,.not-found__home-link,.btn.primary):not(#_) { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+:is(.button-primary,.project-spinoff-action,.submit,.verify-confirm,.file-tab-submit,.arcade-play,.not-found__home-link,.btn.primary):not(#_):hover:not(:disabled) { background: var(--primary-hover); border-color: var(--primary-hover); }
+:is(.button-secondary,.project-reload-action:not(.project-spinoff-action),.verify-cancel,.post-cancel,.file-tab-cancel,.resolve-dismiss,.project-help-action,.unsub,.report-user,.nav-login,.not-found__browse-link,.btn.secondary,.btn.standard):not(#_) { background: transparent; border-color: var(--button-line); color: var(--ink); }
+:is(.button-secondary,.project-reload-action:not(.project-spinoff-action),.verify-cancel,.post-cancel,.file-tab-cancel,.resolve-dismiss,.project-help-action,.unsub,.report-user,.nav-login,.not-found__browse-link,.btn.secondary,.btn.standard):not(#_):hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+:is(.button-primary,.project-spinoff-action,.submit,.verify-confirm,.file-tab-submit,.arcade-play,.not-found__home-link,.btn.primary):not(#_):disabled, :is(.button-secondary,.project-reload-action:not(.project-spinoff-action),.verify-cancel,.post-cancel,.file-tab-cancel,.resolve-dismiss,.project-help-action,.unsub,.report-user,.nav-login,.not-found__browse-link,.btn.secondary,.btn.standard):not(#_):disabled { opacity: .6; cursor: not-allowed; }
+:is(.button-primary,.project-spinoff-action,.submit,.verify-confirm,.file-tab-submit,.arcade-play,.not-found__home-link,.btn.primary):not(#_):focus-visible, :is(.button-secondary,.project-reload-action:not(.project-spinoff-action),.verify-cancel,.post-cancel,.file-tab-cancel,.resolve-dismiss,.project-help-action,.unsub,.report-user,.nav-login,.not-found__browse-link,.btn.secondary,.btn.standard):not(#_):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+[hidden] { display: none !important; }
