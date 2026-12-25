@@ -14,22 +14,11 @@ import { loadProject, ProjectNotFoundError } from '../lib/loadProject';
 import NotFound from './NotFound';
 import CloverLoading from '../components/CloverLoading';
 import { useProfileStatus } from '../App';
-import ProfileAvatar from '../components/ProfileAvatar';
 import '../styles/project-skeleton.css';
 import handleSubscribe from './profile/subscribe';
 
 // Comments, documentation and other tabs download after the program, so they never hold it up.
 const ProjectLowerSection = lazy(() => import('./project-editor/ProjectLowerSection'));
-
-/**
- * @param {Object|Object[]} profiles
- * @returns {Object}
- * @function getProfile
- * @memberof module:pages/Project~
- */
-function getProfile(profiles) {
-  return Array.isArray(profiles) ? profiles[0] : profiles;
-}
 
 /**
  * Checks that a loaded row has a usable code format.
@@ -72,13 +61,11 @@ export default function Project() {
   const [error, setError] = useState('');
   const [projectTab, setProjectTab] = useState('documentation');
   const [documentationSection, setDocumentationSection] = useState();
-  const [spinOffData, setSpinOffData] = useState({ key: '', projects: [], error: '' });
   const [contestData, setContestData] = useState({ key: '', contest: null, error: '' });
   const [contestEntryData, setContestEntryData] = useState({ key: '', entries: [], error: '' });
   const [contestEntryRevision, setContestEntryRevision] = useState(0);
   const [projectActionError, setProjectActionError] = useState('');
   const discussionSectionRef = useRef(null);
-  const currentUserId = session?.user.id ?? null;
   const projectId = project?.id;
   const [supplementalProjectId, setSupplementalProjectId] = useState(null);
   const supplementalReady = Boolean(projectId && supplementalProjectId === projectId);
@@ -88,14 +75,13 @@ export default function Project() {
   const [starredProjectId, setStarredProjectId] = useState(null);
   const [starredSource, setStarredSource] = useState(null);
   const [starSaving, setStarSaving] = useState(false);
-  const voted = Boolean(currentUserId && projectId && votedProjectId === projectId);
-  const starred = Boolean(currentUserId && projectId && starredProjectId === projectId);
+  const voted = Boolean(session?.user.id && projectId && votedProjectId === projectId);
+  const starred = Boolean(session?.user.id && projectId && starredProjectId === projectId);
   const [subscribedAuthorId, setSubscribedAuthorId] = useState(null);
   const [authorSubscription, setAuthorSubscription] = useState(null);
   const [subscriptionSaving, setSubscriptionSaving] = useState(false);
   const authorId = project?.author_id;
-  const subscribed = Boolean(currentUserId && authorId && subscribedAuthorId === authorId);
-  const hasSpinOffData = spinOffData.key === projectId;
+  const subscribed = Boolean(session?.user.id && authorId && subscribedAuthorId === authorId);
 
   const profile = useProfileStatus(session?.user?.id);
 
@@ -147,7 +133,7 @@ export default function Project() {
       setNotFound(false);
       setProject(null);
       try {
-        const loaded = await loadProject(supabase, id, currentUserId, undefined, {
+        const loaded = await loadProject(supabase, id, session?.user.id, undefined, {
           deferDetails: true, prefetchCode: getPublishedProjectCode,
         });
         if (!active) return;
@@ -160,7 +146,7 @@ export default function Project() {
         else setError(loadError instanceof Error ? loadError.message : String(loadError));
       } finally {
         if (active) {
-          setLoadedFor(`${id}:${currentUserId ?? 'guest'}:${loadRevision}`);
+          setLoadedFor(`${id}:${session?.user.id ?? 'guest'}:${loadRevision}`);
           setLoading(false);
         }
       }
@@ -168,36 +154,7 @@ export default function Project() {
 
     void fetchProject();
     return () => { active = false; };
-  }, [authLoading, id, currentUserId, loadRevision]);
-
-  useEffect(() => {
-    if (!supplementalReady || projectTab !== 'spin-offs') return;
-    let active = true;
-
-    supabase.from('projects')
-      .select('id,title,author_id,created_at,thumbnail:code->>thumbnail,profiles(username)')
-      .eq('parent_project_id', projectId)
-      .eq('is_published', true)
-      .order('created_at', { ascending: false })
-      .then(({ data, error: queryError }) => {
-        if (!active) return;
-        setSpinOffData({
-          key: projectId,
-          projects: queryError ? [] : data ?? [],
-          error: queryError?.message ?? '',
-        });
-      })
-      .catch(loadError => {
-        if (!active) return;
-        setSpinOffData({
-          key: projectId,
-          projects: [],
-          error: loadError instanceof Error ? loadError.message : String(loadError),
-        });
-      });
-
-    return () => { active = false; };
-  }, [projectId, projectTab, supplementalReady]);
+  }, [authLoading, id, session?.user.id, loadRevision]);
 
   useEffect(() => {
     if (!supplementalReady) return;
@@ -276,11 +233,11 @@ export default function Project() {
   }, [projectId, session, project?.is_published, supplementalReady]);
 
   useEffect(() => {
-    if (!supplementalReady || !currentUserId) return;
+    if (!supplementalReady || !session?.user.id) return;
     let active = true;
     Promise.all([
       supabase.from('project_favorites').select('project_id')
-        .eq('project_id', projectId).eq('user_id', currentUserId).maybeSingle(),
+        .eq('project_id', projectId).eq('user_id', session?.user.id).maybeSingle(),
       contentRequest(`/api/v2/projects/${contentId(projectId)}/favorite`, { session }),
     ]).then(([old, fresh]) => {
       if (!active) return;
@@ -288,7 +245,7 @@ export default function Project() {
       setStarredSource(old.data ? 'legacy' : fresh.viewerFavorite ? 'v2' : null);
     }).catch(() => {});
     return () => { active = false; };
-  }, [projectId, currentUserId, session, supplementalReady]);
+  }, [projectId, session?.user.id, session, supplementalReady]);
   useEffect(() => {
     if (!supplementalReady || !authorId) return;
     let active = true;
@@ -310,7 +267,7 @@ export default function Project() {
       });
 
     return () => { active = false; window.clearTimeout(timeout); };
-  }, [authorId, currentUserId, session, supplementalReady]);
+  }, [authorId, session?.user.id, session, supplementalReady]);
 
   /**
    * Opens the login page.
@@ -323,7 +280,7 @@ export default function Project() {
 
   async function subscribeToAuthor() {
     if (!session) { startDiscussionSignIn(); return; }
-    if (subscriptionSaving || subscribed || currentUserId === authorId) return;
+    if (subscriptionSaving || subscribed || session?.user.id === authorId) return;
     setSubscriptionSaving(true);
     try {
       await handleSubscribe(session, { id: authorId }, supabase,
@@ -407,7 +364,7 @@ export default function Project() {
     });
   }
 
-  if (authLoading || loading || loadedFor !== `${id}:${currentUserId ?? 'guest'}:${loadRevision}`) {
+  if (authLoading || loading || loadedFor !== `${id}:${session?.user.id ?? 'guest'}:${loadRevision}`) {
     return <main className="project-page"><CloverLoading label="Loading project…" /></main>;
   }
   if (notFound) return <NotFound />;
@@ -432,10 +389,9 @@ export default function Project() {
         setProject={setProject}
         projectTab={projectTab}
         setProjectTab={setProjectTab}
-        currentUserId={currentUserId}
         openHelpRequests={openHelpRequests}
         headingActions={project.is_published && <ProjectHeaderActions
-          project={project} isAuthor={currentUserId === authorId} voted={voted} voteCount={project.vote_count ?? 0}
+          project={project} isAuthor={session?.user.id === authorId} voted={voted} voteCount={project.vote_count ?? 0}
           onVote={voteUpProject} starred={starred} starSaving={starSaving} starredSource={starredSource} onStar={toggleStar}
         />}
         authorSubscription={<>
@@ -445,7 +401,7 @@ export default function Project() {
             {authorSubscription.count === null ? 'Subscribers unavailable'
               : `${authorSubscription.count.toLocaleString()} ${authorSubscription.count === 1 ? 'subscriber' : 'subscribers'}`}
           </span>}
-          {currentUserId !== authorId && (authorSubscription?.authorId !== authorId
+          {session?.user.id !== authorId && (authorSubscription?.authorId !== authorId
             ? <span className="loading project-subscribe-placeholder" aria-hidden="true" />
             : <button type="button" className="button-primary project-author-subscribe"
             onClick={subscribeToAuthor} disabled={subscriptionSaving || subscribed}>
@@ -470,7 +426,6 @@ export default function Project() {
             discussionSectionRef,
             startDiscussionSignIn,
           }}
-          spinOffs={{ hasSpinOffData, spinOffData }}
           contest={{
             contest: contestData.key === projectId ? contestData.contest : null,
             entries: contestEntryData.key === contestData.contest?.id ? contestEntryData.entries : [],

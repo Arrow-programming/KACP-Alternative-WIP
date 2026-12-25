@@ -11,6 +11,7 @@ import { supabase } from '../../lib/supabase';
 import ContestEntryModal from '../../components/ContestEntryModal';
 import ProjectSectionSkeleton from '../../components/ProjectSectionSkeleton';
 import Discussion from './Discussion';
+import SpinOffs from './SpinOffs';
 
 /**
  * @returns {?string} The `comment` URL parameter.
@@ -86,11 +87,6 @@ export default function ProjectLowerSection({
     discussionSectionRef,
     startDiscussionSignIn,
   }={},
-  // can be ignored if isNew
-  spinOffs: {
-    hasSpinOffData,
-    spinOffData,
-  }={},
   contest: {
     contest,
     entries,
@@ -164,43 +160,10 @@ export default function ProjectLowerSection({
       )}
       {projectTab === 'guidelines' && (<section className="project-tab-message"><Guidelines /></section>)}
       {projectTab === 'spin-offs'  && (
-        <section className="project-spin-offs">
-          <div className="spin-offs-intro">
-            <p>If you save a spin-off of this project, you will see it here (as well as in your My Projects list).</p>
-            {session && <Link className="button-secondary" to={`/profile/${session.user.id}`}>Browse My Projects</Link>}
-          </div>
-          <div className="spin-offs-heading">
-            <h2>All Spin-offs</h2>
-            <span>Recent</span>
-          </div>
-          {!hasSpinOffData && <ProjectSectionSkeleton cards label="Loading spin-offs" />}
-          {hasSpinOffData && spinOffData.error && (
-            <p className="state-message state-error" role="alert">{spinOffData.error}</p>
-          )}
-          {hasSpinOffData && !spinOffData.error && spinOffData.projects.length === 0 && (
-            <p className="state-message">No spin-offs yet.</p>
-          )}
-          {hasSpinOffData && !spinOffData.error && spinOffData.projects.length > 0 && (
-            <div className="project-grid">
-              {spinOffData.projects.map(spinOff => {
-                const author = getProfile(spinOff.profiles);
-                return (
-                  <article className="project-card" key={spinOff.id}>
-                    <Link className="project-card-preview" to={`/project/${spinOff.id}`} aria-label={spinOff.title}>
-                      {spinOff.thumbnail && <img src={spinOff.thumbnail} alt="" loading="lazy" />}
-                    </Link>
-                    <div className="project-card-details">
-                      <h3><Link to={`/project/${spinOff.id}`}>{spinOff.title}</Link></h3>
-                      <Link className="project-card-author" to={`/profile/${spinOff.author_id}`}>
-                        {author?.username || 'Member'}
-                      </Link>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </section>
+        <SpinOffs
+          session={session}
+          project={project}
+        />
       )}
       {projectTab === 'entries' && contest && (
         <section className="project-spin-offs contest-entries-section">
