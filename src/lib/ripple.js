@@ -18,6 +18,13 @@ function isBoxed(element) {
   return bordered || !invisible(style.backgroundColor) || style.backgroundImage !== 'none';
 }
 
+// True when the text is already the theme green, so hovering needs a different shade.
+function isAccent(element) {
+  const style = getComputedStyle(element);
+  const hex = style.getPropertyValue('--primary').trim().slice(1);
+  return style.color === `rgb(${hex.match(/../g)?.map(pair => parseInt(pair, 16)).join(', ')})`;
+}
+
 // Links and summaries that act as buttons also need the text-only hover.
 const HOVERABLE = `${BUTTONS}, summary, .site-nav a, .nav-account-menu > a, .docs-section-nav a, .notifications-back`;
 
@@ -26,6 +33,8 @@ document.addEventListener('pointerover', event => {
   const button = event.target.closest?.(HOVERABLE);
   if (!button || button.contains(event.relatedTarget)) return;
   button.classList.toggle('text-hover', !isBoxed(button));
+  // Read before the hover color has moved away from its resting value.
+  button.classList.toggle('is-accent', isAccent(button));
 }, true);
 
 document.addEventListener('click', event => {
