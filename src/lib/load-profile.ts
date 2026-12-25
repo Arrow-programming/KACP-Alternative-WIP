@@ -41,11 +41,11 @@ function getProfileContent (profileData, id, session, signal) {
 function getProjects (profileData, id, session, supabase, signal, onProjects) {
 	let query = supabase
 		.from('projects')
-		.select('id,title,is_published,vote_count,tags,created_at,thumbnail:code->>thumbnail')
+		.select('id,title,is_published,is_hidden,vote_count,tags,created_at,thumbnail:code->>thumbnail')
 		.eq('author_id', id)
 
-	// only show published projects to non-authors
-	if (session?.user.id !== id) query = query.eq('is_published', true);
+	// non-authors see published projects, and unpublished ones that are not hidden
+	if (session?.user.id !== id) query = query.or('is_published.eq.true,is_hidden.eq.false');
 
 	query = query.order('created_at', { ascending: false });
 

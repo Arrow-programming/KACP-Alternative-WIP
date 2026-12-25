@@ -2,6 +2,7 @@
  * Loading a project with access checks.
  * @module lib/loadProject
  */
+import { getSharedCode, shareProjectCode } from './sharedCode.js';
 import { getProjectCode, isStoredProject } from './project-storage.js';
 
 /**
@@ -47,8 +48,8 @@ export async function loadProject(client, id, userId, loadCode = getProjectCode,
   const early = prefetchCode?.(id).catch(() => null);
   const { data, error, status } = await client.from('projects')
     .select(deferDetails
-      ? 'id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,project_contributors(user_id)'
-      : 'id,title,author_id,is_published,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
+      ? 'id,title,author_id,is_published,is_hidden,vote_count,tags,created_at,updated_at,code,project_contributors(user_id)'
+      : 'id,title,author_id,is_published,is_hidden,vote_count,tags,created_at,updated_at,code,profiles(id,username,avatar_url,project_moderators(role)),project_contributors(user_id,profiles(id,username,avatar_url))')
     .eq('id', id)
     .maybeSingle();
 
@@ -56,7 +57,7 @@ export async function loadProject(client, id, userId, loadCode = getProjectCode,
     if (unavailable(error) || unavailable({ status })) throw new ProjectNotFoundError();
     throw new Error(error.message || 'Could not load this project.');
   }
-  if (!data || (!data.is_published && data.author_id !== userId
+  if (!data || (!data.is_published && data.is_hidden !== false && data.author_id !== userId
     && !(data.project_contributors ?? []).some(contributor => contributor.user_id === userId))) {
     throw new ProjectNotFoundError();
   }
@@ -64,13 +65,20 @@ export async function loadProject(client, id, userId, loadCode = getProjectCode,
   try {
     const stored = isStoredProject(data.code);
     let session = null;
-    if (stored && !data.is_published) {
+    const member = data.author_id === userId
+      || (data.project_contributors ?? []).some(contributor => contributor.user_id === userId);
+    // Visitors to an unpublished program read the Supabase copy, not the storage server.
+    const shared = stored && !data.is_published && !member;
+    if (stored && !data.is_published && member) {
       const auth = await client.auth.getSession();
       if (auth.error) throw auth.error;
       session = auth.data.session;
       if (!session) throw new ProjectNotFoundError();
     }
-    const code = (stored && data.is_published && await early) || await loadCode(data, session);
+    const code = shared ? await getSharedCode(client, data.id)
+      : (stored && data.is_published && await early) || await loadCode(data, session);
+    // Keeps the copy current, and creates it for drafts saved before copies existed.
+    if (stored && !data.is_published && member) shareProjectCode(client, data.id, code);
     return {
       ...data,
       ...(deferDetails ? { detailsLoading: true } : {}),

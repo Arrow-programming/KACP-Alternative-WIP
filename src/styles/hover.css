@@ -28,10 +28,15 @@
   :is(.profile-avatar, .orb, .slider-arrow, .slider-dot):hover { scale: 1.08; }
 
   /* Tabs and plain buttons: faint wash behind them. */
-  :is(.project-main-tab, .home-page-main-tab:not(.is-active), .console-tab, .discussion-tabs button,
-    .workspace-mobile-tabs button, .profile-project-tabs button, .subscription-main-tabs button,
-    .comment-action, .discrete-btn, .popup-close, .close-flag-form, .close-resolve-form, .avatar-modal-close):hover:not(:disabled) {
+  :is(.comment-action, .discrete-btn, .popup-close, .close-flag-form, .close-resolve-form, .avatar-modal-close):hover:not(:disabled) {
     box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+
+  /* Tabs have no box, so only their text reacts. */
+  :is(.project-main-tab, .home-page-main-tab, .console-tab, .discussion-tabs button,
+    .workspace-mobile-tabs button, .profile-project-tabs button, .subscription-main-tabs button):hover:not(:disabled) {
+    color: var(--primary);
+    background-color: transparent !important;
   }
 
   /* Tags and badges: brighten. */

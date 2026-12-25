@@ -39,7 +39,9 @@ export default function ProfileProjects({ data }) {
 			</Link>
 			<div className="project-card-details">
 			{session?.user.id === profile.id && !project.is_published && (
-			<span className="unpublished-badge" title="This project is not visible to the public. Go into the project and into to the settings to publish it!">Unpublished</span>
+			<span className="unpublished-badge" title={project.is_hidden
+			? 'Only you and your contributors can see this project.'
+			: 'Visible on your profile, but not on the hot list. Change this in the project settings.'}>{project.is_hidden ? 'Hidden' : 'Unpublished'}</span>
 			)}
 			{session?.user.id === profile.id && project.is_published && (
 			<span className="published-badge" title="This project is visible to the public.">Published</span>

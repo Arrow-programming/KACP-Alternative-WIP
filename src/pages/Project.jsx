@@ -166,6 +166,7 @@ export default function Project() {
   const [settingOpen, setSettingOpen] = useState(false);
   const [settingTitle, setSettingTitle] = useState('');
   const [settingPublished, setSettingPublished] = useState(false);
+  const [settingHidden, setSettingHidden] = useState(false);
   const [settingTag, setSettingTag] = useState('other');
   const [settingCanvasWidth, setSettingCanvasWidth] = useState('400');
   const [settingCanvasHeight, setSettingCanvasHeight] = useState('400');
@@ -834,6 +835,7 @@ export default function Project() {
   function openSettings() {
     setSettingTitle(project.title);
     setSettingPublished(project.is_published);
+    setSettingHidden(Boolean(project.is_hidden));
     setSettingTag(project.tags ?? 'other');
     setSettingCanvasWidth(String(getCanvasDimension(project.canvas_width ?? project.code?.canvasWidth)));
     setSettingCanvasHeight(String(getCanvasDimension(project.canvas_height ?? project.code?.canvasHeight)));
@@ -1045,6 +1047,7 @@ export default function Project() {
       const savedSettings = await saveProjectSettings(supabase, project, session, {
         title,
         is_published: settingPublished,
+        is_hidden: !settingPublished && settingHidden,
         canvas_width: canvasWidth,
         canvas_height: canvasHeight,
         tags: settingTag,
@@ -1353,6 +1356,11 @@ export default function Project() {
                     onChange={event => setSettingPublished(event.target.checked)}
                   />
                 </label>
+
+                {!settingPublished && <label className="project-settings-visibility">
+                  <span><strong>Hide project</strong><small>Keep this unpublished program off your profile.</small></span>
+                  <input type="checkbox" checked={settingHidden} onChange={event => setSettingHidden(event.target.checked)} />
+                </label>}
 
                 <label className="project-settings-visibility">
                   <span>

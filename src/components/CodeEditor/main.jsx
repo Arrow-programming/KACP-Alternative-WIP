@@ -225,7 +225,7 @@ export default function CodeEditor({ project, setProject, currentUserId, openHel
   // null means "take a fresh snapshot of the saved code on the next render"
   const snapshot = JSON.stringify([editedSource, files, shaderBufferOptions,
     project?.newly_made ? [editorTitle, project.canvas_width, project.canvas_height,
-      project.tags, project.is_published, project.pendingContributors] : null]);
+      project.tags, project.is_published, project.is_hidden, project.pendingContributors] : null]);
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot);
   if (savedSnapshot === null) setSavedSnapshot(snapshot);
   useUnsavedWarning(savedSnapshot !== null && snapshot !== savedSnapshot);
