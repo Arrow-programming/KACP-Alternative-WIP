@@ -8,7 +8,7 @@ import HelpRequestButton from './Buttons/HelpRequestButton';
 import RestartButton from './Buttons/RestartButton';
 import SpinoffButton from './Buttons/SpinoffButton';
 import SaveButton from './Buttons/SaveButton';
-import CollabButton from './Buttons/CollabButton';
+import Collab from './Buttons/Collab';
 import AudioCredits from '../AudioCredits';
 
 /**
@@ -18,8 +18,7 @@ import AudioCredits from '../AudioCredits';
  */
 export default function ActionBar ({ data }) {
 	const {
-		currentUserId: userId, project, setProject, projectTab, setProjectTab, onApply,
-		openCollab,
+		project, setProject, projectTab, setProjectTab, onApply,
 		openHelpRequests, restartProgram, editorReady, save, savingProject,
 		documentation, saveProjectError, saveProjectStatus
 	} = data;
@@ -30,22 +29,24 @@ export default function ActionBar ({ data }) {
 				<AudioCredits key={documentation.id} kind={documentation.id === 'playMusic' ? 'music' : 'sound'} />
 			)}
 
-			<HelpRequestButton userId={userId} project={project} openHelpRequests={openHelpRequests}/>
+			<HelpRequestButton project={project} openHelpRequests={openHelpRequests}/>
 			<Settings
-				userId={userId}
 				project={project}
 				setProject={setProject}
 				projectTab={projectTab}
 				setProjectTab={setProjectTab}
 				onApply={onApply}
 			/>
-			<CollabButton userId={userId} project={project} openCollab={openCollab}/>
+			<Collab
+				project={project}
+				setProject={setProject}
+			/>
 
 			<div className="project-action-right">
 				<div className="project-action-buttons">
 				<RestartButton restartProgram={restartProgram}/>
 				<SpinoffButton project={project} editorReady={editorReady} saveProgram={save}/>
-				<SaveButton userId={userId} project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={save}/>
+				<SaveButton project={project} savingProject={savingProject} editorReady={editorReady} saveProgram={save}/>
 				</div>
 				{(saveProjectError || saveProjectStatus) && (
 					<span className={`project-save-feedback${saveProjectError ? ' is-error' : ''}`}

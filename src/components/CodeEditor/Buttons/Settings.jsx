@@ -13,7 +13,7 @@ import {
   MIN_CANVAS_DIMENSION,
   MAX_CANVAS_DIMENSION,
 } from '../../../lib/canvasDimensions';
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { deleteProjectCode } from '../../../lib/project-storage';
 import SettingsModal from "../Modals/SettingsModal";
 
@@ -62,7 +62,7 @@ export default function Settings({ project, setProject, projectTab, setProjectTa
    * @function openSettings
    * @memberof module:components/CodeEditor/SettingsButton~
    */
-  const openSettings = useCallback(() => {
+  async function openSettings() {
     setSettingTitle(project.title);
     setSettingPublished(project.is_published);
     setSettingTag(project.tags ?? 'other');
@@ -70,16 +70,16 @@ export default function Settings({ project, setProject, projectTab, setProjectTa
     setSettingCanvasHeight(String(getCanvasDimension(project.canvas_height ?? project.code?.canvasHeight)));
     setSettingError('');
     setSettingOpen(true);
-  }, [project]);
+  }
 
   /**
    * Closes settings unless saving or deleting.
    * @function closeSettings
    * @memberof module:components/CodeEditor/SettingsButton~
    */
-  const closeSettings = useCallback(() => {
+  async function closeSettings() {
     if (!settingSaving && !settingDeleting) setSettingOpen(false);
-  }, [settingSaving, settingDeleting]);
+  }
 
   /**
    * Validates and saves project settings. Owner only.
@@ -87,7 +87,7 @@ export default function Settings({ project, setProject, projectTab, setProjectTa
    * @function saveSettings
    * @memberof module:components/CodeEditor/SettingsButton~
    */
-  const saveSettings = useCallback(async (event) => {
+  async function saveSettings(event) {
     event.preventDefault();
 
     const title = settingTitle.trim() || project.title;
@@ -135,14 +135,14 @@ export default function Settings({ project, setProject, projectTab, setProjectTa
     } finally {
       setSettingSaving(false);
     }
-  }, [session, project, settingTitle, settingPublished, settingTag, settingCanvasWidth, settingCanvasHeight, projectTab, setProjectTab, setProject])
+  }
 
   /**
    * Deletes the project after confirmation. Owner only.
    * @function deleteProject
    * @memberof module:components/CodeEditor/SettingsButton~
    */
-  const deleteProject = useCallback(async () => {
+  async function deleteProject() {
     if (session?.user.id !== project.author_id) {
       setSettingError('Only the project owner can delete this project.');
       return;
@@ -178,7 +178,7 @@ export default function Settings({ project, setProject, projectTab, setProjectTa
     } finally {
       setSettingDeleting(false);
     }
-  }, [session, project, navigate]);
+  }
 
   if (!session) return null;
   if (!project) return null;
