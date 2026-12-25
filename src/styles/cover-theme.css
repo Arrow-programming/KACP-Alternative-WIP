@@ -1,0 +1,18 @@
+/* Gives the cover page the app's colours and body font. */
+:root:root {
+  --background: #f6f8fa; --surface: #fff; --ink: #1f2328; --muted: #656d76;
+  --border: #d1d9e0; --primary: #1a7f37; --primary-hover: #116329;
+  --bg: #f6f8fa; --surface-hover: #f3f4f6; --shadow: rgba(31, 35, 40, .06); --radius: 6px;
+}
+:root:root.dark {
+  --background: #0d1117; --surface: #161b22; --ink: #e6edf3; --muted: #9198a1;
+  --border: #30363d; --primary: #3fb950; --primary-hover: #56d364;
+  --bg: #0d1117; --surface-hover: #21262d;
+}
+:root body { font-family: 'Segoe UI', Arial, sans-serif; }
+:root:root :is(h3, h4, p, a, li, span:not(.material-symbols-rounded), input) { font-family: 'Segoe UI', Arial, sans-serif; }
+:root .stats-section { background: linear-gradient(135deg, #0d1117, #116329); }
+:root section:has(.page-changers) { background: var(--overlay), linear-gradient(300deg, #116329 15%, #0d1117 85%); }
+:root #hero-bg { background: var(--overlay), linear-gradient(to bottom, rgba(26, 127, 55, .2) 15%, rgba(0, 0, 0, .9)), url('../assets/hero-bg.jpg') no-repeat center / cover; }
+:root .editor-preview .editor, :root #code-editor ::-webkit-scrollbar-track { background: #0d1117; }
+:root #code-editor ::-webkit-scrollbar-thumb { background: #30363d; }

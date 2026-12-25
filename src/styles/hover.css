@@ -1,0 +1,46 @@
+/* Slight hover effects, chosen to suit each kind of element.
+   The two main button styles keep their own hover (buttons.css). */
+
+/* Smooth changes. Listed once so every effect below eases in and out. */
+:is(a:not([class*="button-"], .btn), button:not([class*="button-"], .btn, .submit, .project-reload-action),
+  .mention-text, .project-card, .arcade-card, .subscription-placard, .notifications-card, .buddy-card,
+  .profile-avatar, .project-card-tag, .beta-tag, .orb) {
+  transition: color .16s ease, background-color .16s ease, border-color .16s ease, box-shadow .16s ease,
+    filter .16s ease, scale .16s ease, translate .16s ease, text-decoration-color .16s ease;
+}
+
+@media (hover: hover) {
+  /* Names and text links: tint and underline. */
+  :is(.mention-text, .project-author-name, .project-card-author, .project-byline, .sub-username,
+    .comment-author-info-text a, .back-link, .notifications-back, .docs-reference-entry):hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* Cards: accent border and soft glow. */
+  :is(.project-card, .arcade-card, .subscription-placard, .notifications-card, .buddy-card):hover {
+    border-color: var(--primary);
+    box-shadow: 0 4px 14px color-mix(in srgb, var(--primary) 18%, transparent);
+  }
+
+  /* Pictures and round things: grow a little. */
+  :is(.profile-avatar, .orb, .slider-arrow, .slider-dot):hover { scale: 1.08; }
+
+  /* Tabs and plain buttons: faint wash behind them. */
+  :is(.project-main-tab, .home-page-main-tab:not(.is-active), .console-tab, .discussion-tabs button,
+    .workspace-mobile-tabs button, .profile-project-tabs button, .subscription-main-tabs button,
+    .comment-action, .discrete-btn, .popup-close, .close-flag-form, .close-resolve-form, .avatar-modal-close):hover:not(:disabled) {
+    box-shadow: inset 0 0 0 100px color-mix(in srgb, var(--ink) 7%, transparent);
+  }
+
+  /* Tags and badges: brighten. */
+  :is(.project-card-tag, .beta-tag, .file-tab):hover { filter: brightness(1.12); }
+
+  /* Top bar icons: a small lift. */
+  .nav-auth:hover { translate: 0 -1px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0s !important; }
+}

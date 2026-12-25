@@ -109,3 +109,13 @@ test('unknown routes show a Clover loader during initialization and 404 afterwar
   assert.ok(!render(true).includes('404'));
   assert.match(render(false), /404/);
 });
+test('published code requested early is used once, and ignored for unpublished projects', async () => {
+  const data = { ...project, code: { _code_storage: 'spektor-v1' } };
+  const prefetchCode = async () => code;
+  const published = await loadProject(clientFor({ data: { ...data, is_published: true } }), project.id, null,
+    () => { throw new Error('must not fetch twice'); }, { prefetchCode });
+  assert.equal(published.code, code);
+  const own = { format: 'pjs', source: 'private' };
+  const draft = await loadProject(clientFor({ data }), project.id, 'owner', async () => own, { prefetchCode });
+  assert.equal(draft.code, own);
+});

@@ -21,7 +21,9 @@ import { contentId, contentPages, contentRequest } from '../lib/content-api'
 import CategoryIcon from '@mui/icons-material/Category';
 import SearchIcon from '@mui/icons-material/Search';
 import CloseIcon from '@mui/icons-material/Close';
+import timeAgo from '../lib/timeAgo'
 
+const baseURL = `${import.meta.env.BASE_URL}app/#/`;
 /**
  * Confirmation dialog for a moderator action.
  * @param {Object} props `actionName`, `action` and `setVerifyOpen`.
@@ -38,6 +40,83 @@ const VerificationPopup = ({ actionName, action, setVerifyOpen }) => {
             </div>
         </section>
     );
+    
+};
+/**
+ * Records the outcome in whichever store holds the report.
+ * @param {string} resolution
+ * @function resolveReport
+ * @memberof module:pages/ModCenter~
+ */
+const resolveReport = async (session, report, resolution, onResolved, setResolveFormOpen) => {
+    if (report.source === 'v2') {
+        await contentRequest(`/api/v2/mod/reports/${contentId(report.id)}/resolve`, {
+            method: 'POST', session, body: { resolution },
+        });
+    } else {
+        const { error } = await supabase.from('reports')
+            .update({ status: `resolved:${resolution}`, resolved_by: session.user.id,
+                resolved_at: new Date().toISOString() })
+            .eq('id', report.id);
+        if (error) throw error;
+    }
+    onResolved(report.id, report.source === 'v2' ? 'resolved' : `resolved:${resolution}`);
+    if (setResolveFormOpen) setResolveFormOpen(false);
+};
+/**
+ * Unpublishes a program and resolves the report.
+ * @param {string} id
+ * @function hideProgram
+ * @memberof module:pages/ModCenter~
+ */
+const hideProgram = async (id) => {
+    const { error: hideError } = await supabase.from('projects')
+        .update({
+            'is_published': false,
+            'is_hidden': false,
+            updated_at: new Date().toISOString()
+        })
+        .eq('id', id);
+    if (hideError) throw hideError;
+    await resolveReport('hidden');
+};
+/**
+ * Changes a user's standing and resolves the report.
+ * @param {string} id
+ * @param {string} newStanding
+ * @function punishUser
+ * @memberof module:pages/ModCenter~
+ */
+const punishUser = async (id, newStanding, session, report, onResolved, setResolveFormOpen) => {
+    const { error } = await supabase.rpc('set_user_standing', {
+        target_id: id,
+        new_standing: newStanding,
+    });
+    if (error) throw error;
+    if (report) await resolveReport(newStanding, report, onResolved, setResolveFormOpen);
+};
+/**
+ * Deletes the reported comment after confirmation.
+ * @function removeComment
+ * @memberof module:pages/ModCenter~
+ */
+const removeComment = async (session, report, onCommentRemoved) => {
+    if (!window.confirm('Remove this comment and its replies?')) return;
+    await contentRequest(`/api/v2/comments/${contentId(report.target_id)}`, {
+        method: 'DELETE', session,
+    });
+    onCommentRemoved();
+    await resolveReport('removed');
+};
+/**
+ * Runs an action and shows any error.
+ * @param {Function} action
+ * @function perform
+ * @memberof module:pages/ModCenter~
+ */
+const perform = async (action, setActionError) => {
+    try { setActionError(''); await action(); }
+    catch (error) { setActionError(error.message ?? String(error)); }
 };
 
 /**
@@ -50,85 +129,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
     const [verifyOpen, setVerifyOpen] = useState(false);
     const { session } = useAuth();
     const [actionError, setActionError] = useState('');
-    /**
-     * Records the outcome in whichever store holds the report.
-     * @param {string} resolution
-     * @function resolveReport
-     * @memberof module:pages/ModCenter~
-     */
-    const resolveReport = async (resolution) => {
-        if (report.source === 'v2') {
-            await contentRequest(`/api/v2/mod/reports/${contentId(report.id)}/resolve`, {
-                method: 'POST', session, body: { resolution },
-            });
-        } else {
-            const { error } = await supabase.from('reports')
-                .update({ status: `resolved:${resolution}`, resolved_by: session.user.id,
-                    resolved_at: new Date().toISOString() })
-                .eq('id', report.id);
-            if (error) throw error;
-        }
-        onResolved(report.id, report.source === 'v2' ? 'resolved' : `resolved:${resolution}`);
-        setResolveFormOpen(false);
-    };
-    /**
-     * Unpublishes a program and resolves the report.
-     * @param {string} id
-     * @function hideProgram
-     * @memberof module:pages/ModCenter~
-     */
-    const hideProgram = async (id) => {
-        const { error: hideError } = await supabase.from('projects')
-            .update({
-                'is_published': false,
-                'is_hidden': false,
-                updated_at: new Date().toISOString()
-            })
-            .eq('id', id);
 
-        if (hideError) throw hideError;
-        await resolveReport('hidden');
-    };
-    /**
-     * Changes a user's standing and resolves the report.
-     * @param {string} id
-     * @param {string} newStanding
-     * @function punishUser
-     * @memberof module:pages/ModCenter~
-     */
-    const punishUser = async (id, newStanding) => {
-        const { error } = await supabase.rpc('set_user_standing', {
-            target_id: id,
-            new_standing: newStanding,
-        });
-        if (error) throw error;
-        await resolveReport(newStanding);
-    };
-    /**
-     * Deletes the reported comment after confirmation.
-     * @function removeComment
-     * @memberof module:pages/ModCenter~
-     */
-    const removeComment = async () => {
-        if (!window.confirm('Remove this comment and its replies?')) return;
-        await contentRequest(`/api/v2/comments/${contentId(report.target_id)}`, {
-            method: 'DELETE', session,
-        });
-        onCommentRemoved();
-        await resolveReport('removed');
-    };
-    /**
-     * Runs an action and shows any error.
-     * @param {Function} action
-     * @function perform
-     * @memberof module:pages/ModCenter~
-     */
-    const perform = async (action) => {
-        try { setActionError(''); await action(); }
-        catch (error) { setActionError(error.message ?? String(error)); }
-    };
-
-    const baseURL = `${import.meta.env.BASE_URL}app/#/`;
     const targetHref = report.target_type === 'program'
         ? `${baseURL}project/${report.target_id}`
         : report.target_type === 'user'
@@ -140,10 +141,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
             <div className='resolve-form'>
                 <button type="button" className='close-resolve-form' aria-label="Close resolve report dialog"
                     onClick={() => setResolveFormOpen(false)}>
-                    <svg xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
-                        <line x1="18" y1="6" x2="6" y2="18"></line>
-                        <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
+                    <CloseIcon />
                 </button>
                 <h2>Resolve report on {report.target_type}
                     {' '}{targetHref
@@ -177,53 +175,82 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
                         Dismiss
                     </button>
                     {report.target_type === "program" &&
-                        <button onClick={() => void perform(() => hideProgram(target.id))}>
+                        <button onClick={() => void perform(() => hideProgram(target.id), setActionError)}>
                             Hide Program
                         </button>
                     }
                     {report.target_type === "user" && (
                         <>
-                            <button onClick={() => void perform(() => punishUser(target.id, 'suspended'))}>
+                            <button onClick={() => void perform(() => punishUser(target.id, 'suspended', session, report, onResolved, setResolveFormOpen), setActionError)}>
                                 Suspend User
                             </button>
-                            <button onClick={() => void perform(() => punishUser(target.id, 'banned'))}>
+                            <button onClick={() => void perform(() => punishUser(target.id, 'banned', session, report, onResolved, setResolveFormOpen), setActionError)}>
                                 Ban User
                             </button>
                         </>
                     )}
                     {report.source === 'v2' && report.target_type === 'post' && report.status === 'unresolved' && target.id && !target.deletedAt && (
-                        <button onClick={() => void perform(removeComment)}>Remove Comment</button>
+                        <button onClick={() => void perform(() => removeComment(session, report, onCommentRemoved))}>Remove Comment</button>
                     )}
                 </div>
-                {verifyOpen && <VerificationPopup actionName='dismiss' action={() => void perform(() => resolveReport('dismissed'))} setVerifyOpen={setVerifyOpen} />}
+                {verifyOpen && <VerificationPopup actionName='dismiss' action={() => void perform(() => resolveReport(session, report, 'dismissed', onResolved, setResolveFormOpen))} setVerifyOpen={setVerifyOpen} />}
                 {actionError && <p role='alert'>{actionError}</p>}
             </div>
         </section>
     );
 };
 
-const UserLookup = ({ input, setOpen }) => {
+const UserLookup = ({ input, setOpen, punishUser }) => {
     const [userData, setUserData] = useState([]);
     const [messageOpen, setMessageOpen] = useState('');
     const [message, setMessage] = useState('');
     const [error, setError] = useState('');
+    const [discussion, setDiscussion] = useState([]);
+    const [reports, setReports] = useState([]); // Reports that the user has issued
+    const [standingHistory, setStandingHistory] = useState([]);
+    const [refresh, setRefresh] = useState(0);
+    const [tipsMax, setTipsMax] = useState(15);
+    const [questionsMax, setQuestionsMax] = useState(15);
+    const [helpRequestsMax, setHelpRequestsMax] = useState(15);
+    const [tipsExpanded, setTipsExpanded] = useState(true);
+    const [questionsExpanded, setQuestionsExpanded] = useState(false);
+    const [helpExpanded, setHelpExpanded] = useState(false);
 
     const lookupMethod = (/^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(input?.trim())) ? 'id' : 'username';
     useEffect(() => {
-        const fetch = async () => {
-            const { data, error: fetchError } = await supabase.from('profiles')
+        const fetchUser = async () => {
+            const { data, error: fetchUserError } = await supabase.from('profiles')
                 .select('*')
                 .eq(lookupMethod, input?.trim())
                 .maybeSingle();
-            if (fetchError){
-                console.error('[MODERATION] User lookup error', fetchError);
-                setError(fetchError?.message ?? fetchError);
+            setError('');
+            if (fetchUserError){
+                console.error('[MODERATION] User lookup error', fetchUserError);
+                setError(fetchUserError?.message ?? fetchUserError);
                 return;
             }
+            setError(false);
             setUserData(data);
         };
-        fetch();
-    }, [input, lookupMethod]);
+        fetchUser();
+    }, [input, lookupMethod, refresh]);
+    useEffect(() => {
+        const fetchDiscussion = async () => {
+            const { data, error: fetchDiscussionError } = await supabase.from('project_comments')
+                .select('*')
+                .eq('author_id', userData?.id)
+                .order('created_at', { ascending: false })
+                .range(0, Math.max(tipsMax, questionsMax, helpRequestsMax));
+            if (fetchDiscussionError){
+                console.error('[MODERATION] Discussion fetching error', fetchDiscussionError);
+                setError(fetchDiscussionError?.mesage ?? fetchDiscussionError);
+                return;
+            }
+            setError(false);
+            setDiscussion(data);
+        };
+        fetchDiscussion();
+    }, [userData?.id, tipsMax, questionsMax, helpRequestsMax])
     const joined_at = new Date(userData?.created_at).toLocaleDateString('en-US', {
         month: 'long', day: 'numeric', year: 'numeric'
     });
@@ -241,37 +268,114 @@ const UserLookup = ({ input, setOpen }) => {
         console.log('[MODERATION] Successfully sent message to user', input)
         setOpen(false);
     };
-    
-    return (
-        <div className='popup-cover user-lookup'>
-            <div className='popup'>
+    return userData ? (
+        <div className='popup-cover user-lookup-cover'>
+            <div className='popup user-lookup'>
                 <button className='popup-close' onClick={() => setOpen(false)}>
                     <CloseIcon />
                 </button>
-                <div style={{ display: "flex", alignItems: "center", gap: "2rem" }}>
-                    <ProfileAvatar avatarUrl={userData?.avatar_url} size='large' />
-                    <div>
-                        <h1>{userData?.username}</h1>
-                        <p>Joined on {joined_at}</p>
+                <section>
+                    <div style={{ display: "flex", alignItems: "center", gap: "2rem" }}>
+                        <ProfileAvatar avatarUrl={userData?.avatar_url} size='large' />
+                        <div>
+                            <h1>{userData?.username}</h1>
+                            <p>Joined on {joined_at}</p>
+                        </div>
                     </div>
-                </div>
-                <p className='popup-subtle'>User ID: <span style={{ fontWeight: 'bold' }}>{userData?.id}</span></p>
-                <p className='popup-subtle'>Bio: <i>{userData?.bio}</i></p>
-                <div data-standing={userData?.standing} className='user-lookup-standing'>Standing: <span style={{ fontWeight: 'bold' }}>{userData?.standing?.[0].toUpperCase() + userData?.standing?.slice(1)}</span></div>
+                    <p className='popup-subtle'>User ID: <span style={{ fontWeight: 'bold' }}>{userData?.id}</span></p>
+                    <p className='popup-subtle'>Bio: <i>{userData?.bio}</i></p>
+                    <div data-standing={userData?.standing} className='user-lookup-standing'>Standing: <span style={{ fontWeight: 'bold' }}>{userData?.standing?.[0].toUpperCase() + userData?.standing?.slice(1)}</span></div>
 
-                <div className='user-lookup-actions'>
-                    <button>Punish</button>
-                    <button onClick={() => setMessageOpen(true)}>Send Message</button>
-                </div>
-                {messageOpen && (
-                    <div className='user-lookup-actions' style={{ display: "flex", gap: "1rem", alignItems: "1rem" }}>
-                        <input placeholder={`Send a message as a moderator to ${userData?.username}...`} 
-                            style={{ padding: "1rem !important" }}
-                            onChange={(e) => setMessage(e.target.value)} />
-                        <button onClick={() => sendModMessage()}>Send</button>
+                    <div className='user-lookup-actions'>
+                        {(userData?.standing === 'outstanding') ? 
+                            <button onClick={async () => {
+                                await punishUser(userData?.id, 'suspended')
+                                setRefresh(prev => prev + 1)
+                            }}>Suspend</button> 
+                            : userData?.standing === 'suspended' ? <button onClick={async () => {
+                                await punishUser(userData?.id, 'outstanding')
+                                setRefresh(prev => prev + 1)
+                            }}>Lift Suspension</button> 
+                            : (<></>)}
+                        {['outstanding', 'suspended'].includes(userData?.standing) ? 
+                            <button onClick={async () => {
+                                await punishUser(userData?.id, 'banned')
+                                setRefresh(prev => prev + 1)
+                            }}>Ban</button> 
+                            : userData?.standing === 'banned' ? <button onClick={async () => {
+                                await punishUser(userData?.id, 'outstanding')
+                                setRefresh(prev => prev + 1)
+                            }}>Unban</button> 
+                            : (<></>)}
+                        <button onClick={() => setMessageOpen(true)}>Send Message</button>
                     </div>
-                )}
-                {error && <p style={{ color: "red" }}>{error}</p>}
+                    {messageOpen && (
+                        <div className='user-lookup-actions' style={{ display: "flex", gap: "1rem", alignItems: "1rem" }}>
+                            <input placeholder={`Send a message as a moderator to ${userData?.username}...`} 
+                                style={{ padding: "1rem !important" }}
+                                onChange={(e) => setMessage(e.target.value)} />
+                            <button onClick={() => sendModMessage()}>Send</button>
+                        </div>
+                    )}
+                </section>
+                <section class='user-lookup-discussion'>
+                    <h2>Discussion</h2>
+{/* <span style={{ marginLeft: '0.5rem', rotate: `${tipsExpanded ? '90' : '0'}deg`}}>{'▶'}</span> */}
+                    <h3 onClick={() => setTipsExpanded(prev => !prev)}>Comments</h3>
+                    <div
+                        aria-selected={tipsExpanded}>
+                        {discussion.length > 0 &&
+                        discussion.filter(comment => ['tips', 'thanks'].includes(comment.category)).map(comment => {
+                            return (
+                                <a href={`${baseURL}project/${comment.project_id}?comment=${comment.id}`}>
+                                    <time dateTime={comment.created_at}><b>{timeAgo(comment.created_at)}</b></time> - 
+                                    {' '}{comment.body}
+                                </a>
+                            );
+                        })}
+                    </div>
+
+                    <h3 onClick={() => setQuestionsExpanded(prev => !prev)}>Questions</h3>
+                    <div
+                        aria-selected={questionsExpanded}>
+                        {discussion.length > 0 &&
+                        discussion.filter(comment => comment.category === 'question').map(comment => {
+                            return (
+                                <a href={`${baseURL}project/${comment.project_id}?comment=${comment.id}`}>
+                                    <time dateTime={comment.created_at}><b>{timeAgo(comment.created_at)}</b></time> - 
+                                    {' '}{comment.body}
+                                </a>
+                            );
+                        })}
+                    </div>
+
+                    <h3 onClick={() => setHelpExpanded(prev => !prev)}>Help Requests</h3>
+                    <div aria-selected={helpExpanded}>
+                        {discussion.length > 0 &&
+                        discussion.filter(comment => comment.category === 'help').map(comment => {
+                            return (
+                                <a href={`${baseURL}project/${comment.project_id}?comment=${comment.id}`}>
+                                    <time dateTime={comment.created_at}><b>{timeAgo(comment.created_at)}</b></time> - 
+                                    {' '}{comment.body}
+                                </a>
+                            );
+                        })}
+                    </div>
+                </section>
+                <sections>
+                    <h2>Report History</h2>
+                    <h2>Standing Record</h2>
+                </sections>
+                {error && <p style={{ color: "red" }}>{error?.message ?? error}</p>}
+            </div>
+        </div>
+    ) : (
+        <div className='popup-cover'>
+            <div className='popup'>
+                <div className='popup-close' onClick={() => setOpen(false)}><CloseIcon /></div>
+                <h1>User not found</h1>
+                <p className='popup-subtle'>Searched for user with {lookupMethod} "{input}"</p>
+                <p>Try checking their username or ID and try again (case-sensitive)</p>
             </div>
         </div>
     );
@@ -298,6 +402,9 @@ const ModCenter = () => {
     const [lookupUserId, setLookupUserId] = useState('');
     const [userInfoOpen, setUserInfoOpen] = useState(false);
     const [statusTab, setStatusTab] = useState('unresolved');
+    const [tipsOpen, setTipsOpen] = useState(false);
+    const [questionsOpen, setQuestionsOpen] = useState(false);
+    const [helpRequestsOpen, setHelpRequestsOpen] = useState(false);
 
     const possibleTargets = ['Program', 'User', 'Post'];
     
@@ -358,7 +465,7 @@ const ModCenter = () => {
     useEffect(() => {
         let active = true;
         /**
-         * Loads unresolved reports from both stores.
+         * Loads reports based on `statusTab` (unresolved or resolved) from both stores.
          * @function fetchReports
          * @memberof module:pages/ModCenter~
          */
@@ -370,7 +477,7 @@ const ModCenter = () => {
                 for (let offset = 0; ; offset += 500) {
                     const { data, error } = await supabase.from('reports')
                         .select('*, profiles!reports_reporter_id_fkey(*)')
-                        .eq('status', statusTab)
+                        .ilike('status', `${statusTab}%`)
                         .order('created_at', { ascending: false })
                         .range(offset, offset + 499);
                     if (error) throw error;
@@ -392,7 +499,7 @@ const ModCenter = () => {
                         status: row.status, created_at: row.createdAt,
                         profiles: byId.get(row.reporterId) ?? {}, source: 'v2',
                         comment: row.comment,
-                    })),
+                    })).filter(row => row.status.startsWith(statusTab)),
                 ].filter(row => row.target_type === category && row.status === 'unresolved')
                     .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''));
                 const data = combined.slice(curPage * reportsPerPage, (curPage + 1) * reportsPerPage);
@@ -413,7 +520,7 @@ const ModCenter = () => {
         };
         void fetchReports();
         return () => { active = false; };
-    }, [curPage, category, session]);
+    }, [curPage, category, session, statusTab]);
     const LoadingScreen = <div style={{ display: "flex", justifyContent: "center", alignItems: "center", height: "30vh" }}>
         <h1 style={{ color: "var(--muted)" }}>Loading...</h1>
     </div>;
@@ -434,9 +541,9 @@ const ModCenter = () => {
             </nav>
             <section>
                 <h2>{category[0].toUpperCase() + category.slice(1)} Reports</h2>
-                <div className=''>
-                    <p>Unresolved</p>
-                    <p>Resolved</p>
+                <div style={{ display: "flex", gap: "2rem" }}>
+                    <p aria-selected={statusTab === 'unresolved'} onClick={() => setStatusTab('unresolved')} className='status-tab'>Unresolved</p>
+                    <p aria-selected={statusTab === 'resolved'} onClick={() => setStatusTab('resolved')} className='status-tab'>Resolved</p>
                 </div>
                 {loading && LoadingScreen}
                 {error && <p className="state-error">{error.message ?? error}</p>}
@@ -521,7 +628,7 @@ const ModCenter = () => {
                             : target
                     ))}
                 />}
-            {userInfoOpen && <UserLookup input={lookupUserId} setOpen={setUserInfoOpen} />}
+            {userInfoOpen && <UserLookup input={lookupUserId} setOpen={setUserInfoOpen} punishUser={punishUser} />}
         </main>
     );
 };

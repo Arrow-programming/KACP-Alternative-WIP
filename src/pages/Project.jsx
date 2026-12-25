@@ -2,7 +2,7 @@
  * A project page: editor, discussion, spin-offs, contributors and settings.
  * @module pages/Project
  */
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
 import ProjectHeaderActions from '../components/ProjectHeaderActions';
@@ -10,14 +10,25 @@ import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentRequest } from '../lib/content-api';
 import { loadProjectComments } from '../lib/community-comments';
+import { saveCommentVote } from '../lib/comment-votes';
+import { createComment, removeComment, updateComment, setCommentPin } from '../lib/comment-actions';
+import { deleteProjectCode, getPublishedProjectCode } from '../lib/project-storage';
 import { loadProject, ProjectNotFoundError } from '../lib/loadProject';
 import NotFound from './NotFound';
 import CloverLoading from '../components/CloverLoading';
 import { useProfileStatus } from '../App';
 import ProfileAvatar from '../components/ProfileAvatar';
-import ProjectLowerSection from './project-editor/ProjectLowerSection';
 import '../styles/project-skeleton.css';
 import handleSubscribe from './profile/subscribe';
+
+// Comments, documentation and other tabs download after the program, so they never hold it up.
+const ProjectLowerSection = lazy(() => import('./project-editor/ProjectLowerSection'));
+
+const discussionTabs = [
+  { id: 'help', label: 'Help Requests' },
+  { id: 'questions', label: 'Questions' },
+  { id: 'tips_thanks', label: 'Comments' },
+];
 
 /**
  * @param {Object|Object[]} profiles
@@ -196,7 +207,9 @@ export default function Project() {
       setNotFound(false);
       setProject(null);
       try {
-        const loaded = await loadProject(supabase, id, currentUserId, undefined, { deferDetails: true });
+        const loaded = await loadProject(supabase, id, currentUserId, undefined, {
+          deferDetails: true, prefetchCode: getPublishedProjectCode,
+        });
         if (!active) return;
         if (!isProjectRecord(loaded)) throw new Error('This project has invalid code.');
         setProjectTab(loaded.is_published ? 'discussion' : 'documentation');
@@ -779,25 +792,27 @@ export default function Project() {
       />
       {projectActionError && <p className="discussion-error" role="alert">{projectActionError}</p>}
 
-      <ProjectLowerSection
-        documentationSection={documentationSection}
-        isNew={false}
-        isPublished={project.is_published}
-        identity={{ project, session, profile }}
-        tabs={{ projectTab, setProjectTab }}
-        discussion={{
-          discussionSectionRef,
-          startDiscussionSignIn,
-        }}
-        spinOffs={{ hasSpinOffData, spinOffData }}
-        contest={{
-          contest: contestData.key === projectId ? contestData.contest : null,
-          entries: contestEntryData.key === contestData.contest?.id ? contestEntryData.entries : [],
-          hasEntriesData: contestEntryData.key === contestData.contest?.id,
-          entriesError: contestEntryData.key === contestData.contest?.id ? contestEntryData.error : '',
-          refreshEntries: () => setContestEntryRevision(value => value + 1),
-        }}
-      />
+      <Suspense fallback={null}>
+        <ProjectLowerSection
+          documentationSection={documentationSection}
+          isNew={false}
+          isPublished={project.is_published}
+          identity={{ project, session, profile }}
+          tabs={{ projectTab, setProjectTab }}
+          discussion={{
+            discussionSectionRef,
+            startDiscussionSignIn,
+          }}
+          spinOffs={{ hasSpinOffData, spinOffData }}
+          contest={{
+            contest: contestData.key === projectId ? contestData.contest : null,
+            entries: contestEntryData.key === contestData.contest?.id ? contestEntryData.entries : [],
+            hasEntriesData: contestEntryData.key === contestData.contest?.id,
+            entriesError: contestEntryData.key === contestData.contest?.id ? contestEntryData.error : '',
+            refreshEntries: () => setContestEntryRevision(value => value + 1),
+          }}
+        />
+      </Suspense>
     </main>
   );
 }

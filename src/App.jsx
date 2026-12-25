@@ -4,32 +4,34 @@
  */
 import { HashRouter, createHashRouter, RouterProvider, Routes, Route, Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth, signIn, signOut } from './lib/AuthContext';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { supabase } from './lib/supabase';
 import { allUnreadCount } from './lib/content-api';
 import ProfileAvatar from './components/ProfileAvatar';
 import Home from './pages/Home';
-import Editor from './pages/Editor';
-import EditorJS from './pages/EditorJS';
-import AuthPage from './pages/AuthPage';
-import EditorShader from './pages/EditorShader';
 import NewProgramGate from './components/NewProgramGate';
-import Subscriptions from './pages/Subscriptions';
-import Project from './pages/Project';
-import Profile from './pages/profile/main';
-import EditProfile from './pages/EditProfile';
-import Notifications from './pages/Notifications';
 import RouteFallback from './components/RouteFallback';
 import CloverLoading from './components/CloverLoading';
-import ModCenter from './pages/ModCenter'
-import Documentation from './pages/Documentation';
 import DarkModeBtn from './components/DarkModeButton';
 import HamburgerMenu from './components/HamburgerMenu';
-import Contests from './pages/Contests';
-import CreateContest from './pages/CreateContest';
-import Arcade from './pages/Arcade';
-import ArcadeGame from './pages/ArcadeGame';
 import logo from './assets/logo.png';
+
+// Each page downloads when first visited, so opening one does not wait for all of them.
+const Editor = lazy(() => import('./pages/Editor'));
+const EditorJS = lazy(() => import('./pages/EditorJS'));
+const AuthPage = lazy(() => import('./pages/AuthPage'));
+const EditorShader = lazy(() => import('./pages/EditorShader'));
+const Subscriptions = lazy(() => import('./pages/Subscriptions'));
+const Project = lazy(() => import('./pages/Project'));
+const Profile = lazy(() => import('./pages/profile/main'));
+const EditProfile = lazy(() => import('./pages/EditProfile'));
+const Notifications = lazy(() => import('./pages/Notifications'));
+const ModCenter = lazy(() => import('./pages/ModCenter'));
+const Documentation = lazy(() => import('./pages/Documentation'));
+const Contests = lazy(() => import('./pages/Contests'));
+const CreateContest = lazy(() => import('./pages/CreateContest'));
+const Arcade = lazy(() => import('./pages/Arcade'));
+const ArcadeGame = lazy(() => import('./pages/ArcadeGame'));
 
 /**
  * Loads a user's profile, roles and standing. Reloads after `refreshProfile`.
@@ -503,6 +505,7 @@ function AppContent() {
     <>
       <Nav />
       <div className="page-content">
+        <Suspense fallback={<CloverLoading label="Loading…" />}>
         <Routes location={backgroundLocation || location}>
           <Route path="/" element={<Home />} />
           <Route path="/contests" element={<Contests />} />
@@ -526,11 +529,14 @@ function AppContent() {
           <Route path="/docs/:sectionId/:entryId" element={<Documentation />} />
           <Route path="*" element={<RouteFallback loading={authLoading} />} />
         </Routes>
+        </Suspense>
       </div>
       {isNotificationsOpen && (
-        <Routes location={location}>
-          <Route path="/notifications" element={<Notifications />} />
-        </Routes>
+        <Suspense fallback={null}>
+          <Routes location={location}>
+            <Route path="/notifications" element={<Notifications />} />
+          </Routes>
+        </Suspense>
       )}
       <Footer />
     </>
