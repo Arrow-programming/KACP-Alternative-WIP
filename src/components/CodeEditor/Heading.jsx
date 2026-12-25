@@ -27,7 +27,9 @@ function UnpublishedBadge ({ project }) {
 	if (project.is_published) return null;
 
 	return (
-		<span className="unpublished-badge" title="This project is not visible to the public. Go to the settings to publish it!">
+		<span className="unpublished-badge" title={project.is_hidden
+			? 'Only you and your contributors can see this project.'
+			: 'Visible on your profile, but not on the hot list. Publish it in the settings.'}>
 			Unpublished
 		</span>
 	)

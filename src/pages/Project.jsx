@@ -1348,7 +1348,7 @@ export default function Project() {
                 <label className="project-settings-visibility">
                   <span>
                     <strong>Published</strong>
-                    <small>Allow other users to view this project.</small>
+                    <small>Publish this project to the hot list for the community to see.</small>
                   </span>
                   <input
                     type="checkbox"

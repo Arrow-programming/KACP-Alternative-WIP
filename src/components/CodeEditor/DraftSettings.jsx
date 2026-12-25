@@ -182,7 +182,7 @@ export default function DraftSettings({ project, title, contributorsOnly, onAppl
                 {['other', 'game', 'animation', 'graphic', 'simulation', 'mathematics', 'demo'].map(value => <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>)}
               </select>
               <label className="project-settings-visibility">
-                <span><strong>Publish on first save</strong><small>Allow others to view the program once you save it.</small></span>
+                <span><strong>Publish on first save</strong><small>Publish this project to the hot list for the community to see once you save it.</small></span>
                 <input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)} />
               </label>
               {!published && <label className="project-settings-visibility">
