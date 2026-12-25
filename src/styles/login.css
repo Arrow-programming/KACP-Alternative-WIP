@@ -11,7 +11,7 @@
   justify-content: center;
   min-height: calc(100svh - 72px);
   padding: 24px 12px;
-  font-family: "Google Sans Flex", "Segoe UI", Arial, sans-serif;
+  font-family: 'Segoe UI', Arial, sans-serif;
   color: var(--ink);
 }
 .auth-page * { margin: 0; padding: 0; }
