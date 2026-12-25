@@ -9,10 +9,7 @@ import ProjectHeaderActions from '../components/ProjectHeaderActions';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentRequest } from '../lib/content-api';
-import { loadProjectComments } from '../lib/community-comments';
-import { saveCommentVote } from '../lib/comment-votes';
-import { createComment, removeComment, updateComment, setCommentPin } from '../lib/comment-actions';
-import { deleteProjectCode, getPublishedProjectCode } from '../lib/project-storage';
+import { getPublishedProjectCode } from '../lib/project-storage';
 import { loadProject, ProjectNotFoundError } from '../lib/loadProject';
 import NotFound from './NotFound';
 import CloverLoading from '../components/CloverLoading';
@@ -23,12 +20,6 @@ import handleSubscribe from './profile/subscribe';
 
 // Comments, documentation and other tabs download after the program, so they never hold it up.
 const ProjectLowerSection = lazy(() => import('./project-editor/ProjectLowerSection'));
-
-const discussionTabs = [
-  { id: 'help', label: 'Help Requests' },
-  { id: 'questions', label: 'Questions' },
-  { id: 'tips_thanks', label: 'Comments' },
-];
 
 /**
  * @param {Object|Object[]} profiles
