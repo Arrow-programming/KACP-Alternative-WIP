@@ -1,18 +1,33 @@
+/**
+ * Displays published projects created from a parent project.
+ * @module pages/project-editor/SpinOffs
+ */
+
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import ProjectSectionSkeleton from "../../components/ProjectSectionSkeleton";
 import { supabase } from "../../lib/supabase";
 
 /**
+ * Normalizes a joined profile relation to a profile object.
  * @param {Object|Object[]} profiles
  * @returns {Object}
  * @function getProfile
- * @memberof module:pages/Project~
+ * @memberof module:pages/project-editor/SpinOffs~
  */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
 }
 
+/**
+ * Renders the project's recent published spin-offs.
+ * @param {Object} props
+ * @param {Object|null} props.session
+ * @param {Object} props.project
+ * @function SpinOffs
+ * @memberof module:pages/project-editor/SpinOffs~
+ * @returns {JSX.Element}
+ */
 export default function SpinOffs({ session, project }) {
   const [spinOffData, setSpinOffData] = useState({ hasLoaded: false, projects: [], error: '' });
 

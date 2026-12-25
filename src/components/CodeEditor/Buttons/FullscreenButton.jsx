@@ -3,9 +3,11 @@
  * @module components/CodeEditor/FullscreenButton
  */
 /**
- * @param {Object} props `onClick` and `disabled`.
+ * Renders the preview full-screen control.
+ * @param {Object} props
  * @function FullscreenButton
  * @memberof module:components/CodeEditor/FullscreenButton~
+ * @returns {JSX.Element}
  */
 export default function FullscreenButton({ onClick, disabled = false }) {
   return (

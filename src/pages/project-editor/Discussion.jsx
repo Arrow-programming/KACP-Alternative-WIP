@@ -14,9 +14,10 @@ import { saveCommentVote } from '../../lib/comment-votes';
 import { loadProjectComments } from '../../lib/community-comments';
 
 /**
- * @returns {?string} The `comment` URL parameter.
+ * Returns the comment ID supplied by the `comment` URL parameter.
  * @function getFocusedCommentId
- * @memberof module:pages/project-editor/ProjectLowerSection~
+ * @memberof module:pages/project-editor/Discussion~
+ * @returns {?string} The requested comment ID, or `null` if none was supplied.
  */
 function getFocusedCommentId() {
   const params = new URLSearchParams(location.href.split("?")[1] || "");
@@ -33,12 +34,13 @@ const discussionTabs = [
 
 let focused = false;
 /**
- * Scrolls to and highlights a linked comment, once.
+ * Scrolls to and highlights a URL-linked comment once.
  * @param {HTMLElement} commentDOM
  * @param {string} commentId
- * @param {Function} setHighlighted
+ * @param {Function} setHighlighted Enables comment highlight.
  * @function onFocusedLoaded
- * @memberof module:pages/project-editor/ProjectLowerSection~
+ * @memberof module:pages/project-editor/Discussion~
+ * @returns {void}
  */
 const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
   if(focused == commentId) return;
@@ -51,13 +53,18 @@ const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
 }
 
 /**
- * Discussion tab
+ * Renders all project discussions.
  * @param {Object} props
- * @function ProjectLowerSection
- * @memberof module:pages/project-editor/ProjectLowerSection~
+ * @param {Object|null} props.session
+ * @param {Object} props.project
+ * @param {Object|null} props.profile
+ * @param {React.RefObject} props.discussionSectionRef Ref attached to the discussion section.
+ * @param {Function} props.startDiscussionSignIn Redirects to login if not logged in.
+ * @function Discussion
+ * @memberof module:pages/project-editor/Discussion~
+ * @returns {JSX.Element}
  */
 export default function Discussion({
-  // TODO: clean up this crap
   session,
   project,
   profile,
@@ -76,7 +83,7 @@ export default function Discussion({
   const [discussionData, setDiscussionData] = useState({ hasLoaded: false, comments: [], error: '' });
   const [moderatorCheck, setModeratorCheck] = useState({ hasLoaded: false, isModerator: false, error: '' });
   const [discussionRefresh, setDiscussionRefresh] = useState(0);
-  const userInfoCache = useRef({}); // Cache for storing user info on discussions
+  const userInfoCache = useRef({});
 
   const comments = discussionData.comments;
   const threads = useMemo(() => buildThreads(comments), [comments]);
@@ -140,11 +147,12 @@ export default function Discussion({
   }, [session]);
 
   /**
-   * Posts a comment or reply after checking account status.
+   * Posts a comment or reply after checking authentication and account standing.
    * @param {Event} event
-   * @param {boolean} [isReply]
+   * @param {boolean} [isReply=false]
    * @function submitComment
-   * @memberof module:pages/project-editor/ProjectLowerSection~
+   * @memberof module:pages/project-editor/Discussion~
+   * @returns {Promise<void>}
    */
   async function submitComment(event, isReply = false) {
     event.preventDefault();
@@ -193,10 +201,11 @@ export default function Discussion({
   }
 
   /**
-   * Opens the reply form.
+   * Opens the reply form for a comment, or starts sign-in for a guest.
    * @param {Object} comment
    * @function replyToComment
-   * @memberof module:pages/Project~
+   * @memberof module:pages/project-editor/Discussion~
+   * @returns {void}
    */
   function replyToComment(comment) {
     if (!session) {
@@ -208,10 +217,12 @@ export default function Discussion({
   }
 
   /**
-   * For the author or a moderator, after confirmation.
+   * Deletes a comment and its replies for the author or a project moderator,
+   * after the user confirms the destructive action.
    * @param {Object} comment
    * @function deleteComment
-   * @memberof module:pages/Project~
+   * @memberof module:pages/project-editor/Discussion~
+   * @returns {Promise<void>}
    */
   async function deleteComment(comment) {
     if (!isModerator && comment.author_id !== session.user.id) return;
@@ -229,10 +240,15 @@ export default function Discussion({
   }
   
   /**
+   * Saves an edited comment for its author and refreshes the discussion data.
    * @param {Event} event
    * @param {Object} comment
+   * @param {string} newText The replacement comment body.
+   * @param {Function} setSubmittingEdit Sets edit form's submitting state.
+   * @param {Function} setIsBeingEdited Sets whether the edit form is open.
    * @function submitCommentEdit
-   * @memberof module:pages/Project~
+   * @memberof module:pages/project-editor/Discussion~
+   * @returns {Promise<void>}
    */
   async function submitCommentEdit(event, comment, newText, setSubmittingEdit, setIsBeingEdited) {
     event.preventDefault();
@@ -253,10 +269,13 @@ export default function Discussion({
   }
 
   /**
+   * Saves a signed-in user's vote for a comment and refreshes the threads.
    * @param {Object} comment
    * @param {number} value
+   * @param {Function} setPendingVote Sets the comment vote control's pending state.
    * @function voteOnComment
-   * @memberof module:pages/Project~
+   * @memberof module:pages/project-editor/Discussion~
+   * @returns {Promise<void>}
    */
   async function voteOnComment(comment, value, setPendingVote) {
     if (!session) {
@@ -277,9 +296,12 @@ export default function Discussion({
   }
 
   /**
+   * Pins or unpins a comment for the project owner and refreshes the threads.
    * @param {Object} comment
+   * @param {Function} setPendingPin Sets the pin control's pending state.
    * @function toggleCommentPin
-   * @memberof module:pages/Project~
+   * @memberof module:pages/project-editor/Discussion~
+   * @returns {Promise<void>}
    */
   async function toggleCommentPin(comment, setPendingPin) {
     if (!canPinComments) return;

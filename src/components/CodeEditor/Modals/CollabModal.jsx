@@ -5,11 +5,12 @@
 
 import ProfileAvatar from "../../ProfileAvatar";
 
-/** Collab modal.
- * 
- * @param {Object} props 
- * @function Collab
+/**
+ * Renders contributor management controls.
+ * @param {Object} props
+ * @function CollabModal
  * @memberof module:components/CodeEditor/Collab~
+ * @returns {JSX.Element}
  */
 export default function CollabModal({
   session,

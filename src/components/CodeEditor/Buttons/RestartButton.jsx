@@ -5,11 +5,12 @@
 
 import { useState } from 'react';
 
-// Display the restart button, with conditions
 /**
- * @param {Object} props `restartProgram`.
+ * Renders the restart control.
+ * @param {Object} props
  * @function RestartButton
  * @memberof module:components/CodeEditor/RestartButton~
+ * @returns {JSX.Element}
  */
 export default function RestartButton({ restartProgram }) {
 
@@ -22,10 +23,8 @@ export default function RestartButton({ restartProgram }) {
    */
   function handleRestart() {
 
-    // Restart the program
     restartProgram();
 
-    // Start spinning, then stop
     setSpinning(true);
     setTimeout(() => setSpinning(false), 500);
   }
@@ -34,7 +33,7 @@ export default function RestartButton({ restartProgram }) {
     <button className="project-reload-action" type="button" onClick={handleRestart}>
       <svg
         id="restart-icon"
-        className={spinning ? "spinning" : ""} // If it's spinning make it part of the class so the animation applies
+        className={spinning ? "spinning" : ""}
         aria-hidden="true"
         viewBox="0 0 24 24"
         width="16"

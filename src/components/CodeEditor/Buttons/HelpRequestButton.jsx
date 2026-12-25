@@ -2,12 +2,12 @@
  * Request help button.
  * @module components/CodeEditor/HelpRequestButton
  */
-// Display the help request button, with conditions
 /**
- * Shown only to the author of a published project.
- * @param {Object} props `userId`, `project` and `openHelpRequests`.
+ * Renders the help-request control for a published project's author.
+ * @param {Object} props
  * @function HelpRequestButton
  * @memberof module:components/CodeEditor/HelpRequestButton~
+ * @returns {JSX.Element|null}
  */
 export default function HelpRequestButton({ userId, project, openHelpRequests }) {
 

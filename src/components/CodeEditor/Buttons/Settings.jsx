@@ -17,14 +17,12 @@ import { useState, useEffect } from "react";
 import { deleteProjectCode } from '../../../lib/project-storage';
 import SettingsModal from "../Modals/SettingsModal";
 
-// Display the settings button, with conditions
 /**
- * Shown to the author, including unsaved drafts.
- * onApply is only used if the project is a draft.
- * 
- * @param {Object} props `project`, `setProject`, `projectTab`, `setProjectTab`, and `onApply`.
+ * Renders project settings for the author, including unsaved drafts.
+ * @param {Object} props
  * @function Settings
  * @memberof module:components/CodeEditor/Settings~
+ * @returns {JSX.Element|null}
  */
 export default function Settings({ project, setProject, projectTab, setProjectTab, onApply }) {
   const { session } = useAuth();
@@ -47,7 +45,8 @@ export default function Settings({ project, setProject, projectTab, setProjectTa
      * Closes settings on Escape unless saving.
      * @param {KeyboardEvent} event
      * @function handleEscape
-     * @memberof module:pages/Project~
+     * @memberof module:components/CodeEditor/Settings~
+     * @returns {void}
      */
     function handleEscape(event) {
       if (event.key === 'Escape' && !settingSaving) setSettingOpen(false);
@@ -60,7 +59,8 @@ export default function Settings({ project, setProject, projectTab, setProjectTa
   /**
    * Fills and opens the settings dialog.
    * @function openSettings
-   * @memberof module:components/CodeEditor/SettingsButton~
+   * @memberof module:components/CodeEditor/Settings~
+   * @returns {Promise<void>}
    */
   async function openSettings() {
     setSettingTitle(project.title);
@@ -75,17 +75,19 @@ export default function Settings({ project, setProject, projectTab, setProjectTa
   /**
    * Closes settings unless saving or deleting.
    * @function closeSettings
-   * @memberof module:components/CodeEditor/SettingsButton~
+   * @memberof module:components/CodeEditor/Settings~
+   * @returns {Promise<void>}
    */
   async function closeSettings() {
     if (!settingSaving && !settingDeleting) setSettingOpen(false);
   }
 
   /**
-   * Validates and saves project settings. Owner only.
+   * Validates and saves project settings.
    * @param {Event} event
    * @function saveSettings
-   * @memberof module:components/CodeEditor/SettingsButton~
+   * @memberof module:components/CodeEditor/Settings~
+   * @returns {Promise<void>}
    */
   async function saveSettings(event) {
     event.preventDefault();
@@ -138,9 +140,10 @@ export default function Settings({ project, setProject, projectTab, setProjectTa
   }
 
   /**
-   * Deletes the project after confirmation. Owner only.
+   * Deletes the project after confirmation.
    * @function deleteProject
-   * @memberof module:components/CodeEditor/SettingsButton~
+   * @memberof module:components/CodeEditor/Settings~
+   * @returns {Promise<void>}
    */
   async function deleteProject() {
     if (session?.user.id !== project.author_id) {

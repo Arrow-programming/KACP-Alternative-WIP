@@ -14,9 +14,10 @@ import Discussion from './Discussion';
 import SpinOffs from './SpinOffs';
 
 /**
- * @returns {?string} The `comment` URL parameter.
+ * Returns the comment ID from the URL.
  * @function getFocusedCommentId
  * @memberof module:pages/project-editor/ProjectLowerSection~
+ * @returns {?string}
  */
 function getFocusedCommentId() {
   const params = new URLSearchParams(location.href.split("?")[1] || "");
@@ -26,10 +27,11 @@ function getFocusedCommentId() {
 }
 
 /**
+ * Normalizes a joined profile relation to a profile object.
  * @param {Object|Object[]} profiles
- * @returns {Object}
  * @function getProfile
  * @memberof module:pages/project-editor/ProjectLowerSection~
+ * @returns {Object}
  */
 function getProfile(profiles) {
   return Array.isArray(profiles) ? profiles[0] : profiles;
@@ -44,12 +46,13 @@ const projectTabs = [
 
 let focused = false;
 /**
- * Scrolls to and highlights a linked comment, once.
+ * Scrolls to and highlights a URL-linked comment once.
  * @param {HTMLElement} commentDOM
  * @param {string} commentId
  * @param {Function} setHighlighted
  * @function onFocusedLoaded
  * @memberof module:pages/project-editor/ProjectLowerSection~
+ * @returns {void}
  */
 const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
   if(focused == commentId) return;
@@ -61,13 +64,12 @@ const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
   focused = commentId;
 }
 
-// @copilot
-// theres no way i would be doin this manually -_-
 /**
- * Discussion, documentation and spin-off tabs.
- * @param {Object} props Grouped `identity`, `tabs` and `discussion` data, among others.
+ * Renders the tabs and content below a project's editor.
+ * @param {Object} props
  * @function ProjectLowerSection
  * @memberof module:pages/project-editor/ProjectLowerSection~
+ * @returns {JSX.Element}
  */
 export default function ProjectLowerSection({
   documentationSection,
@@ -82,7 +84,6 @@ export default function ProjectLowerSection({
     projectTab,
     setProjectTab,
   },
-  // can be ignored if !isPublished
   discussion: {
     discussionSectionRef,
     startDiscussionSignIn,
@@ -108,6 +109,13 @@ export default function ProjectLowerSection({
     projectTabs.splice(3, 0, { id: 'entries', label: 'Entries' });
   }
 
+  /**
+   * Removes the user's entry from the current contest.
+   * @param {string} entryId
+   * @function removeContestEntry
+   * @memberof module:pages/project-editor/ProjectLowerSection~
+   * @returns {Promise<void>}
+   */
   async function removeContestEntry(entryId) {
     if (removingEntryId) return;
     setRemovingEntryId(entryId);

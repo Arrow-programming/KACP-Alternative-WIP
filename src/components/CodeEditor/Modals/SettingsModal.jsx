@@ -7,11 +7,12 @@ import {
   MAX_CANVAS_DIMENSION,
 } from '../../../lib/canvasDimensions';
 
-/** Settings modal.
- * 
- * @param {Object} props 
- * @function Settings
+/**
+ * Renders project title, canvas, visibility, tag, and deletion settings.
+ * @param {Object} props
+ * @function SettingsModal
  * @memberof module:components/CodeEditor/Settings~
+ * @returns {JSX.Element}
  */
 export default function SettingsModal({
   session,
@@ -36,7 +37,6 @@ export default function SettingsModal({
         <div className="project-settings-heading">
           <h2 id="project-settings-title">Project settings</h2>
           <button className="discrete-btn project-settings-close" type="button" aria-label="Close settings" onClick={closeSettings}>
-            {/* Close */}
             <svg aria-hidden="true" viewBox="0 0 24 24"> <path d="M6 6l12 12M18 6L6 18" /> </svg>
           </button>
         </div>

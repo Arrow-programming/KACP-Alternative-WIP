@@ -12,10 +12,11 @@ import { contentId, contentRequest } from '../../../lib/content-api';
 
 
 /**
- * Shown to owners and contributors, including signed-in draft owners.
- * @param {Object} props `project`.
- * @function CollabButton
+ * Renders contributor management for owners and contributors.
+ * @param {Object} props
+ * @function Collab
  * @memberof module:components/CodeEditor/Collab~
+ * @returns {JSX.Element|null}
  */
 export default function Collab({ project, setProject }) {
   const { session } = useAuth();
@@ -72,9 +73,10 @@ export default function Collab({ project, setProject }) {
   }, [collabOpen, contributorUsername, contributors, project?.author_id]);
 
   /**
-   * Opens the contributors dialog for the owner or a contributor.
+   * Opens the contributors dialog.
    * @function openCollab
-   * @memberof module:pages/Project~
+   * @memberof module:components/CodeEditor/Collab~
+   * @returns {Promise<void>}
    */
   async function openCollab() {
     const isOwner = Boolean(project && session?.user.id === project.author_id);
@@ -107,7 +109,8 @@ export default function Collab({ project, setProject }) {
   /**
    * Closes the contributors dialog unless saving.
    * @function closeCollab
-   * @memberof module:pages/Project~
+   * @memberof module:components/CodeEditor/Collab~
+   * @returns {void}
    */
   function closeCollab() {
     if (!collabSaving) {
@@ -118,9 +121,11 @@ export default function Collab({ project, setProject }) {
   }
 
   /**
+   * Selects a username suggestion.
    * @param {Object} profile
    * @function chooseContributor
-   * @memberof module:pages/Project~
+   * @memberof module:components/CodeEditor/Collab~
+   * @returns {void}
    */
   function chooseContributor(profile) {
     setContributorUsername(`@${profile.username}`);
@@ -128,10 +133,11 @@ export default function Collab({ project, setProject }) {
   }
 
   /**
-   * Keyboard control of username suggestions.
+   * Handles keyboard navigation for username suggestions.
    * @param {KeyboardEvent} event
    * @function handleContributorKeyDown
-   * @memberof module:pages/Project~
+   * @memberof module:components/CodeEditor/Collab~
+   * @returns {void}
    */
   function handleContributorKeyDown(event) {
     if (!contributorSuggestions.length) return;
@@ -152,10 +158,11 @@ export default function Collab({ project, setProject }) {
   }
 
   /**
-   * Owner only.
+   * Sends a contributor invitation as the project owner.
    * @param {Event} event
    * @function addContributor
-   * @memberof module:pages/Project~
+   * @memberof module:components/CodeEditor/Collab~
+   * @returns {Promise<void>}
    */
   async function addContributor(event) {
     event.preventDefault();
@@ -199,10 +206,11 @@ export default function Collab({ project, setProject }) {
   }
 
   /**
-   * The owner can remove anyone; contributors can remove themselves.
+   * Removes a contributor, or lets a contributor leave the project.
    * @param {string} profileId
    * @function removeContributor
-   * @memberof module:pages/Project~
+   * @memberof module:components/CodeEditor/Collab~
+   * @returns {Promise<void>}
    */
   async function removeContributor(profileId) {
     if (!session) return;

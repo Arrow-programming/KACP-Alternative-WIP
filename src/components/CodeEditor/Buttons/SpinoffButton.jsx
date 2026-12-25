@@ -3,12 +3,12 @@
  * @module components/CodeEditor/SpinoffButton
  */
 
-// Display the spinoff button, with conditions
 /**
- * Shown for any published project.
- * @param {Object} props `project`, `editorReady` and `saveProgram`.
+ * Renders the spin-off control for published projects.
+ * @param {Object} props
  * @function SpinoffButton
  * @memberof module:components/CodeEditor/SpinoffButton~
+ * @returns {JSX.Element|null}
  */
 export default function SpinoffButton({ project, editorReady, saveProgram }) {
 
