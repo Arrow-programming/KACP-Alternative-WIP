@@ -73,7 +73,7 @@ const hideProgram = async (id) => {
     const { error: hideError } = await supabase.from('projects')
         .update({
             'is_published': false,
-            'is_hidden': false,
+            'is_hidden': true,
             updated_at: new Date().toISOString()
         })
         .eq('id', id);

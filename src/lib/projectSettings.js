@@ -4,6 +4,7 @@
  */
 import { getCanvasDimension } from './canvasDimensions';
 import { putProjectCode, storedCodeMetadata } from './project-storage';
+import { shareProjectCode } from './sharedCode';
 
 /**
  * Saves title, visibility, tags and canvas size. Code is uploaded only if the size changed
@@ -33,6 +34,7 @@ export async function saveProjectSettings(client, project, session, settings) {
   const update = {
     title: settings.title,
     is_published: settings.is_published,
+    ...(settings.is_hidden !== undefined ? { is_hidden: settings.is_hidden } : {}),
     updated_at: new Date().toISOString(),
     ...(settings.tags !== undefined ? { tags: settings.tags } : {}),
   };
@@ -42,11 +44,12 @@ export async function saveProjectSettings(client, project, session, settings) {
     .update(update)
     .eq('id', project.id)
     .eq('author_id', session.user.id)
-    .select('id,title,is_published,tags,updated_at')
+    .select('id,title,is_published,is_hidden,tags,updated_at')
     .maybeSingle();
 
   if (error) throw new Error(error.message);
   if (!data) throw new Error('The project settings could not be saved.');
+  if (!settings.is_published) await shareProjectCode(client, project.id, updatedCode ?? project.code);
   return {
     ...data,
     canvas_width: settings.canvas_width,

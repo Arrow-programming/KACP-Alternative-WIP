@@ -102,7 +102,7 @@ test('profile header and cards are published while optional API requests are sti
     from(table) {
       started.push(table);
       const query = {
-        select() { return this; }, eq() { return this; }, order() { return this; }, range() { return this; },
+        select() { return this; }, eq() { return this; }, or() { return this; }, order() { return this; }, range() { return this; },
         maybeSingle: async () => ({ data: profile }),
         then(resolve) { return Promise.resolve({ data: table === 'projects' ? [project] : [] }).then(resolve); },
       };
@@ -137,7 +137,7 @@ test('a stalled optional API request cannot keep profile sections loading indefi
   const supabase = {
     from() {
       return {
-        select() { return this; }, eq() { return this; }, order() { return this; }, range() { return this; },
+        select() { return this; }, eq() { return this; }, or() { return this; }, order() { return this; }, range() { return this; },
         maybeSingle: async () => ({ data: { id: profileId, username: 'Creator' } }),
         then(resolve) { return Promise.resolve({ data: [] }).then(resolve); },
       };

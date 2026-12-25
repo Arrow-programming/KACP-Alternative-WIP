@@ -11,6 +11,7 @@ export default function DraftSettings({ project, title, contributorsOnly, onAppl
   const [height, setHeight] = useState(() => String(getCanvasDimension(project.canvas_height ?? project.code?.canvasHeight)));
   const [tag, setTag] = useState(project.tags ?? 'other');
   const [published, setPublished] = useState(project.is_published ?? false);
+  const [hidden, setHidden] = useState(project.is_hidden ?? false);
   const [contributors, setContributors] = useState(project.pendingContributors ?? []);
   const [username, setUsername] = useState('');
   const [suggestions, setSuggestions] = useState(null);
@@ -100,7 +101,7 @@ export default function DraftSettings({ project, title, contributorsOnly, onAppl
     }
     onApply(contributorsOnly ? { pendingContributors: contributors } : {
       title: name.trim(), canvas_width: Number(width), canvas_height: Number(height),
-      tags: tag, is_published: published,
+      tags: tag, is_published: published, is_hidden: !published && hidden,
     });
     onClose();
   }
@@ -184,6 +185,10 @@ export default function DraftSettings({ project, title, contributorsOnly, onAppl
                 <span><strong>Publish on first save</strong><small>Allow others to view the program once you save it.</small></span>
                 <input type="checkbox" checked={published} onChange={event => setPublished(event.target.checked)} />
               </label>
+              {!published && <label className="project-settings-visibility">
+                <span><strong>Hide project</strong><small>Keep this unpublished program off your profile.</small></span>
+                <input type="checkbox" checked={hidden} onChange={event => setHidden(event.target.checked)} />
+              </label>}
               <p>These settings stay in your draft until you save the program.</p>
             </>
           )}
