@@ -1,13 +1,46 @@
 /**
- * Sends a pulse across a button from the point where it was clicked.
- * The pulse is drawn in an overlay on `body`, so the button itself is never modified.
+ * Click and hover feedback that depends on whether a button has a visible box.
+ * Boxed buttons get a pulse from the clicked point, drawn in an overlay on `body`.
+ * Buttons without a box are marked `data-text-hover`, so only their text reacts (hover.css).
  * @module lib/ripple
  */
 const BUTTONS = 'button, [role="button"], .button-primary, .button-secondary, .nav-create, .nav-login, .btn';
 
+const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
+const invisible = color => color === 'transparent' || /(,\s*0|\/\s*0%?)\)$/.test(color);
+
+// A box is a border on all four sides (a tab's underline doesn't count) or a solid fill.
+function isBoxed(element) {
+  const style = getComputedStyle(element);
+  const bordered = SIDES.every(side => parseFloat(style[`border${side}Width`]) > 0
+    && !['none', 'hidden'].includes(style[`border${side}Style`])
+    && !invisible(style[`border${side}Color`]));
+  return bordered || !invisible(style.backgroundColor) || style.backgroundImage !== 'none';
+}
+
+// True when the text is already the theme green, so hovering needs a different shade.
+function isAccent(element) {
+  const style = getComputedStyle(element);
+  const hex = style.getPropertyValue('--primary').trim().slice(1);
+  return style.color === `rgb(${hex.match(/../g)?.map(pair => parseInt(pair, 16)).join(', ')})`;
+}
+
+// Links and summaries that act as buttons also need the text-only hover.
+const HOVERABLE = `${BUTTONS}, summary, .site-nav a, .nav-account-menu > a, .docs-section-nav a, .notifications-back`;
+
+// Checked as the pointer enters, while the hover transition is still at its resting style.
+// Stored as data attributes because React overwrites className when a tab is selected.
+document.addEventListener('pointerover', event => {
+  const button = event.target.closest?.(HOVERABLE);
+  if (!button || button.contains(event.relatedTarget)) return;
+  button.toggleAttribute('data-text-hover', !isBoxed(button));
+  // Read before the hover color has moved away from its resting value.
+  button.toggleAttribute('data-accent', isAccent(button));
+}, true);
+
 document.addEventListener('click', event => {
   const button = event.target.closest?.(BUTTONS);
-  if (!button || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!button || !isBoxed(button) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const rect = button.getBoundingClientRect();
   const style = getComputedStyle(button);

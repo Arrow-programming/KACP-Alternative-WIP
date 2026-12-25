@@ -13,7 +13,7 @@
   /* Names and text links: tint and underline. */
   :is(.mention-text, .project-author-name, .project-card-author, .project-byline, .sub-username,
     .comment-author-info-text a, .back-link, .notifications-back, .docs-reference-entry):hover {
-    color: var(--primary);
+    color: var(--primary) !important; /* dark-mode.css would otherwise keep names white */
     text-decoration: underline;
     text-underline-offset: 3px;
   }
@@ -36,6 +36,22 @@
 
   /* Tags and badges: brighten. */
   :is(.project-card-tag, .beta-tag, .file-tab):hover { filter: brightness(1.12); }
+
+  /* Buttons without a box (marked by lib/ripple.js): only the text reacts.
+     !important outranks the many per-page hover backgrounds. */
+  [data-text-hover][data-text-hover]:hover:not(:disabled) {
+    color: var(--primary) !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    filter: none !important;
+    transform: none !important;
+  }
+
+  /* Already green (e.g. "Comment"): shift toward the text color so the change shows. */
+  .mention-text.mention-text:hover,
+  [data-text-hover][data-text-hover][data-accent]:hover:not(:disabled) {
+    color: color-mix(in srgb, var(--primary) 45%, var(--ink)) !important;
+  }
 
   /* Top bar icons: a small lift. */
   .nav-auth:hover { translate: 0 -1px; }
