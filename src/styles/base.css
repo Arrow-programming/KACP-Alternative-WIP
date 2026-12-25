@@ -43,6 +43,13 @@ Don't add new ones if you can't help it
   --warning: #865900;
   --success: #267a45;
 
+  --suspended-subtle: rgba(150, 135, 0, 0.4);
+  --suspended-solid: 1px solid rgb(179, 167, 0);
+  --outstanding-subtle: rgba(0, 161, 35, 0.4);
+  --outstanding-solid: 1px solid rgb(8, 226, 0);
+  --banned-subtle: rgba(214, 0, 0, 0.4);
+  --banned-solid: 1px solid rgb(231, 0, 0);
+
   /* For dark mode */
   --dark-bg: #0d1117;
   --dark-surface: #161b22;
@@ -65,6 +72,13 @@ Don't add new ones if you can't help it
   --dark-error: #f85149;
   --dark-warning: #d29922;
   --dark-success: #3fb950;
+  
+  --dark-suspended-subtle: rgba(226, 204, 0, 0.4);
+  --dark-suspended-solid: 1px solid rgb(216, 202, 0);
+  --dark-outstanding-subtle: rgba(0, 161, 35, 0.4);
+  --dark-outstanding-solid: 1px solid rgb(8, 226, 0);
+  --dark-banned-subtle: rgba(214, 0, 0, 0.4);
+  --dark-banned-solid: 1px solid rgb(231, 0, 0);
 }
 
 :root.dark {

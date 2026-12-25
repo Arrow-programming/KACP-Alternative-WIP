@@ -69,7 +69,7 @@ const resolveReport = async (session, report, resolution, onResolved, setResolve
  * @function hideProgram
  * @memberof module:pages/ModCenter~
  */
-const hideProgram = async (id) => {
+const hideProgram = async (id, session, report, onResolved, setResolveFormOpen) => {
     const { error: hideError } = await supabase.from('projects')
         .update({
             'is_published': false,
@@ -78,7 +78,7 @@ const hideProgram = async (id) => {
         })
         .eq('id', id);
     if (hideError) throw hideError;
-    await resolveReport('hidden');
+    await resolveReport(session, report, 'hidden', onResolved, setResolveFormOpen);
 };
 /**
  * Changes a user's standing and resolves the report.
@@ -93,7 +93,7 @@ const punishUser = async (id, newStanding, session, report, onResolved, setResol
         new_standing: newStanding,
     });
     if (error) throw error;
-    if (report) await resolveReport(newStanding, report, onResolved, setResolveFormOpen);
+    if (report) await resolveReport(session, report, newStanding, onResolved, setResolveFormOpen);
 };
 /**
  * Deletes the reported comment after confirmation.
@@ -175,7 +175,7 @@ const ResolveForm = ({ report, target, setResolveFormOpen, onResolved, onComment
                         Dismiss
                     </button>
                     {report.target_type === "program" &&
-                        <button onClick={() => void perform(() => hideProgram(target.id), setActionError)}>
+                        <button onClick={() => void perform(() => hideProgram(target.id, session, report, onResolved, setResolveFormOpen), setActionError)}>
                             Hide Program
                         </button>
                     }
@@ -250,6 +250,20 @@ const UserLookup = ({ input, setOpen, punishUser }) => {
             setDiscussion(data);
         };
         fetchDiscussion();
+
+        const fetchStandingHistory = async () => {
+            const { data, fetchStandingsError } = await supabase.from('standing_history')
+                .select('*')
+                .eq('user_id', userData?.id);
+            if (fetchStandingsError) {
+                console.error('[MODERATION] Standing history fetching error', fetchStandingsError);
+                setError(fetchStandingsError?.message ?? fetchStandingsError);
+                return;
+            }
+            setError(false);
+            setStandingHistory(data);
+        };
+        fetchStandingHistory();
     }, [userData?.id, tipsMax, questionsMax, helpRequestsMax])
     const joined_at = new Date(userData?.created_at).toLocaleDateString('en-US', {
         month: 'long', day: 'numeric', year: 'numeric'
@@ -362,10 +376,18 @@ const UserLookup = ({ input, setOpen, punishUser }) => {
                         })}
                     </div>
                 </section>
-                <sections>
+                <section>
                     <h2>Report History</h2>
                     <h2>Standing Record</h2>
-                </sections>
+                    {standingHistory?.length > 0 &&
+                    standingHistory?.map(incident => {
+                        return (
+                            <div className='incident'>
+                                <time dateTime={incident.created_at}><b>{timeAgo(incident.created_at)}</b></time>
+                            </div>
+                        );
+                    })}
+                </section>
                 {error && <p style={{ color: "red" }}>{error?.message ?? error}</p>}
             </div>
         </div>
