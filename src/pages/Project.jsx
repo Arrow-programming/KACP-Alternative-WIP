@@ -61,16 +61,11 @@ export default function Project() {
   const [error, setError] = useState('');
   const [projectTab, setProjectTab] = useState('documentation');
   const [documentationSection, setDocumentationSection] = useState();
-  const [contestData, setContestData] = useState({ key: '', contest: null, error: '' });
-  const [contestEntryData, setContestEntryData] = useState({ key: '', entries: [], error: '' });
-  const [contestEntryRevision, setContestEntryRevision] = useState(0);
   const [projectActionError, setProjectActionError] = useState('');
   const discussionSectionRef = useRef(null);
   const projectId = project?.id;
   const [supplementalProjectId, setSupplementalProjectId] = useState(null);
   const supplementalReady = Boolean(projectId && supplementalProjectId === projectId);
-  // const votes = project?.votes ?? []; (contains users that )
-  // const vote_count = votes.length || 0;
   const [votedProjectId, setVotedProjectId] = useState(null);
   const [starredProjectId, setStarredProjectId] = useState(null);
   const [starredSource, setStarredSource] = useState(null);
@@ -83,8 +78,11 @@ export default function Project() {
   const authorId = project?.author_id;
   const subscribed = Boolean(session?.user.id && authorId && subscribedAuthorId === authorId);
 
+  const [contestData, setContestData] = useState({ hasLoaded: false, contest: null, error: '' });
+
   const profile = useProfileStatus(session?.user?.id);
 
+  // Goofy stuff I don't unterstand
   useEffect(() => {
     if (!projectId) return;
     let timer;
@@ -94,30 +92,7 @@ export default function Project() {
     return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); };
   }, [projectId]);
 
-  useEffect(() => {
-    if (!supplementalReady || !project?.detailsLoading) return;
-    let active = true;
-    const timeout = window.setTimeout(() => {
-      active = false;
-      setProject(current => current?.id === projectId ? { ...current, detailsLoading: false } : current);
-    }, 10000);
-    const ids = [...new Set([project.author_id, ...(project.project_contributors ?? []).map(item => item.user_id)])];
-    supabase.from('profiles').select('id,username,avatar_url,project_moderators(role)').in('id', ids)
-      .then(({ data }) => {
-        if (!active) return;
-        window.clearTimeout(timeout);
-        const profiles = new Map((data ?? []).map(profile => [profile.id, profile]));
-        setProject(current => current?.id !== projectId ? current : ({
-          ...current, detailsLoading: false, profiles: profiles.get(current.author_id) ?? null,
-          project_contributors: (current.project_contributors ?? []).map(item => ({ ...item, profiles: profiles.get(item.user_id) ?? null })),
-        }));
-      }).catch(() => {
-        window.clearTimeout(timeout);
-        if (active) setProject(current => current?.id === projectId ? { ...current, detailsLoading: false } : current);
-      });
-    return () => { active = false; window.clearTimeout(timeout); };
-  }, [supplementalReady, projectId, project?.detailsLoading, project?.author_id, project?.project_contributors]);
-
+  // Load project
   useEffect(() => {
     if (authLoading) return;
     let active = true;
@@ -156,20 +131,46 @@ export default function Project() {
     return () => { active = false; };
   }, [authLoading, id, session?.user.id, loadRevision]);
 
+  // Load contributors
   useEffect(() => {
-    if (!supplementalReady) return;
+    if (!supplementalReady || !project?.detailsLoading) return;
     let active = true;
-    setContestData({ key: projectId, contest: null, error: '' });
+    const timeout = window.setTimeout(() => {
+      active = false;
+      setProject(current => current?.id === projectId ? { ...current, detailsLoading: false } : current);
+    }, 10000);
+    const ids = [...new Set([project.author_id, ...(project.project_contributors ?? []).map(item => item.user_id)])];
+    supabase.from('profiles').select('id,username,avatar_url,project_moderators(role)').in('id', ids)
+      .then(({ data }) => {
+        if (!active) return;
+        window.clearTimeout(timeout);
+        const profiles = new Map((data ?? []).map(profile => [profile.id, profile]));
+        setProject(current => current?.id !== projectId ? current : ({
+          ...current, detailsLoading: false, profiles: profiles.get(current.author_id) ?? null,
+          project_contributors: (current.project_contributors ?? []).map(item => ({ ...item, profiles: profiles.get(item.user_id) ?? null })),
+        }));
+      }).catch(() => {
+        window.clearTimeout(timeout);
+        if (active) setProject(current => current?.id === projectId ? { ...current, detailsLoading: false } : current);
+      });
+    return () => { active = false; window.clearTimeout(timeout); };
+  }, [supplementalReady, projectId, project?.detailsLoading, project?.author_id, project?.project_contributors]);
+
+  // Load contest info
+  useEffect(() => {
+    if (!project) return;
+    let active = true;
+    setContestData({ hasLoaded: false, contest: null, error: '' });
 
     supabase
       .from('contests')
       .select('id,rules,status,description,project_id,start_date,end_date,created_at')
-      .eq('project_id', projectId)
+      .eq('project_id', project?.id)
       .maybeSingle()
       .then(({ data, error: queryError }) => {
         if (!active) return;
         setContestData({
-          key: projectId,
+          hasLoaded: true,
           contest: queryError ? null : data,
           error: queryError?.message ?? '',
         });
@@ -177,48 +178,16 @@ export default function Project() {
       .catch(queryError => {
         if (!active) return;
         setContestData({
-          key: projectId,
+          hasLoaded: true,
           contest: null,
           error: queryError instanceof Error ? queryError.message : String(queryError),
         });
       });
 
     return () => { active = false; };
-  }, [projectId, supplementalReady]);
+  }, [project?.id]);
 
-  useEffect(() => {
-    const contest = contestData.key === projectId ? contestData.contest : null;
-    if (!supplementalReady || projectTab !== 'entries') return;
-    if (!contest?.id) {
-      setContestEntryData({ key: projectId ?? '', entries: [], error: '' });
-      return;
-    }
-
-    let active = true;
-    supabase
-      .from('contest_entries')
-      .select('id,contest_id,project_id,projects(id,title,author_id,thumbnail:code->>thumbnail,profiles(username))')
-      .eq('contest_id', contest.id)
-      .then(({ data, error: queryError }) => {
-        if (!active) return;
-        setContestEntryData({
-          key: contest.id,
-          entries: queryError ? [] : data ?? [],
-          error: queryError?.message ?? '',
-        });
-      })
-      .catch(queryError => {
-        if (!active) return;
-        setContestEntryData({
-          key: contest.id,
-          entries: [],
-          error: queryError instanceof Error ? queryError.message : String(queryError),
-        });
-      });
-
-    return () => { active = false; };
-  }, [projectId, contestData, contestEntryRevision, supplementalReady, projectTab]);
-
+  // Load voting
   useEffect(() => {
     if (!supplementalReady || !project?.is_published) return;
     let active = true;
@@ -232,6 +201,7 @@ export default function Project() {
     return () => { active = false; };
   }, [projectId, session, project?.is_published, supplementalReady]);
 
+  // Load starring
   useEffect(() => {
     if (!supplementalReady || !session?.user.id) return;
     let active = true;
@@ -246,6 +216,8 @@ export default function Project() {
     }).catch(() => {});
     return () => { active = false; };
   }, [projectId, session?.user.id, session, supplementalReady]);
+
+  // Load subscriptions
   useEffect(() => {
     if (!supplementalReady || !authorId) return;
     let active = true;
@@ -411,7 +383,7 @@ export default function Project() {
             {subscriptionSaving ? 'Subscribing…' : subscribed ? 'Subscribed' : 'Subscribe'}
           </button>)}
         </>}
-        contestRules={contestData.key === projectId ? contestData.contest?.rules : null}
+        contestRules={contestData.contest?.rules}
       />
       {projectActionError && <p className="discussion-error" role="alert">{projectActionError}</p>}
 
@@ -426,12 +398,8 @@ export default function Project() {
             discussionSectionRef,
             startDiscussionSignIn,
           }}
-          contest={{
-            contest: contestData.key === projectId ? contestData.contest : null,
-            entries: contestEntryData.key === contestData.contest?.id ? contestEntryData.entries : [],
-            hasEntriesData: contestEntryData.key === contestData.contest?.id,
-            entriesError: contestEntryData.key === contestData.contest?.id ? contestEntryData.error : '',
-            refreshEntries: () => setContestEntryRevision(value => value + 1),
+          entries={{
+            contestData,
           }}
         />
       </Suspense>
