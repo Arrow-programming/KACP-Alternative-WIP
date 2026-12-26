@@ -33,8 +33,7 @@ export default function RestartButton({ restartProgram }) {
   return (
     <button className="project-reload-action" type="button" onClick={handleRestart}>
       <svg
-        id="restart-icon"
-        className={spinning ? "spinning" : ""} // If it's spinning make it part of the class so the animation applies
+        className={`restart-icon${spinning ? ' spinning' : ''}`}
         aria-hidden="true"
         viewBox="0 0 24 24"
         width="16"

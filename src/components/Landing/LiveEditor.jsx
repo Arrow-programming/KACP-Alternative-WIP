@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Workspace from '../CodeEditor/Workspace';
+import RestartButton from '../CodeEditor/Buttons/RestartButton';
 import buildJs from '../../lib/JSCodeBuilder';
 import { arcadeStarter } from './arcadeStarter';
 import { bundleProjectFiles, getStarterContent, isHtmlFile, normalizeFileName, sortFilesForTabs } from '../../lib/projectFiles';
@@ -86,6 +87,14 @@ function HtmlDemo({ active }) {
       setSaveProjectError: setNotice, setSaveProjectStatus: setNotice,
       saveFromShortcut: () => setNotice('This is a temporary playground. Open the full editor to save a program.'),
     }} />
+    <div className="project-action-bar">
+      <div className="project-action-right">
+        <RestartButton restartProgram={() => {
+          setSettledFiles(files);
+          setPreviewVersion(version => version + 1);
+        }} />
+      </div>
+    </div>
     <p className="landing-demo-notice" role="status">{notice || 'Tip: select style.css and click a color to try the color picker.'}</p>
   </div>;
 }
@@ -171,6 +180,7 @@ draw();`,
 };
 
 function SketchDemo({ initialRenderer, active }) {
+  const [previewVersion, setPreviewVersion] = useState(0);
   const [renderer, setRenderer] = useState(initialRenderer);
   const [source, setSource] = useState(sketches[initialRenderer]);
   const [settled, setSettled] = useState(source);
@@ -185,10 +195,18 @@ function SketchDemo({ initialRenderer, active }) {
   return <div className="landing-live-workspace">
     <div className="landing-demo-toolbar"><span>A live sketch you can change.</span><button type="button" className="landing-text-button" onClick={() => { setSource(sketches[renderer]); setSettled(sketches[renderer]); }}>Reset demo</button></div>
     <Workspace type="js" data={{ workspaceActive: active, editorTitle: title, setEditorTitle: setTitle, editorReady: true, editedSource: source, setEditedSource: setSource,
-      previewRef, liveCode: code, canvasWidth: 420, canvasHeight: 420, jsRenderer: renderer,
+      previewRef, previewVersion, liveCode: code, canvasWidth: 420, canvasHeight: 420, jsRenderer: renderer,
       changeJsRenderer: next => { setRenderer(next); setSource(sketches[next]); setSettled(sketches[next]); },
       setSaveProjectError: setNotice, setSaveProjectStatus: () => {}, saveFromShortcut: () => setNotice('Open the full editor to save your sketch.'),
     }} />
+    <div className="project-action-bar">
+      <div className="project-action-right">
+        <RestartButton restartProgram={() => {
+          setSettled(source);
+          setPreviewVersion(version => version + 1);
+        }} />
+      </div>
+    </div>
     <p className="landing-demo-notice" role="status">{notice}</p>
   </div>;
 }

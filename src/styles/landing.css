@@ -963,6 +963,15 @@ button:focus-visible, a:focus-visible {
   padding: 0 16px 4px;
 }
 
+.landing-live-workspace .restart-icon.spinning {
+  animation: playground-restart-spin .5s ease-in-out;
+}
+
+@keyframes playground-restart-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
 .landing-demo-toolbar, .playground-caption {
   display: flex;
   justify-content: space-between;

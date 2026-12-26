@@ -21,7 +21,7 @@ export default function CommunityStats() {
   return <section className="landing-section landing-community" id="community" aria-labelledby="community-title">
     <div className="community-intro"><h2 id="community-title">Look how much <span>we’ve made together.</span></h2><p>A growing community of people making things with code.</p></div>
     <div className="community-feature-grid community-stats">
-      {[['programs', 'Published programs', 'clover'], ['users', 'Community members', 'grub'], ['entries', 'Contest entries', 'dino']].map(([key, label, character]) => <a className={`community-feature stat-${key}`} key={key} href="./app/#/login">
+      {[['programs', 'Published programs', 'clover'], ['users', 'Community members', 'grub'], ['entries', 'Contest entries', 'dino']].map(([key, label, character]) => <a className={`community-feature stat-${key}`} key={key} href={key === 'entries' ? './app/#/contests' : './app/#/'}>
         <div className="stat-illustration"><span className="stat-orbit" aria-hidden="true" /><span className="stat-confetti" aria-hidden="true">✦</span><PlayfulAvatar character={character} decorative />{key === 'users' && <PlayfulAvatar character="bird" className="stat-friend" decorative />}<span className="stat-decoration" aria-hidden="true">{key === 'programs' ? '</>' : key === 'users' ? 'together' : 'submitted'}</span></div>
         <strong>{Number.isFinite(counts[key]) ? counts[key].toLocaleString() : '—'}</strong><h3>{label}</h3>
       </a>)}

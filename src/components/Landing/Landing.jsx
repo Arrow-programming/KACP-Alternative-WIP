@@ -81,7 +81,7 @@ export default function Landing() {
     <a className="landing-skip" href="#main">Skip to content</a>
     <header className="landing-nav">
       <a href="./" className="landing-brand" aria-label="CloverCode home"><img src={logo} alt="" width="32" height="32" />CloverCode</a>
-      <nav aria-label="Main navigation"><a href="#programs">Explore</a><a href="#playground">Playground</a><a href="#community">Our community</a></nav>
+      <nav aria-label="Main navigation"><a href="#programs">Browse</a><a href="#playground">Playground</a><a href="#community">Our community</a></nav>
       <div className="landing-nav-actions"><button type="button" className="landing-theme-toggle" onClick={toggleTheme} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}><ThemeIcon isDark={theme === 'dark'} /></button>{session ? <a className="landing-account" href="./app/#/">Hey, {username}</a> : !accountLoading && <><a className="landing-account" href="./app/#/login">Log in</a><a className="landing-button landing-button-small" href="./app/#/register">Sign up</a></>}</div>
     </header>
     <main id="main">
@@ -107,7 +107,7 @@ export default function Landing() {
       </section>
       <HotPrograms />
       <section className="landing-section landing-playground" id="playground" ref={editorSection} aria-labelledby="playground-title">
-        <div className="landing-section-heading"><div><h2 id="playground-title">An idea goes in.<br /><span>A little magic comes out.</span></h2><p>This isn’t a screenshot. It’s your playground. Change a color, tweak the code, and watch your idea come to life.</p></div><div className="playground-side-note"><PlayfulAvatar character="leaf" decorative /><span>Go on. Break something.<br />That’s how we learn.</span></div></div>
+        <div className="landing-section-heading"><div><h2 id="playground-title">An idea goes in.<br /><span>A little magic comes out.</span></h2><p>Try the examples below, or edit the code to make your own version.</p></div><div className="playground-side-note"><PlayfulAvatar character="leaf" decorative /><span>Go on. Break something.<br />That’s how we learn.</span></div></div>
         <div className="landing-editor-shell">
           <div className="landing-editor-chrome"><span className="editor-window-dots" aria-hidden="true"><i /><i /><i /></span><span>your-next-great-idea</span><span className="landing-editor-live"><span className="landing-live-dot" /> Live playground</span></div>
           {editorVisible ? <Suspense fallback={<div className="landing-editor-placeholder" role="status">Getting your playground ready…</div>}><LiveEditor /></Suspense> : <div className="landing-editor-placeholder"><p>A real editor. A blank canvas. Your move.</p><button type="button" className="landing-button" onClick={() => setEditorVisible(true)}>Try the live editor</button></div>}
