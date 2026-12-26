@@ -345,6 +345,7 @@ function Nav() {
         </nav>
         <HamburgerMenu
           isOpen={mobileMenuOpen}
+          hasUnread={unreadCount > 0}
           onClick={() => setMobileMenuOpen(open => !open)}
         />
       </header>
