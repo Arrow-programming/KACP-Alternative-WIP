@@ -73,7 +73,6 @@ export async function loadProject(client, id, userId, loadCode = getProjectCode,
     const code = (stored && data.is_published && await early) || await loadCode(data, session);
     return {
       ...data,
-      ...(deferDetails ? { detailsLoading: true } : {}),
       canvas_width: code?.canvasWidth,
       canvas_height: code?.canvasHeight,
       code,

@@ -12,6 +12,7 @@ import { buildThreads, sortThreads } from '../../lib/discussions';
 import { createComment, removeComment, setCommentPin, updateComment } from '../../lib/comment-actions';
 import { saveCommentVote } from '../../lib/comment-votes';
 import { loadProjectComments } from '../../lib/community-comments';
+import { useNavigate } from 'react-router-dom';
 
 /**
  * Returns the comment ID supplied by the `comment` URL parameter.
@@ -59,7 +60,6 @@ const onFocusedLoaded = (commentDOM, commentId, setHighlighted) => {
  * @param {Object} props.project
  * @param {Object|null} props.profile
  * @param {React.RefObject} props.discussionSectionRef Ref attached to the discussion section.
- * @param {Function} props.startDiscussionSignIn Redirects to login if not logged in.
  * @function Discussion
  * @memberof module:pages/project-editor/Discussion~
  * @returns {JSX.Element}
@@ -69,8 +69,8 @@ export default function Discussion({
   project,
   profile,
   discussionSectionRef,
-  startDiscussionSignIn,
 }) {
+  const navigate = useNavigate();
   const focusId = getFocusedCommentId();
   const [discussionTab, setDiscussionTab] = useState('tips_thanks');
   const [commentSort, setCommentSort] = useState('recent');
@@ -98,7 +98,7 @@ export default function Discussion({
   const moderatorError = moderatorCheck.hasLoaded ? moderatorCheck.error : '';
 
   useEffect(() => {
-    if (!project || !project?.is_published) return;
+    if (!project?.id || !project?.is_published) return;
     let active = true;
 
     loadProjectComments(project.id, discussionTab, session)
@@ -119,7 +119,7 @@ export default function Discussion({
         });
       });
     return () => { active = false; };
-  }, [project, discussionTab, discussionRefresh, session]);
+  }, [project?.is_published, project?.id, discussionTab, discussionRefresh, session]);
 
   useEffect(() => {
     if (!session?.user.id) return;
@@ -157,7 +157,7 @@ export default function Discussion({
   async function submitComment(event, isReply = false) {
     event.preventDefault();
     if (!session) {
-      startDiscussionSignIn();
+      navigate("/login");
       return;
     }
 
@@ -209,7 +209,7 @@ export default function Discussion({
    */
   function replyToComment(comment) {
     if (!session) {
-      startDiscussionSignIn();
+      navigate("/login");
       return;
     }
     setReplyTo(comment);
@@ -279,7 +279,7 @@ export default function Discussion({
    */
   async function voteOnComment(comment, value, setPendingVote) {
     if (!session) {
-      startDiscussionSignIn();
+      navigate("/login");
       return;
     }
 
@@ -367,7 +367,7 @@ export default function Discussion({
                 submitting: submittingComment
               }}
             /> : <p className="help-request-note">Only the program owner can create a help request. You can still reply to an existing request.</p>
-          : <button className="comment-signin" onClick={() => void startDiscussionSignIn()}>Sign in</button>}
+          : <button className="comment-signin" onClick={() => navigate("/login")}>Sign in</button>}
         {!discussionLoadError && !commentsLoading && threads.length > 0 && (
           <div className="comments-toolbar">
             <label htmlFor="comment-sort">Sort by:</label>

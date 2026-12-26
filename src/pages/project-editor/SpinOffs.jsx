@@ -32,7 +32,7 @@ export default function SpinOffs({ session, project }) {
   const [spinOffData, setSpinOffData] = useState({ hasLoaded: false, projects: [], error: '' });
 
   useEffect(() => {
-    if (!project) return;
+    if (!project?.id) return;
     let active = true;
 
     supabase.from('projects')
@@ -58,7 +58,7 @@ export default function SpinOffs({ session, project }) {
       });
 
     return () => { active = false; };
-  }, [project]);
+  }, [project?.id]);
 
   return (
     <section className="project-spin-offs">

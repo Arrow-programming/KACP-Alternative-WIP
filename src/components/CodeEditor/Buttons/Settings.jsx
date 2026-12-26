@@ -183,8 +183,12 @@ export default function Settings({ project, setProject, projectTab, setProjectTa
     }
   }
 
-  if (!session) return null;
-  if (!project) return null;
+  if (!project || !session) return null;
+  const isOwner = session?.user.id === project.author_id;
+  const isContributor = Boolean(project.project_contributors?.some(
+    contributor => contributor.user_id === session?.user.id
+  ));
+  if (!isOwner && !isContributor) return null;
 
   return (
     <>

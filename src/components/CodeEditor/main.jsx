@@ -136,7 +136,7 @@ function draw() {
  * @function CodeEditor
  * @memberof module:components/CodeEditor/main~
  */
-export default function CodeEditor({ project, setProject, projectTab, setProjectTab, currentUserId, openHelpRequests, documentation, onDocumentationSectionChange, headingActions, authorSubscription, contestRules }) {
+export default function CodeEditor({ project, setProject, projectTab, setProjectTab, currentUserId, openHelpRequests, setProjectActionError, documentation, onDocumentationSectionChange, contestRules }) {
   const { session } = useAuth();
   const navigate = useNavigate();
   const isShaderMode = project?.type === 'shader' || project?.code?.kind === 'shader';
@@ -512,7 +512,7 @@ export default function CodeEditor({ project, setProject, projectTab, setProject
 
   return (
     <div>
-      <Heading project={{ ...project, title: editorTitle }} documentation={documentation} actions={headingActions} subscription={authorSubscription} contestRules={contestRules} />
+      <Heading project={{ ...project, title: editorTitle }} documentation={documentation} setProjectActionError={setProjectActionError} contestRules={contestRules} />
       <Workspace
         type={projectType}
         data={{

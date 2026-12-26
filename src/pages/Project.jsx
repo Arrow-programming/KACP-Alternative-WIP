@@ -5,7 +5,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import CodeEditor from '../components/CodeEditor/main';
-import ProjectHeaderActions from '../components/ProjectHeaderActions';
 import { useAuth } from '../lib/AuthContext';
 import { supabase } from '../lib/supabase';
 import { contentId, contentRequest } from '../lib/content-api';
@@ -51,7 +50,6 @@ function isProjectRecord(value) {
  */
 export default function Project() {
   const { id } = useParams();
-  const navigate = useNavigate();
   const { session, loading: authLoading } = useAuth();
   const [project, setProject] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -63,34 +61,10 @@ export default function Project() {
   const [documentationSection, setDocumentationSection] = useState();
   const [projectActionError, setProjectActionError] = useState('');
   const discussionSectionRef = useRef(null);
-  const projectId = project?.id;
-  const [supplementalProjectId, setSupplementalProjectId] = useState(null);
-  const supplementalReady = Boolean(projectId && supplementalProjectId === projectId);
-  const [votedProjectId, setVotedProjectId] = useState(null);
-  const [starredProjectId, setStarredProjectId] = useState(null);
-  const [starredSource, setStarredSource] = useState(null);
-  const [starSaving, setStarSaving] = useState(false);
-  const voted = Boolean(session?.user.id && projectId && votedProjectId === projectId);
-  const starred = Boolean(session?.user.id && projectId && starredProjectId === projectId);
-  const [subscribedAuthorId, setSubscribedAuthorId] = useState(null);
-  const [authorSubscription, setAuthorSubscription] = useState(null);
-  const [subscriptionSaving, setSubscriptionSaving] = useState(false);
-  const authorId = project?.author_id;
-  const subscribed = Boolean(session?.user.id && authorId && subscribedAuthorId === authorId);
 
   const [contestData, setContestData] = useState({ hasLoaded: false, contest: null, error: '' });
 
   const profile = useProfileStatus(session?.user?.id);
-
-  // Goofy stuff I don't unterstand
-  useEffect(() => {
-    if (!projectId) return;
-    let timer;
-    const frame = window.requestAnimationFrame(() => {
-      timer = window.setTimeout(() => setSupplementalProjectId(projectId), 0);
-    });
-    return () => { window.cancelAnimationFrame(frame); window.clearTimeout(timer); };
-  }, [projectId]);
 
   // Load project
   useEffect(() => {
@@ -129,36 +103,11 @@ export default function Project() {
 
     void fetchProject();
     return () => { active = false; };
-  }, [authLoading, id, session?.user.id, loadRevision]);
-
-  // Load contributors
-  useEffect(() => {
-    if (!supplementalReady || !project?.detailsLoading) return;
-    let active = true;
-    const timeout = window.setTimeout(() => {
-      active = false;
-      setProject(current => current?.id === projectId ? { ...current, detailsLoading: false } : current);
-    }, 10000);
-    const ids = [...new Set([project.author_id, ...(project.project_contributors ?? []).map(item => item.user_id)])];
-    supabase.from('profiles').select('id,username,avatar_url,project_moderators(role)').in('id', ids)
-      .then(({ data }) => {
-        if (!active) return;
-        window.clearTimeout(timeout);
-        const profiles = new Map((data ?? []).map(profile => [profile.id, profile]));
-        setProject(current => current?.id !== projectId ? current : ({
-          ...current, detailsLoading: false, profiles: profiles.get(current.author_id) ?? null,
-          project_contributors: (current.project_contributors ?? []).map(item => ({ ...item, profiles: profiles.get(item.user_id) ?? null })),
-        }));
-      }).catch(() => {
-        window.clearTimeout(timeout);
-        if (active) setProject(current => current?.id === projectId ? { ...current, detailsLoading: false } : current);
-      });
-    return () => { active = false; window.clearTimeout(timeout); };
-  }, [supplementalReady, projectId, project?.detailsLoading, project?.author_id, project?.project_contributors]);
+  }, [authLoading, id, session, loadRevision]);
 
   // Load contest info
   useEffect(() => {
-    if (!project) return;
+    if (!project?.id) return;
     let active = true;
     setContestData({ hasLoaded: false, contest: null, error: '' });
 
@@ -186,140 +135,7 @@ export default function Project() {
 
     return () => { active = false; };
   }, [project?.id]);
-
-  // Load voting
-  useEffect(() => {
-    if (!supplementalReady || !project?.is_published) return;
-    let active = true;
-    contentRequest(`/api/v2/projects/${contentId(projectId)}/vote`, { session })
-      .then(data => {
-        if (!active) return;
-        setVotedProjectId(data.viewerVoted ? projectId : null);
-        setProject(current => current?.id === projectId
-          ? { ...current, vote_count: data.count } : current);
-      }).catch(() => {});
-    return () => { active = false; };
-  }, [projectId, session, project?.is_published, supplementalReady]);
-
-  // Load starring
-  useEffect(() => {
-    if (!supplementalReady || !session?.user.id) return;
-    let active = true;
-    Promise.all([
-      supabase.from('project_favorites').select('project_id')
-        .eq('project_id', projectId).eq('user_id', session?.user.id).maybeSingle(),
-      contentRequest(`/api/v2/projects/${contentId(projectId)}/favorite`, { session }),
-    ]).then(([old, fresh]) => {
-      if (!active) return;
-      setStarredProjectId(old.data || fresh.viewerFavorite ? projectId : null);
-      setStarredSource(old.data ? 'legacy' : fresh.viewerFavorite ? 'v2' : null);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, [projectId, session?.user.id, session, supplementalReady]);
-
-  // Load subscriptions
-  useEffect(() => {
-    if (!supplementalReady || !authorId) return;
-    let active = true;
-    const timeout = window.setTimeout(() => {
-      active = false;
-      setAuthorSubscription({ authorId, count: null });
-    }, 10000);
-
-    contentRequest(`/api/v2/profiles/${contentId(authorId)}/subscription`, { session })
-      .then(data => {
-        if (active) {
-          window.clearTimeout(timeout);
-          setSubscribedAuthorId(data.viewerSubscribed ? authorId : null);
-          setAuthorSubscription({ authorId, count: data.subscriberCount ?? null });
-        }
-      }).catch(() => {
-        window.clearTimeout(timeout);
-        if (active) setAuthorSubscription({ authorId, count: null });
-      });
-
-    return () => { active = false; window.clearTimeout(timeout); };
-  }, [authorId, session?.user.id, session, supplementalReady]);
-
-  /**
-   * Opens the login page.
-   * @function startDiscussionSignIn
-   * @memberof module:pages/Project~
-   */
-  function startDiscussionSignIn() {
-    navigate('/login');
-  }
-
-  async function subscribeToAuthor() {
-    if (!session) { startDiscussionSignIn(); return; }
-    if (subscriptionSaving || subscribed || session?.user.id === authorId) return;
-    setSubscriptionSaving(true);
-    try {
-      await handleSubscribe(session, { id: authorId }, supabase,
-        count => setAuthorSubscription({ authorId, count }),
-        value => setSubscribedAuthorId(value ? authorId : null));
-    } finally {
-      setSubscriptionSaving(false);
-    }
-  }
-
-  /**
-   * Adds or removes a favorite. Older favorites are read-only.
-   * @function toggleStar
-   * @memberof module:pages/Project~
-   */
-  async function toggleStar() {
-    if (!project || starSaving) return;
-    if (!session) {
-      startDiscussionSignIn();
-      return;
-    }
-
-    setStarSaving(true);
-    setProjectActionError('');
-
-    try {
-      if (starred && starredSource === 'legacy') {
-        throw new Error('Older favorites are temporarily read-only. Your saved program is preserved.');
-      } else {
-        await contentRequest(`/api/v2/projects/${contentId(project.id)}/favorite`, {
-          method: starred ? 'DELETE' : 'PUT', session,
-        });
-      }
-      setStarredProjectId(starred ? null : project.id);
-      setStarredSource(starred ? null : 'v2');
-    } catch (error) {
-      setProjectActionError(error.message);
-    }
-    setStarSaving(false);
-  }
-
-  /**
-   * Votes once, locking the button before the server confirms.
-   * @function voteUpProject
-   * @memberof module:pages/Project~
-   */
-  async function voteUpProject() {
-    if (!project) return;
-    if (!session) {
-      startDiscussionSignIn();
-      return;
-    }
-    if (voted) return;
-
-    // Optimistic: the button locks right away, then we confirm with the database
-    setVotedProjectId(project.id);
-    try {
-      const updated = await contentRequest(`/api/v2/projects/${contentId(project.id)}/vote`, {
-        method: 'PUT', session,
-      });
-      setProject(current => current && ({ ...current, vote_count: updated.count }));
-    } catch (voteError) {
-      setVotedProjectId(null);
-      setProjectActionError(voteError.message);
-    }
-  }
-
+  
   /**
    * Switches to the help tab and scrolls to it.
    * @function openHelpRequests
@@ -362,27 +178,7 @@ export default function Project() {
         projectTab={projectTab}
         setProjectTab={setProjectTab}
         openHelpRequests={openHelpRequests}
-        headingActions={project.is_published && <ProjectHeaderActions
-          project={project} isAuthor={session?.user.id === authorId} voted={voted} voteCount={project.vote_count ?? 0}
-          onVote={voteUpProject} starred={starred} starSaving={starSaving} starredSource={starredSource} onStar={toggleStar}
-        />}
-        authorSubscription={<>
-          {authorSubscription?.authorId !== authorId ? <span role="status" aria-label="Loading subscribers" aria-busy="true">
-            <span className="loading project-subscribers-placeholder" aria-hidden="true" />
-          </span> : <span className="project-author-subscribers">
-            {authorSubscription.count === null ? 'Subscribers unavailable'
-              : `${authorSubscription.count.toLocaleString()} ${authorSubscription.count === 1 ? 'subscriber' : 'subscribers'}`}
-          </span>}
-          {session?.user.id !== authorId && (authorSubscription?.authorId !== authorId
-            ? <span className="loading project-subscribe-placeholder" aria-hidden="true" />
-            : <button type="button" className="button-primary project-author-subscribe"
-            onClick={subscribeToAuthor} disabled={subscriptionSaving || subscribed}>
-            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" />
-            </svg>
-            {subscriptionSaving ? 'Subscribing…' : subscribed ? 'Subscribed' : 'Subscribe'}
-          </button>)}
-        </>}
+        setProjectActionError={setProjectActionError}
         contestRules={contestData.contest?.rules}
       />
       {projectActionError && <p className="discussion-error" role="alert">{projectActionError}</p>}
@@ -394,13 +190,8 @@ export default function Project() {
           isPublished={project.is_published}
           identity={{ project, session, profile }}
           tabs={{ projectTab, setProjectTab }}
-          discussion={{
-            discussionSectionRef,
-            startDiscussionSignIn,
-          }}
-          entries={{
-            contestData,
-          }}
+          discussion={{ discussionSectionRef }}
+          entries={{ contestData }}
         />
       </Suspense>
     </main>
