@@ -111,6 +111,8 @@ export default function Workspace({ type, data }) {
   const consoleRef = useRef(null);
   const codeRef = useRef(null);
   const workspaceId = useId();
+  const titleId = `${workspaceId}-title`;
+  const workspaceActive = data.workspaceActive ?? true;
   const [mobilePanel, setMobilePanel] = useState('preview');
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-width: 760px)').matches));
   const previewContainerRef = useRef(null);
@@ -156,8 +158,8 @@ export default function Workspace({ type, data }) {
   }, []);
 
   useEffect(() => {
-    if (isMobile && mobilePanel === 'code') codeRef.current?.view?.requestMeasure();
-  }, [isMobile, mobilePanel]);
+    if (workspaceActive && (!isMobile || mobilePanel === 'code')) codeRef.current?.view?.requestMeasure();
+  }, [isMobile, mobilePanel, workspaceActive]);
   const [addingFile, setAddingFile] = useState(false);
   const [newFileName, setNewFileName] = useState('');
   const [fileError, setFileError] = useState('');
@@ -447,12 +449,12 @@ export default function Workspace({ type, data }) {
       >
         <div className="panel-heading">
           <div className="panel-heading-left">
-            <label className="panel-title" htmlFor="project-editor-title">
+            <label className="panel-title" htmlFor={titleId}>
               {data.editorLabel ?? (isJsMode ? 'JS' : type === 'shader' ? 'GLSL ES 3' : 'HTML')}
             </label>
             {isJsMode && (
               <select
-                id="js-renderer-select"
+                id={`${workspaceId}-renderer`}
                 className="renderer-select"
                 aria-label="JavaScript renderer"
                 value={jsRenderer}
@@ -466,7 +468,7 @@ export default function Workspace({ type, data }) {
             )}
           </div>
           <input
-            id="project-editor-title"
+            id={titleId}
             className="project-editor-title"
             aria-label="Saved program title"
             value={editorTitle}

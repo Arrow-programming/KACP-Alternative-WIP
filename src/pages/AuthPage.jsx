@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { signIn, useAuth } from '../lib/AuthContext';
+import PlayfulAvatar from '../components/Landing/PlayfulAvatar';
 
 const GITHUB_ICON = 'https://cdn.simpleicons.org/github/000000';
 const GOOGLE_ICON = 'https://external-content.duckduckgo.com/iu/?u=https%3A%2F%2Fupload.wikimedia.org%2Fwikipedia%2Fcommons%2Fthumb%2Fc%2Fc1%2FGoogle_%2522G%2522_logo.svg%2F3840px-Google_%2522G%2522_logo.svg.png&f=1&nofb=1&ipt=188cde6c3b2fdc642030d86f4f0b521faa4c9c4668fc939d18a7cc878efee324&ipo=images';
@@ -82,12 +83,12 @@ function AuthPanel({ signup, active, returnTo }) {
 
   return (
     <section className={`panel ${signup ? 'right' : 'left'}`} inert={!active}>
-      <h3>clovercode</h3>
-      <h2>{signup ? 'Get Started' : 'Welcome Back'}</h2>
+      <h2>{signup ? 'Sign up' : 'Log in'}</h2>
+      <p className="auth-intro">{signup ? 'Create your free CloverCode account.' : 'Enter your details to access your account.'}</p>
       <form className="form" onSubmit={submit}>
         <>{emailField}{passwordField}</>
         <button className="submit" type="submit" disabled={busy}>
-          {signup ? 'Create Account' : 'Log In'}
+          {busy ? 'Just a moment…' : signup ? 'Create account' : 'Log in'}
         </button>
       </form>
       {error && <p className="message error" role="alert">{error}</p>}
@@ -96,11 +97,11 @@ function AuthPanel({ signup, active, returnTo }) {
       <div className="btns">
         <button type="button" disabled={busy} onClick={() => void run(() => signIn('github'))}>
           <img className="github-icon" src={GITHUB_ICON} alt="" />
-          <span>{action}<br />with GitHub</span>
+          <span>{action} with GitHub</span>
         </button>
         <button type="button" disabled={busy} onClick={() => void run(() => signIn('google'))}>
           <img src={GOOGLE_ICON} alt="" />
-          <span>{action}<br />with Google</span>
+          <span>{action} with Google</span>
         </button>
       </div>
       <p>
@@ -128,14 +129,29 @@ export default function AuthPage() {
 
   return (
     <main className="auth-page">
-      <div className="auth-frame">
-        <div className="inner">
-          <div className={`forms${signup ? ' show-signup' : ''}`}>
-            <AuthPanel active={!signup} returnTo={returnTo} />
-            <div className="divider" aria-hidden="true" />
-            <AuthPanel signup active={signup} returnTo={returnTo} />
+      <div className={`auth-frame${signup ? ' is-signup' : ''}`}>
+        <aside className={`auth-welcome ${signup ? 'auth-scene-create' : 'auth-scene-orbit'}`}>
+          <h1>{signup ? <>Start learning.<br />Start creating.</> : <>Welcome back.</>}</h1>
+          <p>{signup ? 'Learn to code, make your first game, and find people to build with.' : 'Your projects, your people, and your next discovery are waiting for you.'}</p>
+          <div className="auth-avatar-garden">
+            <span className="auth-garden-orbit" aria-hidden="true" />
+            {signup ? <>
+              <span className="auth-scene-code" aria-hidden="true">{'<hello world />'}</span>
+              <PlayfulAvatar character="clover" className="auth-friend auth-friend-clover" />
+              <PlayfulAvatar character="dino" className="auth-friend auth-friend-dino" />
+              <PlayfulAvatar character="leaf" className="auth-friend auth-friend-leaf" />
+            </> : <>
+              <span className="auth-scene-moon" aria-hidden="true" />
+              <PlayfulAvatar character="planet" className="auth-friend auth-friend-planet" />
+              <PlayfulAvatar character="bird" className="auth-friend auth-friend-bird" />
+              <PlayfulAvatar character="leaf" className="auth-friend auth-friend-leaf" />
+            </>}
           </div>
-        </div>
+        </aside>
+        <div className="auth-forms-window"><div className="auth-forms-track">
+          <AuthPanel active={!signup} returnTo={returnTo} />
+          <AuthPanel signup active={signup} returnTo={returnTo} />
+        </div></div>
       </div>
     </main>
   );
