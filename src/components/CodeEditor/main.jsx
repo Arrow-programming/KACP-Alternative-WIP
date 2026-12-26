@@ -116,20 +116,20 @@ const sampleP5 = `// you can load fonts using "///font:font name" (case sensitiv
 ///font:Jura
 
 // setup runs once on program start
-function setup() {
-  createCanvas(400, 400);
-  textAlign(LEFT, TOP);
-  textFont("Jura", 20)
-}
+setup = () => {
+    createCanvas(400, 400);
+    textAlign(LEFT, TOP);
+    textFont("Jura", 20);
+};
 
 // draw runs once per frame
-function draw() {
-  background(0, 0, 0);
-  fill(255, 0, 0);
-  ellipse(200, 200, 100, 100);
-  fill(255);
-  text("Never dig straight down.\\n    -- Sun Tzu, probably", 10, 10);
-}`;
+draw = () => {
+    background(0, 0, 0);
+    fill(255, 0, 0);
+    ellipse(200, 200, 100, 100);
+    fill(255);
+    text("Never dig straight down.\n    -- Sun Tzu, probably", 10, 10);
+};`;
 
 /**
  * @param {Object} props Project, current user, dialog openers and documentation entry.

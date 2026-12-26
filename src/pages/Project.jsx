@@ -1282,9 +1282,7 @@ export default function Project() {
         >
           <section
             className="project-settings-modal"
-            role="dialog"
             aria-modal="true"
-            aria-labelledby="project-settings-title"
           >
             <div className="project-settings-heading">
               <h2 id="project-settings-title">Project settings</h2>

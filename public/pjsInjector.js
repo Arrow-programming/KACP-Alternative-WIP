@@ -28,7 +28,6 @@ SOFTWARE.
 
 ******************************************************************************/
 (function() {
-
 	var loadID = Date.now();
 	window.currentLoad = loadID;
 
@@ -64,6 +63,7 @@ SOFTWARE.
 		var a = source.split('/');
 		return a[a.length - 1].includes('.');
 	}
+
 	// Caches assets to load before the program starts for preloading
 	const assets = (function() {
 		let cache = {};
@@ -164,10 +164,16 @@ SOFTWARE.
 				}
 				if (window.location.href.includes("kasandbox.org"))
 					source = "https://cdn.kastatic.org/third_party/javascript-khansrc/live-editor/build/images/" + source + ".png";
-				else if (!source.startsWith(assetRoot + 'images'))
-					source = assetRoot + 'images/' + source;
-				if (!hasFileExtension(source))
+				}
+				else if (!source.startsWith(assetRoot + 'images')) {
+					const path = source.split("/");
+					if (kaImageFolders.includes(path[0])) {
+						source = "editorAssets/ka-images/" + source;
+					}
+				}
+				if (!hasFileExtension(source)) {
 					source += '.png';
+				}
 				return source;
 			},
 			/**
@@ -1222,20 +1228,5 @@ SOFTWARE.
 				`;
 		script.type = "text/javascript";
 		document.body.appendChild(script);
-	};
-	// Credit to Bluebird for their thumbnail script
-	// https://www.khanacademy.org/computer-programming/spin-off-of-the-thumbnail-script-20/4798504312684544
-	window.html2canvas = function() {
-		let thumbnailCanvas = document.createElement("canvas");
-		let context = thumbnailCanvas.getContext("2d");
-		thumbnailCanvas.width = "600";
-		thumbnailCanvas.height = "600";
-		if (window.__globalCanvas) {
-	    		context.drawImage(window.__globalCanvas, 0, 0, window.__globalCanvas.width, window.__globalCanvas.height, 0, 0, 600, 600);
-	    		console.log("Saving canvas data from ", window.__globalCanvas);
-		} else {
-		    console.warn("Missing canvas for the KA Project Exporter to save the thumbnail to. Saving blank screen instead.")
-		}
-		window.top.postMessage(thumbnailCanvas.toDataURL(), "*");
 	};
 })();

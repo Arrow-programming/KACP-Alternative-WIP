@@ -99,6 +99,8 @@ const SandboxPreview = forwardRef(function SandboxPreview(
     js,
     format,
     source,
+    onConsoleWrite = () => {},
+    clearConsole = () => {},
     captureEnabled = false,
     scaleCanvasToFit = false,
     viewportWidth = 480,
@@ -547,7 +549,7 @@ window.addEventListener('message', async event => {
         if (!target) throw new Error('Project preview is unavailable.');
 
         // Let draw loops, timers and images run before taking the snapshot
-        await new Promise(resolve => window.setTimeout(resolve, CAPTURE_SETTLE_MS));
+        loopTimeout = new Promise(resolve => window.setTimeout(resolve, CAPTURE_SETTLE_MS));
 
         return await requestThumbnail(target);
       } finally {
@@ -555,6 +557,27 @@ window.addEventListener('message', async event => {
       }
     },
   }), [captureEnabled, captureScript, css, html, isSingleFile, js, previewDoc, previewPending, previewStatus, source, storageScript, viewportHeight, viewportWidth]);
+
+  const iframeRef = useRef(null);
+  useEffect(() => {
+    if (!iframeRef.current) {
+      // console.error("[SandboxPreview] IFrame ref does not exist!");
+      return;
+    }
+
+    const iframe = iframeRef.current;
+    const innerWindow = iframe.contentDocument.defaultView;
+    const onLoad = () => {
+      innerWindow.writeToPreviewConsole = onConsoleWrite;
+      innerWindow.clearPreviewConsole = clearConsole;
+      innerWindow.runUserCode();
+    };
+    iframe.addEventListener("load", onLoad);
+
+    return (() => {
+      iframe.removeEventListener("load", onLoad);
+    });
+  });
 
   return (
     <div className="sandbox-preview" aria-busy={previewPending} style={{

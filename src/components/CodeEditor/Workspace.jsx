@@ -176,6 +176,7 @@ export default function Workspace({ type, data }) {
   const [shaderPreviewLoading, setShaderPreviewLoading] = useState(false);
   const [shaderPreviewError, setShaderPreviewError] = useState('');
   const [shaderScreenshot, setShaderScreenshot] = useState(null);
+  const [consoleOpen, setConsoleOpen] = useState(false);
   const shaderGuideButtonRef = useRef(null);
   const shaderGuideCloseRef = useRef(null);
   const shaderPreviewButtonRef = useRef(null);
@@ -412,7 +413,7 @@ export default function Workspace({ type, data }) {
     }
     closeFileForms();
   }
-
+  
   return (
     <>
     <div className="workspace-mobile-tabs" role="tablist" aria-label="Program workspace" hidden={!isMobile}>
@@ -984,7 +985,8 @@ export default function Workspace({ type, data }) {
 
       <section className="workspace-panel preview-panel" aria-label="Preview"
         id={`${workspaceId}-preview`} hidden={isMobile && mobilePanel !== 'preview'}
-        role={isMobile ? 'tabpanel' : undefined} aria-labelledby={isMobile ? `${workspaceId}-preview-tab` : undefined}>
+        role={isMobile ? 'tabpanel' : undefined}
+        aria-labelledby={isMobile ? `${workspaceId}-preview-tab` : undefined}>
         <div className="panel-heading">
           <div className="panel-title">{type === 'shader' ? 'Shader preview' : 'Preview'}</div>
           {type === 'shader' && (
@@ -1056,6 +1058,63 @@ export default function Workspace({ type, data }) {
           </div>
           </div>
         </div>
+        {consoleOpen && (
+          <section
+            className={`preview-console`}
+            id="preview-console"
+            aria-label="Program console"
+            style={{ height: `${consoleHeight}px` }}
+          >
+            <div
+              className="preview-console-handle"
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Drag to resize console"
+              onPointerDown={startConsoleResize}
+            >
+              <span />
+            </div>
+            <div className="preview-console-toolbar">
+              <select
+                className="preview-console-filter"
+                aria-label="Filter console messages"
+                value={consoleFilter}
+                onChange={event => setConsoleFilter(event.target.value)}
+              >
+                <option value="all">All</option>
+                <option value="log">Log</option>
+                <option value="info">Info</option>
+                <option value="warn">Warn</option>
+                <option value="error">Error</option>
+              </select>
+              <div>
+                <button
+                  type="button"
+                  className="discrete-btn clear-console-btn"
+                  aria-label="Clear console"
+                  onClick={() => setConsoleEntries([])}
+                >
+                  ⟳
+                </button>
+                <button
+                  type="button"
+                  className="discrete-btn close-console-btn"
+                  aria-label="Close console"
+                  onClick={() => setConsoleOpen(false)}
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+            <div className="preview-console-output">
+              {consoleEntries.filter(entry => consoleFilter === 'all' || entry.level === consoleFilter).map((entry, index) => (
+                <div className={`preview-console-entry preview-console-${entry.level}`} key={index}>
+                  <span className="preview-console-message">{entry.message}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
       </section>
     </section>
     {hasConsole && <ConsolePanel ref={consoleRef} lintSource={lintSource} onJump={jumpToProblem} onCommand={code => previewRef.current?.runCommand(code)} />}
