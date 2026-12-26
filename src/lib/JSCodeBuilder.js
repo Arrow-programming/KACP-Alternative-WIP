@@ -269,10 +269,19 @@ export default function buildJs(width, height, title, baseCode, livePlan = null)
         ${liveValuesScript(livePlan)}
         ${imports}
         
-        <script>window.runUserCode = () => {};</script>
+        <!-- disable scrolling, context menu, etc. -->
+        <script>
+            window.addEventListener("keydown", e => e.preventDefault());
+            //window.addEventListener("mousedown", e => e.preventDefault());
+            window.addEventListener("oncontextmenu", e => {
+                console.log("context menu");
+                e.preventDefault();
+            });
+            window.runUserCode = () => {};
+        </script>
 
         <script>
-            ${code}
+            ${safeCode}
         </script>
     </body>
 </html>

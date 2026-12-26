@@ -174,6 +174,7 @@ export default function Workspace({ type, data }) {
   const [shaderPreviewLoading, setShaderPreviewLoading] = useState(false);
   const [shaderPreviewError, setShaderPreviewError] = useState('');
   const [shaderScreenshot, setShaderScreenshot] = useState(null);
+  const [consoleOpen, setConsoleOpen] = useState(false);
   const shaderGuideButtonRef = useRef(null);
   const shaderGuideCloseRef = useRef(null);
   const shaderPreviewButtonRef = useRef(null);
@@ -982,7 +983,8 @@ export default function Workspace({ type, data }) {
 
       <section className="workspace-panel preview-panel" aria-label="Preview"
         id={`${workspaceId}-preview`} hidden={isMobile && mobilePanel !== 'preview'}
-        role={isMobile ? 'tabpanel' : undefined} aria-labelledby={isMobile ? `${workspaceId}-preview-tab` : undefined}>
+        role={isMobile ? 'tabpanel' : undefined}
+        aria-labelledby={isMobile ? `${workspaceId}-preview-tab` : undefined}>
         <div className="panel-heading">
           <div className="panel-title">{type === 'shader' ? 'Shader preview' : 'Preview'}</div>
           {type === 'shader' && (

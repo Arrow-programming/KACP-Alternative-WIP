@@ -561,7 +561,7 @@ window.addEventListener('message', async event => {
   const iframeRef = useRef(null);
   useEffect(() => {
     if (!iframeRef.current) {
-      console.error("[SandboxPreview] IFrame ref does not exist!");
+      // console.error("[SandboxPreview] IFrame ref does not exist!");
       return;
     }
 

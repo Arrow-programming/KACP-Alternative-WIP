@@ -39,7 +39,7 @@ function draw() {
   text("Never dig straight down.\\n    — Sun Tzu, probably", 10, 10);
 }`;
 
-const sampleCtx2D = `// renderer:ctx2d makes the environment use CanvasRenderingContext2D,
+const sampleCtx2D = `// renderer:ctxp2d makes the environment use CanvasRenderingContext2D,
 // which is a standard API for <canvas>.
 // Currently loading custom fonts is disabled.
 ///renderer:ctx2d
