@@ -8,8 +8,10 @@ pnpm-debug.log*
 lerna-debug.log*
 
 node_modules
+__pycache__/
 dist
 dist-ssr
+docs-api
 *.local
 
 # Editor directories and files
@@ -28,3 +30,6 @@ dist-ssr
 
 # Arrows crap
 supabase/.temp
+
+# xyzyyxxs crap
+get-pr

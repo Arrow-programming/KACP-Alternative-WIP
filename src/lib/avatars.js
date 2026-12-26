@@ -1,3 +1,8 @@
+/**
+ * Preset avatars and their unlock rules.
+ * @module lib/avatars
+ */
+
 const colors = ['Blue', 'Red', 'Yellow', 'Green', 'Purple', 'Orange']
 
 export const avatarColors = colors
@@ -7,13 +12,43 @@ const allModules = import.meta.glob(
   { eager: true, import: 'default' }
 )
 
+/**
+ * Finds an avatar asset by file name, ignoring case and extension.
+ * @param {string} id
+ * @returns {?string} Asset URL.
+ */
+const findImage = (id) => {
+  const entry = Object.entries(allModules).find(([path]) =>
+    path.split('/').pop().toLowerCase().startsWith(id.toLowerCase() + '.')
+  )
+  return entry ? entry[1] : null
+}
+
+/**
+ * Builds one preset per color for a family, skipping missing images.
+ * @param {string} prefix File name prefix, such as `leaf`.
+ * @param {string} labelSuffix
+ * @returns {Object[]}
+ */
 const buildPresets = (prefix, labelSuffix) =>
-  colors.map((color) => {
+  colors
+    .map((color) => {
       const id = `${prefix}${color}`
-      const entry = Object.entries(allModules).find(([path]) =>
-        path.split('/').pop().toLowerCase().startsWith(id.toLowerCase() + '.')
-      )
-      return entry ? { id, color, label: `${color} ${labelSuffix}`, src: entry[1] } : null
+      const src = findImage(id)
+      return src ? { id, color, label: `${color} ${labelSuffix}`, src } : null
+    })
+    .filter(Boolean)
+
+/**
+ * Builds presets for an evolving avatar, skipping missing images.
+ * @param {Array<Object>} stages Each has an `id` and `label`.
+ * @returns {Object[]}
+ */
+const buildStages = (stages) =>
+  stages
+    .map(({ id, label }) => {
+      const src = findImage(id)
+      return src ? { id, label, src } : null
     })
     .filter(Boolean)
 
@@ -23,6 +58,21 @@ const dinoPresets = buildPresets('dino', 'Dino')
 const planetPresets = buildPresets('planet', 'Planet')
 const birdPresets = buildPresets('bird', 'Bird')
 
+const hivemindPresets = buildStages([
+  { id: 'buzzlet', label: 'Buzzlet' },
+  { id: 'bumblet', label: 'Bumblet' },
+  { id: 'hivemind', label: 'Hivemind' },
+])
+const tuskerPresets = buildStages([
+  { id: 'grubling', label: 'Grubling' },
+  { id: 'grub', label: 'Grub' },
+  { id: 'tusker', label: 'Tusker' },
+])
+const beautiflyPresets = buildStages([
+  { id: 'catterflee', label: 'Catterflee' },
+  { id: 'podapillar', label: 'Podapillar' },
+  { id: 'beautifly', label: 'Beautifly' },
+])
 
 export const avatarPresets = [
   ...leafPresets,
@@ -30,8 +80,15 @@ export const avatarPresets = [
   ...dinoPresets,
   ...planetPresets,
   ...birdPresets,
+  ...hivemindPresets,
+  ...tuskerPresets,
+  ...beautiflyPresets,
 ]
 
+/**
+ * Every preset avatar as a selectable option. `value` is the preset ID prefixed with `image:`.
+ * @type {Object[]}
+ */
 export const avatarOptions = avatarPresets.map(({ id, label, color }) => ({
   id,
   label,
@@ -51,6 +108,12 @@ const legacyMap = {
   wave: 'leafBlue',
 }
 
+/**
+ * Resolves a saved avatar value (`image:id`, or an older `shape:name`) to a preset.
+ * Unknown values give the default avatar.
+ * @param {?string} avatarUrl
+ * @returns {Object}
+ */
 export function getAvatarPreset(avatarUrl) {
   let id = ''
   if (typeof avatarUrl === 'string') {
@@ -64,6 +127,35 @@ export function getAvatarPreset(avatarUrl) {
   )
 }
 
+export const avatarUnlocks = {
+  bumblet: { votes: 25, rank: 4 },
+  hivemind: { votes: 50, rank: 1 },
+  grub: { commentVotes: 10, repliers: 5 },
+  tusker: { commentVotes: 20, repliers: 10 },
+  podapillar: { months: 6 },
+  beautifly: { months: 12 },
+}
 
-console.log('files found:', Object.keys(allModules))
-console.log('presets:', avatarPresets.map((p) => p.id))
+/**
+ * True for avatars with no unlock rule, or ones the user has unlocked.
+ * @param {string} id
+ * @param {string[]} [unlockedIds]
+ * @returns {boolean}
+ */
+export function isAvatarUnlocked(id, unlockedIds) {
+  return !avatarUnlocks[id] || Boolean(unlockedIds?.includes(id));
+}
+
+/**
+ * Text explaining how to unlock an avatar, or '' if it is always available.
+ * @param {string} id
+ * @returns {string}
+ */
+export function unlockHint(id) {
+  const rule = avatarUnlocks[id]
+  if (!rule) return ''
+  if (rule.months) return rule.months === 12 ? '1-year-old account' : `${rule.months}-month-old account`
+  if (rule.repliers) return `A comment with ${rule.commentVotes} votes + ${rule.repliers} repliers`
+  const place = rule.rank === 1 ? '#1' : `top ${rule.rank}`
+  return `${rule.votes} votes + ${place} on hotlist`
+}

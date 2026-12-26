@@ -29,11 +29,22 @@ jobs:
           DEPLOY_BASE_PATH: /
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+          VITE_ARCADE_URL: ${{ vars.VITE_ARCADE_URL }}
       - name: Check built site
         run: |
           test -f dist/index.html
           test -f dist/app/index.html
-          ! grep -R '/KACP-Alternative-WIP/' dist/index.html dist/app/index.html
+          ! grep -E "['\"]/KACP-Alternative-WIP/" dist/index.html dist/app/index.html
+      - name: Wait for storage API discovery
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 12 'https://storage.clovercode.org/api/v2/discovery/projects?page=1&sort=recent' \
+              | python3 -c 'import json,sys; result=json.load(sys.stdin); assert isinstance(result["items"],list) and isinstance(result["total"],int)'; then
+              exit 0
+            fi
+            sleep 10
+          done
+          exit 1
       - name: Upload through verified FTPS
         env:
           CLOVERCODE_FTPS_PASSWORD: ${{ secrets.CLOVERCODE_FTPS_PASSWORD }}

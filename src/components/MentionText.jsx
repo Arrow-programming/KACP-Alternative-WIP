@@ -1,8 +1,18 @@
+/**
+ * Text with links and @mentions.
+ * @module components/MentionText
+ */
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ProfileAvatar from './ProfileAvatar';
 import { supabase } from '../lib/supabase';
 
+/**
+ * Mention with a profile preview.
+ * @param {Object} props `username`.
+ * @function MentionLink
+ * @memberof module:components/MentionText~
+ */
 function MentionLink({ username }) {
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState('');
@@ -31,7 +41,6 @@ function MentionLink({ username }) {
 
   return (
     <span
-      className="mention-link-wrap"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
       onFocus={() => setHovered(true)}
@@ -53,21 +62,51 @@ function MentionLink({ username }) {
   );
 }
 
-export default function MentionText({ body }) {
+/**
+ * @param {Object} props `url`.
+ * @function ExternalLink
+ * @memberof module:components/MentionText~
+ */
+function ExternalLink({ url }) {
+  /**
+   * Asks before leaving CloverCode.
+   * @param {MouseEvent} event
+   * @function confirmLeave
+   * @memberof module:components/MentionText~
+   */
+  function confirmLeave(event) {
+    const link = event.currentTarget;
+    if (event.button > 1 || link.origin === window.location.origin || /(^|\.)clovercode\.org$/.test(link.hostname)) return;
+    if (!window.confirm(`You're leaving this site and going to:\n\n${link.href}`)) event.preventDefault();
+  }
+
+  return (
+    <a href={url} rel="noreferrer" target="_blank" onClick={confirmLeave} onAuxClick={confirmLeave}>
+      {url}
+    </a>
+  );
+}
+
+/**
+ * @param {Object} props `body`, and `format` for the plain text parts.
+ * @function MentionText
+ * @memberof module:components/MentionText~
+ */
+export default function MentionText({ body, format = text => text }) {
   const parts = [];
-  const tokenPattern = /https?:\/\/[^\s]+|@[a-zA-Z0-9_]{3,24}/g;
+  const tokenPattern = /https?:\/\/[^\s]*[^\s.,!?;:'")]|@[a-zA-Z0-9_]{3,24}/g;
   let lastIndex = 0;
   let match;
 
   while ((match = tokenPattern.exec(body))) {
     const token = match[0];
     if (token.startsWith('@') && match.index > 0 && /[a-zA-Z0-9_]/.test(body[match.index - 1])) continue;
-    if (match.index > lastIndex) parts.push(body.slice(lastIndex, match.index));
+    if (match.index > lastIndex) parts.push(format(body.slice(lastIndex, match.index)));
     parts.push(token.startsWith('@')
       ? <MentionLink key={`${match.index}-${token}`} username={token.slice(1)} />
-      : <a href={token} key={`${match.index}-${token}`} rel="noreferrer" target="_blank">{token}</a>);
+      : <ExternalLink key={`${match.index}-${token}`} url={token} />);
     lastIndex = tokenPattern.lastIndex;
   }
-  if (lastIndex < body.length) parts.push(body.slice(lastIndex));
+  if (lastIndex < body.length) parts.push(format(body.slice(lastIndex)));
   return parts;
 }

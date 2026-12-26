@@ -10,6 +10,8 @@ let saveProgram;
 let storage;
 let saveProjectSettings;
 let signedImageUpload;
+let withCurrentVoteCounts;
+let loadProfile;
 let testEnvDir;
 
 async function withFetch(fetchImplementation, callback) {
@@ -34,6 +36,8 @@ before(async () => {
   storage = await vite.ssrLoadModule('/src/lib/project-storage.js');
   ({ saveProjectSettings } = await vite.ssrLoadModule('/src/lib/projectSettings.js'));
   signedImageUpload = await vite.ssrLoadModule('/src/lib/signedImageUpload.js');
+  ({ withCurrentVoteCounts } = await vite.ssrLoadModule('/src/lib/content-api.js'));
+  ({ default: loadProfile } = await vite.ssrLoadModule('/src/lib/load-profile.ts'));
 });
 
 after(async () => {
@@ -41,11 +45,118 @@ after(async () => {
   if (testEnvDir) await rm(testEnvDir, { recursive: true, force: true });
 });
 
+test('profile project counts include V2 votes without exposing unpublished projects', async () => {
+  const publicId = '11111111-1111-4111-8111-111111111111';
+  const draftId = '22222222-2222-4222-8222-222222222222';
+  const requests = [];
+  const result = await withFetch(async url => {
+    requests.push(url);
+    return { ok: true, status: 200, json: async () => ({ additions: { [publicId]: 2 } }) };
+  }, () => withCurrentVoteCounts([
+    { id: publicId, is_published: true, vote_count: 3 },
+    { id: draftId, is_published: false, vote_count: 0 },
+  ]));
+  assert.equal(result[0].vote_count, 5);
+  assert.equal(result[1].vote_count, 0);
+  assert.equal(requests.length, 1);
+  assert.match(requests[0], /vote-additions/);
+  assert.ok(!requests[0].includes(draftId));
+});
+
+test('profile remains readable while V2 profile lookups are unavailable', async () => {
+  const profileId = '33333333-3333-4333-8333-333333333333';
+  const profile = { id: profileId, username: 'Creator', bio: 'Existing bio' };
+  const supabase = {
+    from(table) {
+      const query = {
+        select() { return query; },
+        eq() { return query; },
+        order() { return query; },
+        range() { return query; },
+        maybeSingle: async () => ({ data: profile, error: null }),
+        then(resolve) {
+          return Promise.resolve({ data: [], error: null }).then(resolve);
+        },
+      };
+      assert.ok(['profiles', 'profile_posts', 'projects', 'project_contributors'].includes(table));
+      return query;
+    },
+  };
+  const result = await withFetch(async () => ({
+    ok: false, status: 503,
+    json: async () => ({ error: { message: 'Permission lookup unavailable' } }),
+  }), () => loadProfile(profileId, null, supabase));
+  assert.equal(result.username, 'Creator');
+  assert.equal(result.bio, 'Existing bio');
+  assert.equal(result.subscribers, null);
+  assert.equal(result.subscribed, null);
+});
+
+test('profile header and cards are published while optional API requests are still pending', async () => {
+  const profileId = '33333333-3333-4333-8333-333333333333';
+  const profile = { id: profileId, username: 'Creator', bio: 'Existing bio' };
+  const project = { id: 'published', is_published: true, vote_count: 3 };
+  const started = [];
+  const snapshots = [];
+  const supabase = {
+    from(table) {
+      started.push(table);
+      const query = {
+        select() { return this; }, eq() { return this; }, or() { return this; }, order() { return this; }, range() { return this; },
+        maybeSingle: async () => ({ data: profile }),
+        then(resolve) { return Promise.resolve({ data: table === 'projects' ? [project] : [] }).then(resolve); },
+      };
+      return query;
+    },
+  };
+  let release;
+  const waiting = new Promise(resolve => { release = resolve; });
+  const result = await withFetch(async () => {
+    await waiting;
+    return { ok: true, status: 200, json: async () => ({ additions: {}, subscriberCount: 10, viewerSubscribed: false, hasContent: false }) };
+  }, async () => {
+    const pending = loadProfile(profileId, null, supabase, { onUpdate: data => snapshots.push(data) });
+    await new Promise(resolve => setImmediate(resolve));
+    try {
+      assert.equal(snapshots[0].username, 'Creator');
+      assert.ok(started.includes('profile_posts'));
+      assert.ok(started.includes('projects'));
+      assert.ok(!started.includes('project_contributors'), 'hidden owner-only tabs do not fetch for visitors');
+      assert.ok(snapshots.some(data => data.loadedSections.projects && data.projectData.length === 1));
+    } finally {
+      release();
+    }
+    return pending;
+  });
+  assert.equal(result.subscribers, 10);
+  assert.equal(result.projectData.length, 1);
+});
+
+test('a stalled optional API request cannot keep profile sections loading indefinitely', async () => {
+  const profileId = '33333333-3333-4333-8333-333333333333';
+  const supabase = {
+    from() {
+      return {
+        select() { return this; }, eq() { return this; }, or() { return this; }, order() { return this; }, range() { return this; },
+        maybeSingle: async () => ({ data: { id: profileId, username: 'Creator' } }),
+        then(resolve) { return Promise.resolve({ data: [] }).then(resolve); },
+      };
+    },
+  };
+  const result = await withFetch(() => new Promise(() => {}), () =>
+    loadProfile(profileId, null, supabase, { timeoutMs: 15 }));
+  assert.equal(result.username, 'Creator');
+  assert.equal(result.loadedSections.projects, true);
+  assert.equal(result.loadedSections.content, true);
+  assert.equal(result.loadedSections.subscription, true);
+});
+
 function setup(project, insertError = null) {
   const insertResult = { id: '11111111-1111-4111-8111-111111111111' };
   const calls = [];
   const navigate = (...args) => calls.push(['navigate', ...args]);
   const supabase = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: '22222222-2222-4222-8222-222222222222' }, access_token: 'token' } }, error: null }) },
     from(table) {
       assert.equal(table, 'projects');
       const query = {
@@ -121,7 +232,7 @@ test('a rejected project insert cleans up the uploaded code', async () => {
   assert.match(calls.at(-1)[1], /insert denied/);
 });
 
-test('saving an existing project updates Spektor code and Supabase metadata', async () => {
+test('saving an existing project updates stored code and Supabase metadata', async () => {
   const { calls, values } = setup({ id: '11111111-1111-4111-8111-111111111111', type: 'html', code_storage: 'supabase' });
   await withFetch(async (url, options) => {
     calls.push(['fetch', url, options]);
@@ -213,11 +324,14 @@ test('stored code uploads use the authenticated storage endpoint', async () => {
 });
 
 test('image uploads use the local proxy in development and the signed URL in production', async () => {
-  const signedUrl = 'https://storage.64-130-34-143.sslip.io/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
+  const signedUrl = 'https://storage.clovercode.org/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
   const localUrl = '/__s3-upload/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
   assert.equal(signedImageUpload.imageUploadTarget(signedUrl, true), localUrl);
   assert.equal(signedImageUpload.imageUploadTarget(signedUrl, false), signedUrl);
   assert.equal(signedImageUpload.imageUploadTarget(signedUrl), localUrl);
+  const legacySignedUrl = 'https://storage.64-130-34-143.sslip.io/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220';
+  assert.equal(signedImageUpload.imageUploadTarget(legacySignedUrl, true), '/__s3-upload-legacy/clovercode/thumbnails/image.jpg?X-Amz-Signature=abc&X-Amz-Date=20261220');
+  assert.equal(signedImageUpload.imageUploadTarget(legacySignedUrl, false), legacySignedUrl);
   assert.equal(signedImageUpload.imageUploadTarget('https://other.example.test/image.jpg', true), 'https://other.example.test/image.jpg');
 
   const blob = new Blob(['image bytes'], { type: 'image/jpeg' });
@@ -254,6 +368,7 @@ test('settings save updates stored code dimensions and does not upload code for 
               id: '11111111-1111-4111-8111-111111111111',
               title: 'Updated',
               is_published: true,
+              tags: 'game',
             },
             error: null,
           };
@@ -277,12 +392,17 @@ test('settings save updates stored code dimensions and does not upload code for 
     client,
     { id: '11111111-1111-4111-8111-111111111111', code, code_storage: 'spektor' },
     session,
-    { title: 'Updated', is_published: true, canvas_width: 640, canvas_height: 480 },
+    { title: 'Updated', is_published: true, tags: 'game', canvas_width: 640, canvas_height: 480 },
   ));
-  assert.deepEqual(updatePayload, {
-    title: 'Updated',
-    is_published: true,
-  });
+  assert.deepEqual(
+      Object.fromEntries(Object.entries(updatePayload).filter(([key]) => key !== 'updated_at')),
+      {
+        title: 'Updated',
+        is_published: true,
+        tags: 'game',
+      }
+  );
+  assert.ok(updatePayload.updated_at);
   assert.equal(uploaded.length, 1);
   assert.equal(uploaded[0][1].method, 'PUT');
   assert.deepEqual(JSON.parse(uploaded[0][1].body), {
@@ -296,6 +416,7 @@ test('settings save updates stored code dimensions and does not upload code for 
     id: '11111111-1111-4111-8111-111111111111',
     title: 'Updated',
     is_published: true,
+    tags: 'game',
     canvas_width: 640,
     canvas_height: 480,
   });
@@ -309,9 +430,13 @@ test('settings save updates stored code dimensions and does not upload code for 
     client,
     { id: '11111111-1111-4111-8111-111111111111', code, code_storage: 'spektor', canvas_width: 640, canvas_height: 480 },
     session,
-    { title: 'Renamed', is_published: true, canvas_width: 640, canvas_height: 480 },
+    { title: 'Renamed', is_published: true, tags: 'animation', canvas_width: 640, canvas_height: 480 },
   ));
-  assert.deepEqual(updatePayload, { title: 'Renamed', is_published: true });
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(updatePayload).filter(([key]) => key !== 'updated_at')),
+    { title: 'Renamed', is_published: true, tags: 'animation' }
+  );
+  assert.ok(updatePayload.updated_at);
   assert.equal(uploaded.length, 0);
 });
 
@@ -363,14 +488,18 @@ test('settings save migrates legacy Supabase code to storage and replaces it wit
     canvasWidth: 640,
     canvasHeight: 480,
   });
-  assert.deepEqual(updatePayload, {
-    title: 'Updated',
-    is_published: true,
-    code: {
-      _code_storage: 'spektor-v1',
-      thumbnail: 'https://example.test/legacy.webp',
-    },
-  });
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(updatePayload).filter(([key]) => key !== 'updated_at')),
+    {
+      title: 'Updated',
+      is_published: true,
+      code: {
+        _code_storage: 'spektor-v1',
+        thumbnail: 'https://example.test/legacy.webp',
+      },
+    }
+  );
+  assert.ok(updatePayload.updated_at);
   assert.deepEqual(saved, {
     id: '11111111-1111-4111-8111-111111111111',
     title: 'Updated',

@@ -1,0 +1,9 @@
+name: Bug report
+description: Report something broken
+labels: ["bug"]
+body:
+  - type: textarea
+    attributes:
+      label: What happened, and how can we reproduce it?
+    validations:
+      required: true

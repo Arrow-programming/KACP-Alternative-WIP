@@ -1,11 +1,20 @@
+/**
+ * Navigation bar component. `App.jsx` also defines its own Nav.
+ * @module components/Nav
+ */
 import { useState, useEffect } from 'react'
-import { useAuth, signIn, signOut } from '../lib/AuthContext'
+import { useAuth, signOut } from '../lib/AuthContext'
 import { Link, useLocation } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { allUnreadCount } from '../lib/content-api'
 import ProfileAvatar from './ProfileAvatar'
 import { useProfileStatus } from '../App'
 import DarkModeBtn from './DarkModeButton'
 
+/**
+ * Navigation links, account menu and unread count.
+ * @function Nav
+ * @memberof module:components/Nav~
+ */
 export default function Nav() {
   const { session } = useAuth()
   const userId = session?.user.id
@@ -26,14 +35,16 @@ export default function Nav() {
     let active = true
     if (!userId) return () => { active = false }
 
+    /**
+     * Refreshes the unread notification count.
+     * @function loadUnreadCount
+     * @memberof module:components/Nav~
+     */
     function loadUnreadCount() {
-      supabase.from('project_notifications')
-        .select('id', { count: 'exact', head: true })
-        .eq('recipient_id', userId)
-        .is('read_at', null)
-        .then(({ count, error }) => {
+      allUnreadCount(userId, session)
+        .then(count => {
           if (!active) return
-          setUnreadStatus({ userId, count: count ?? 0, error: error?.message ?? '' })
+          setUnreadStatus({ userId, count, error: '' })
         })
         .catch(error => {
           if (active) {
@@ -53,13 +64,14 @@ export default function Nav() {
       active = false
       window.clearInterval(intervalId)
     }
-  }, [userId, location.key])
+  }, [userId, session, location.key])
 
   return (
     <header className="site-header">
       <Link className="brand" to="/">KACL</Link>
       <nav className="site-nav" aria-label="Main navigation">
         <Link to="/">Browse</Link>
+        <Link to="/contests">Contests</Link>
         <Link className="nav-create" to="/new">New</Link>
         {session
           ? <details className="nav-account">
@@ -108,8 +120,7 @@ export default function Nav() {
               </div>
             </details>
           : <>
-            <button className="nav-auth" onClick={() => signIn('github')}>Sign up</button>
-            <button className="nav-auth" onClick={() => signIn('discord')}>Discord</button>
+            <Link className="nav-auth" to="/login">Log in</Link>
           </>}
         <DarkModeBtn></DarkModeBtn>  
       </nav>

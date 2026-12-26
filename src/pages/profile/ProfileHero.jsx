@@ -1,0 +1,84 @@
+/**
+ * Profile header.
+ * @module pages/profile/ProfileHero
+ */
+
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import ProfileAvatar from '../../components/ProfileAvatar'
+import EditButton from "./buttons/EditButton";
+import RoleBadges from '../../components/RoleBadges'
+import SubscribeButton from './buttons/SubscribeButton'
+import FlagForm from '../../components/FlagForm'
+import FlagIcon from '@mui/icons-material/Flag';
+import '../../styles/profile-skeleton.css';
+
+/**
+ * Subscriber count.
+ * @param {Object} props `subscribers`.
+ * @function SubscriberIcon
+ * @memberof module:pages/profile/ProfileHero~
+ */
+function SubscriberIcon({ subscribers }) {
+	return (
+		<div className='profile-subscribers'>
+			<span className='material-symbols-outlined'>group</span>
+			<span className='subscribers-count' title={subscribers === null ? 'Subscriber count unavailable' : undefined}>
+				{subscribers ?? '—'}
+			</span>
+		</div>
+	)
+}
+
+/**
+ * @param {Object} props `data`: session, profile and subscription state.
+ * @function ProfileHero
+ * @memberof module:pages/profile/ProfileHero~
+ */
+export default function ProfileHero ({ data }) {
+	const [flagFormOpen, setFlagFormOpen] = useState(false);
+	const {
+		session,
+		profile,
+		isOwnProfile,
+		subscribers,
+		subscribed,
+		subscribeToProfile,
+	} = data;
+	const subscriptionLoading = profile.loadedSections && !profile.loadedSections.subscription;
+
+	return (
+		<section className="profile-hero">
+			<ProfileAvatar avatarUrl={profile.avatar_url} size="large" />
+			
+			<div className="profile-details">
+				<h1>
+					{profile.username || 'New creator'}
+					<RoleBadges roles={profile.project_moderators} />
+				</h1>
+				
+				{profile.bio && <p className="profile-bio">{profile.bio}</p>}
+
+				<div className="profile-subscribing">
+					{subscriptionLoading ? (
+						<div className="profile-subscription-skeleton profile-skeleton" role="status" aria-label="Loading subscriptions">
+							<div className="profile-skeleton-stat loading" aria-hidden="true" />
+							<div className="profile-skeleton-subscriptions loading" aria-hidden="true" />
+						</div>
+					) : <>
+						<SubscriberIcon subscribers={subscribers} />
+						<SubscribeButton isOwnProfile={isOwnProfile} subscribed={subscribed} subscribers={subscribers} handleSubscribe={subscribeToProfile} />
+						{isOwnProfile && <Link className="button-secondary" to={`/subscriptions/${profile.id}`}>Your subscriptions</Link>}
+					</>}
+					{session?.user.id !== profile.id &&
+						<button className='report-user' onClick={() => setFlagFormOpen(true)}><FlagIcon /> Report User</button>
+					}
+				</div>
+			</div>
+			
+			<EditButton session={session} profile={profile} />
+			{flagFormOpen && <FlagForm targetType='user' target={profile} setFlagFormIsOpen={setFlagFormOpen} />}
+		</section>
+	)
+}

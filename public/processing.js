@@ -1201,6 +1201,7 @@
     aqua:                 "#00ffff",
     aquamarine:           "#7fffd4",
     azure:                "#f0ffff",
+    bearkirbBrown:        "#4b2e07",
     beige:                "#f5f5dc",
     bisque:               "#ffe4c4",
     black:                "#000000",
@@ -1254,6 +1255,7 @@
     indianred:            "#cd5c5c",
     indigo:               "#4b0082",
     ivory:                "#fffff0",
+    jadegreen:            "#00a86b",
     khaki:                "#f0e68c",
     lavender:             "#e6e6fa",
     lavenderblush:        "#fff0f5",
@@ -17679,7 +17681,8 @@
     function simulateKeyTyped(code, e) {
       pressedKeysMap[code] = getKeyChar(e);
       lastPressedKeyCode = null;
-      p.key = code;
+      p.key = e.key;
+      
       p.keyCode = code;
       p.keyPressed(e);
       if (!p.__usingDebugger) {
@@ -17707,7 +17710,7 @@
         return;
       }
       var c = new Char(PConstants.CODED);
-      p.key = c;
+      p.key = code;
       p.keyCode = code;
       pressedKeysMap[code] = c;
       p.keyPressed(e);

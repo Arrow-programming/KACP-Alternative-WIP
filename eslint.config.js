@@ -6,7 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
   // public/processing.js is the vendored Processing.js library, not our code.
-  globalIgnores(['dist', 'public/processing.js']),
+  globalIgnores(['dist', 'docs-api', 'public/processing.js']),
   {
     files: ['**/*.{js,jsx}'],
     extends: [
@@ -24,7 +24,7 @@ export default defineConfig([
     },
   },
   {
-    files: ['src/lib/AuthContext.js'],
+    files: ['src/lib/AuthContext.jsx', 'src/App.jsx', 'src/components/CodeEditor/Heading.jsx'],
     rules: {
       'react-refresh/only-export-components': 'off',
     },

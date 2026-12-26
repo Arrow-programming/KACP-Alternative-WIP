@@ -1,9 +1,25 @@
+/**
+ * One comment or comment form.
+ * @module components/Comment
+ */
 import ProfileAvatar from './ProfileAvatar';
 import MentionText from './MentionText';
 import MentionTextarea from './MentionTextarea';
 import RoleBadges from './RoleBadges';
 import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { supabase } from "../lib/supabase";
+import { contentId, contentRequest } from '../lib/content-api';
+import { useEffect, useRef } from "react";
+import OutlinedFlagIcon from '@mui/icons-material/OutlinedFlag';
+import FlagForm from './FlagForm'
 
+/**
+ * @param {string} value
+ * @returns {string} Such as '3 days ago', or ''.
+ * @function formatTimeAgo
+ * @memberof module:components/Comment~
+ */
 function formatTimeAgo(value) {
   const timestamp = new Date(value).getTime();
   if (!Number.isFinite(timestamp)) return '';
@@ -27,26 +43,205 @@ function formatTimeAgo(value) {
   return 'just now';
 }
 
+/**
+ * Pin icon.
+ * @function PinIcon
+ * @memberof module:components/Comment~
+ */
+function PinIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 16 16">
+      <path d="M5 2h6v1l-1 1v3l2 2v1H9v4l-1 1-1-1v-4H4V9l2-2V4L5 3V2Z" />
+    </svg>
+  );
+}
+//Wrap the text between two symbols and this parses it for formatting.
+//Does not support nested formatting, but does support escaping with a backslash.
+/**
+ * Turns `*`, `_`, backtick, `~` and `|` markers into formatted elements. A backslash escapes one.
+ * @param {string} text
+ * @returns {Array}
+ * @function parseFormatting
+ * @memberof module:components/Comment~
+ */
+function parseFormatting(text) {
+  //All the different text formatting symbols and their corresponding HTML tags.
+  let delineations = {
+    '*': 'strong',
+    '_': 'em',
+    '`': 'code',
+    '~': 's',
+    '|': 'span'
+  }
+
+  //Split string into fragments with tags.
+  let fragments = [];
+  let lastIndex = 0;
+
+  for(let index = 0; index < text.length; index++) {
+    let char = text[index];
+    //If we have a backslash, remove it, and then ignore following character.
+    if(char === '\\'){
+      text = text.slice(0, index) + text.slice(index + 1);
+      continue;  
+    }
+    if(delineations[char]) {
+      fragments.push(text.substring(lastIndex, index));
+      lastIndex = index;
+
+      //Find where the next instance of the char is.
+      let endIndex = text.indexOf(char, index + 1);
+      if(endIndex !== -1) {
+        let innerText = text.substring(index + 1, endIndex);
+        let TagName = delineations[char];
+        fragments.push( <TagName key = {index} className = {`${char==='|' ? 'spoiler' : ''}`}>{innerText}</TagName> );
+        index = endIndex;
+        lastIndex = index + 1;
+      }
+    }
+  }
+  fragments.push(text.substring(lastIndex, text.length));
+  return fragments;
+}
+
+/**
+ * Renders a comment with its author card, votes and actions, or the form for writing one.
+ * @param {Object} props The comment plus grouped `form`, `edit`, `delete`, `pin`, `vote` and `reply` options.
+ * @function Comment
+ * @memberof module:components/Comment~
+ */
 export default function Comment({
   currentProfile,
   profile,
+  userInfoCache,
   comment,
   isForm,
+  focused,
+  onFocusedLoaded,
   form: { formPrompt, formAriaLabel, formId, formPlaceholder, onSubmit, onCancel, onTextChange, text, submitting } = {},
   edit: { onEdit, showEdit, onEditSubmit, onEditTextChange, onEditCancel, submittingEdit, editingCommentId, editingCommentText } = {},
   delete: { onDelete, showDelete, deletingCommentId } = {},
+  pin: { onTogglePin, showPin, pendingPinId } = {},
   vote: { onVote, vote, pendingVoteId, voteCount } = {},
   reply: { onReply, rootComment, level, repliesExpanded, setRepliesExpanded } = {},
 }) {
+  const itemRef = useRef(null);
+  const [highlighted, setHighlighted] = useState(false);
+
+  useEffect(() => {
+    if(focused && itemRef.current){
+      // 0ms timeout to queue the operation until rendering finishes
+      requestAnimationFrame(() => {
+        onFocusedLoaded(itemRef.current, comment.id, setHighlighted);
+      });
+    }
+  }, []);
+
+  const [pinMenuOpen, setPinMenuOpen] = useState(false);
+  
+  // Updating `updateTrigger` forces the author info to update.
+  // Technically we could update the userInfoCache, but that would
+  // rerender the entire discussion forums, which is super undesirable.
+  const [updateTrigger, setUpdateTrigger] = useState(0);
+  const forceUpdate = () => setUpdateTrigger(val => val + 1);
+
+  /**
+   * Loads the author's details once, into the shared `userInfoCache`.
+   * @function loadData
+   * @memberof module:components/Comment~
+   */
+  function loadData() {
+    if (!(comment.author_id in userInfoCache)) {
+      userInfoCache[comment.author_id] = null;
+      Promise.all([
+        supabase.from('profiles')
+          .select('id,username,bio,project_moderators(role)')
+          .eq('id', comment.author_id)
+          .maybeSingle(),
+        supabase.rpc('get_profile_subscription', { profile_id: comment.author_id })
+      ]).then(([generalInfo, subInfo]) => {
+        if (generalInfo.error || subInfo.error) {
+          userInfoCache[comment.author_id] = { error: true };
+          forceUpdate();
+          return;
+        }
+        userInfoCache[comment.author_id] = {
+          username: generalInfo.data.username,
+          bio: generalInfo.data.bio,
+          isSubscribed: subInfo.data.is_subscribed,
+          subscriberCount: subInfo.data.subscriber_count,
+        };
+        forceUpdate();
+      }).catch(() => {
+        userInfoCache[comment.author_id] = { error: true };
+        forceUpdate();
+      });
+    } else {
+      forceUpdate();
+    }
+  }
+
+  /**
+   * Clears the cached author details and loads them again.
+   * @function reloadData
+   * @memberof module:components/Comment~
+   */
+  function reloadData() {
+    delete userInfoCache[comment.author_id];
+    forceUpdate();
+    loadData();
+  }
+
+  const [flagFormOpen, setFlagFormOpen] = useState(false);
   return (
-    <div className="comment">
-      <ProfileAvatar
-        avatarUrl={profile?.avatar_url}
-        size="comment"
-        isLink
-        profileId={comment.author_id}
+    <div className={highlighted ? "focused-comment comment" : "comment"} ref={itemRef}>
+      <div className="comment-author-info-wrapper">
+        {!isForm && (
+          <div className="comment-author-info">
+            { void updateTrigger /* This is why updateTrigger forces an update */ }
+            {userInfoCache[comment.author_id] ? (
+              userInfoCache[comment.author_id].error ? (
+                <>
+                  <div className="comment-author-info-text">
+                    <span className="discussion-error">There was an error loading profile data.</span><br />
+                    <button className="button-primary" onClick={reloadData}>Try again</button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <ProfileAvatar
+                    avatarUrl={profile?.avatar_url}
+                    size="medium"
+                    isLink
+                    profileId={comment.author_id}
+                  />
+                  <div className="comment-author-info-text">
+                    <Link to={`/profile/${comment.author_id}`}>
+                      {userInfoCache[comment.author_id].username}
+                      <RoleBadges roles={profile?.project_moderators} />
+                    </Link>
+                    <p>{userInfoCache[comment.author_id].bio}</p>
+                    <strong>{userInfoCache[comment.author_id].subscriberCount} {
+                      userInfoCache[comment.author_id].subscriberCount === 1 ? "Subscriber" : "Subscribers"
+                    }</strong>
+                  </div>
+                </>
+              )
+            ) : (<div className="comment-author-info-text">Loading info...</div>)}
+          </div>
+        )}
+      </div>
+      <div
+        onMouseEnter={isForm ? undefined : loadData}
         className="comment-avatar"
-      />
+      >
+        <ProfileAvatar
+          avatarUrl={profile?.avatar_url}
+          size="comment"
+          isLink
+          profileId={comment.author_id}
+        />
+      </div>
       <div className="comment-contents">
         <header className="comment-header">
           {!isForm && (
@@ -55,6 +250,12 @@ export default function Comment({
                 {profile?.username || 'Member'}
                 <RoleBadges roles={profile?.project_moderators} />
               </Link>
+              {comment.is_pinned && (
+                <span className="comment-pinned">
+                  <PinIcon />
+                  Pinned by creator
+                </span>
+              )}
               <time dateTime={comment.created_at}>{formatTimeAgo(comment.created_at)}</time>
             </div>
           )}
@@ -80,6 +281,38 @@ export default function Comment({
                   {deletingCommentId === comment?.id ? 'Deleting…' : 'Delete'}
                 </button>
               )}
+              {showPin && (
+                <div className="comment-more-menu">
+                  <button
+                    aria-expanded={pinMenuOpen}
+                    aria-haspopup="menu"
+                    aria-label="More comment actions"
+                    className="comment-more-button"
+                    type="button"
+                    onClick={() => setPinMenuOpen(open => !open)}
+                  >
+                    ⋯
+                  </button>
+                  {pinMenuOpen && (
+                    <div className="comment-more-options" role="menu">
+                      <button
+                        disabled={pendingPinId === comment?.id}
+                        role="menuitem"
+                        type="button"
+                        onClick={() => {
+                          setPinMenuOpen(false);
+                          onTogglePin(comment);
+                        }}
+                      >
+                        <PinIcon />
+                        {pendingPinId === comment?.id
+                          ? 'Saving…'
+                          : comment.is_pinned ? 'Unpin Comment' : 'Pin Comment'}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <button
                 className={`comment-vote${vote === 1 ? ' is-selected' : ''}${pendingVoteId === comment?.id ? ' comment-vote-wait' : ''}`}
@@ -102,6 +335,8 @@ export default function Comment({
                 {/* downvote */}
                 <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m3.5 5 8.5 15L20.5 5h-17Z" /></svg>
               </button>
+
+              <OutlinedFlagIcon className="comment-flag" onClick={() => setFlagFormOpen(true)} />
             </div>
           )}
         </header>
@@ -150,7 +385,7 @@ export default function Comment({
         )}
         {!isForm && editingCommentId !== comment?.id &&
           <div>
-            <p className="comment-body"><MentionText body={comment.body} /></p>
+            <p className="comment-body"><MentionText body={comment.body} format={parseFormatting} /></p>
             <div className="comment-actions">
               {level < 5 && <button className="comment-action" onClick={() => onReply(rootComment)}>Comment</button>}
               {comment.replies?.length > 0 && (
@@ -168,6 +403,7 @@ export default function Comment({
           </div>
         }
       </div>
+      {flagFormOpen && <FlagForm target={{ ...comment }} targetType='comment' setFlagFormIsOpen={setFlagFormOpen} />}
     </div>
   );
 }
