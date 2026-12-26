@@ -96,7 +96,6 @@ export default function Landing() {
         <PlayfulAvatar character="bird" className="hero-friend hero-friend-bird" />
         <div className="landing-hero-copy">
           <h1 id="landing-title">{session ? <>Welcome back,<br /><span>{username}</span></> : <>Learn to code.<br /><span>Build together.</span></>}</h1>
-          <p>Make games, art, and websites.<br />Create and grow together.</p>
           <div className="landing-hero-actions">{session ? <><a className="landing-button" href="./app/#/">Browse Programs</a><button className="landing-button landing-button-secondary" type="button" onClick={handleLogout} disabled={loggingOut}>{loggingOut ? 'Logging out…' : 'Logout'}</button></> : <a className="landing-button landing-button-secondary" href="#programs">Take a look around</a>}</div>
           {logoutError && <p className="landing-logout-error" role="alert">{logoutError}</p>}
           <div className="landing-social-orbs" aria-label="Find our community">
