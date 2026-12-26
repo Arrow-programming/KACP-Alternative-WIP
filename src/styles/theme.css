@@ -4,7 +4,7 @@
 :root:root .project-card-preview { background: linear-gradient(135deg, var(--surface-hover), color-mix(in srgb, var(--primary) 14%, var(--surface))); }
 :root:root .role-badge-admin { background: color-mix(in srgb, var(--primary) 14%, var(--surface)); color: var(--primary); }
 :root:root:has(.auth-page) body { background: var(--bg); color: var(--ink); }
-:root:root .auth-page .auth-frame { background: conic-gradient(from var(--auth-angle), var(--primary), var(--mint), var(--primary-hover), var(--primary)); }
+:root:root .auth-page .auth-frame { background: var(--surface); }
 :root:root .auth-page .error { color: var(--urgent); }
 :root.dark:root .auth-page .error { color: var(--dark-error); }
 :root:root .not-found {
